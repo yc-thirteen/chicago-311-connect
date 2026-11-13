@@ -133,7 +133,9 @@ async function startRemote() {
 
 async function insertRemote(row: Record<string, unknown>) {
   if (remoteState !== "live") return;
-  const { error } = await table("reports").insert({ city_id: "chicago", ...row });
+  // Hackathon rule: nothing is filed with the real 311, so every app-created row is demo data.
+  // One query (delete ... where is_demo) resets the shared database before judging.
+  const { error } = await table("reports").insert({ city_id: "chicago", ...row, is_demo: true });
   if (error) console.warn("[reports-store] insert failed, kept on device:", error.message);
 }
 
