@@ -10,7 +10,7 @@ type Figure = BaseFigure & { note?: string | undefined };
 import { COLUMN, ContentTag, SourceLink } from "./primitives";
 import { Screenshot } from "./Screenshot";
 
-/** Phase 2 drops the real resident home screenshot here (390×844, WebP). */
+/** The real resident home screen: 390×844 phone screen captured at 2x (780×1688 WebP). */
 export const HERO_SHOT = "/about/hero-resident.webp";
 
 /**
@@ -71,7 +71,7 @@ export function Hero({
         <div className="relative hidden lg:block">
           <Screenshot
             src={HERO_SHOT}
-            alt="The Fix311 resident home: a map of reported street problems and a Report a problem button"
+            alt="The Fix311 resident home: a Hyde Park map of reported street problems, a Report a problem button and 4 road problems near you"
             aspect="phone"
             eager
             className="relative z-10 lg:-mb-[104px]"

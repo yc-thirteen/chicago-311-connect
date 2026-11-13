@@ -4,12 +4,15 @@ import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 
 export type ShotAspect = "phone" | "desktop";
 
-/** Resident screenshots are 390×844 phone screens; ward console ones are 1440×900. */
+/**
+ * Resident shots are the 390×844 phone screen (780×1688 WebP at 2x); console shots are 16:10
+ * crops (e.g. 768×480 at 2x = 1536×960), so one ratio fits every file in its frame.
+ */
 const RATIO: Record<ShotAspect, string> = { phone: "390 / 844", desktop: "1440 / 900" };
 
 /**
- * Guess the frame from the path until about.ts carries an explicit `aspect`:
- * anything named for the ward console is a desktop shot.
+ * The frame for a shot: the explicit `aspect` from about.ts, else a guess from the path
+ * (anything named for the console is a desktop shot).
  */
 export function aspectOf(item: {
   screenshot: string;

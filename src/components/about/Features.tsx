@@ -1,16 +1,14 @@
 import type { Feature } from "@/content/about";
 import { Section } from "./primitives";
-import { Screenshot, aspectOf, type ShotAspect } from "./Screenshot";
+import { Screenshot, aspectOf } from "./Screenshot";
 
 /**
  * Real screens, short captions. The two platforms keep their own frames: resident features
  * as phone screens in one row, ward console features as desktop windows in the next.
  */
 export function Features({ features }: { features: Feature[] }) {
-  const items = features.map((f) => ({
-    ...f,
-    aspect: aspectOf(f as Feature & { aspect?: ShotAspect }),
-  }));
+  // The explicit `aspect` in about.ts wins; aspectOf only guesses from the path when it's missing.
+  const items = features.map((f) => ({ ...f, aspect: aspectOf(f) }));
   const phone = items.filter((f) => f.aspect === "phone");
   const desktop = items.filter((f) => f.aspect === "desktop");
   return (
