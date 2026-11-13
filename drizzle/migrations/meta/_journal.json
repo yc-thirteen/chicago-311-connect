@@ -29,6 +29,13 @@
       "when": 1794538973408,
       "tag": "0003_004_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794539530730,
+      "tag": "0004_lock_down_demo_writes",
+      "breakpoints": true
     }
   ]
 }

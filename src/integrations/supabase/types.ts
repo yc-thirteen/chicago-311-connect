@@ -710,6 +710,27 @@ export type Database = {
       }
     }
     Views: {
+      ai_call_stats: {
+        Row: {
+          fn: string | null
+          ms: number | null
+          ok: boolean | null
+          report_id: string | null
+        }
+        Insert: {
+          fn?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          report_id?: string | null
+        }
+        Update: {
+          fn?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          report_id?: string | null
+        }
+        Relationships: []
+      }
       ai_calls_per_report: {
         Row: {
           brief_calls: number | null
