@@ -56,6 +56,12 @@ function Layout() {
                 >
                   Map
                 </Link>
+                <Link
+                  to="/city/report"
+                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
+                >
+                  City Report
+                </Link>
               </nav>
               {session === "signed-in" ? <CitySwitcher /> : null}
               {session === "signed-in" ? (
