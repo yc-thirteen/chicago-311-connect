@@ -41,6 +41,8 @@ type Result = {
   kind: "new" | "plus_one";
   neighbors: number;
   address: string;
+  /** This device was already on the report (reported, +1 or vote): nothing new was added. */
+  already?: boolean;
 };
 
 // The pothole tile's duplicate is the hero report already on the map (demo marker m1,
@@ -174,6 +176,8 @@ function ReportFlow() {
   // The joined report as it is right now (live neighbor count and status from the store).
   const liveParentRow = parent ? reports.find((r) => r.id === parent.id) : undefined;
   const parentLive = parent ? { ...parent, neighbors: liveParentRow?.neighbors ?? parent.neighbors } : null;
+  // This device already reported, joined or voted on it: no second +1 for the same phone.
+  const alreadyOn = !!liveParentRow && (liveParentRow.joined || liveParentRow.mine);
   const sentParent = result?.kind === "plus_one" ? reports.find((r) => r.id === result.id) : undefined;
   // After the +1 the store already counts you; fall back to the count we recorded.
   const sentNeighbors = Math.max(sentParent?.neighbors ?? 0, result?.neighbors ?? 0);
@@ -248,7 +252,17 @@ function ReportFlow() {
 
   const submit = () => {
     if (!cat) return;
-    if (parent) {
+    if (parent && alreadyOn) {
+      // Already on it from this phone: show where it stands, add nothing.
+      setResult({
+        id: parent.id,
+        sr: parent.sr,
+        kind: "plus_one",
+        neighbors: parentLive?.neighbors ?? parent.neighbors,
+        address: parent.address,
+        already: true,
+      });
+    } else if (parent) {
       // Joining an existing report: a +1, never an AI call (SPEC §12.1).
       addPlusOne(parent.id);
       // If the resident's photo was read on the way here, that one call counts toward this report.
@@ -416,18 +430,20 @@ function ReportFlow() {
               {parentLive ? (
                 <div className="mb-3 flex items-center gap-3 rounded-card bg-marigold-tint px-3 py-2.5 [@media(max-height:700px)]:mb-2 [@media(max-height:700px)]:py-1.5">
                   <NeighborStack
-                    people={facesFor(parentLive.neighbors, false)}
+                    people={facesFor(parentLive.neighbors, alreadyOn)}
                     total={parentLive.neighbors}
                     size={28}
                     sentence={false}
                   />
                   <p className="min-w-0 text-body-strong leading-tight text-balance text-ink [@media(max-height:700px)]:text-caption [@media(max-height:700px)]:font-semibold">
-                    {parentLive.neighbors.toLocaleString("en-US")} neighbors already reported this
+                    {alreadyOn
+                      ? `You're already on this, with ${Math.max(parentLive.neighbors - 1, 0).toLocaleString("en-US")} neighbors`
+                      : `${parentLive.neighbors.toLocaleString("en-US")} neighbors already reported this`}
                   </p>
                 </div>
               ) : null}
               <Button size="lg" onClick={submit} disabled={!ready}>
-                {parentLive ? "Add my +1" : "Send to 311"}
+                {parentLive ? (alreadyOn ? "See where it stands" : "Add my +1") : "Send to 311"}
               </Button>
             </div>
           </motion.section>
@@ -445,7 +461,7 @@ function ReportFlow() {
             <div className="flex flex-col items-center pt-6 text-center">
               <SentCheck />
               <h1 id="sent-h" className="mt-5 text-display text-ink">
-                {result.kind === "plus_one" ? "You're on it." : "Sent to 311."}
+                {result.already ? "You're already on this." : result.kind === "plus_one" ? "You're on it." : "Sent to 311."}
               </h1>
               <p className="mt-2 max-w-[30ch] text-body text-steel">
                 {result.kind === "plus_one"

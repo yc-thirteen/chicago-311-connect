@@ -129,7 +129,8 @@ export function ResidentHome() {
   const here = useHere();
   const [filters, setFilters] = useState<string[]>([]);
   const [snap, setSnap] = useState<SheetSnap>("peek");
-  const [docked, setDocked] = useState(132);
+  // Height of the selected report's sheet: the map keeps that marker in view above it.
+  const [sheetH, setSheetH] = useState(0);
   const [boxRef, boxH] = useHeight<HTMLDivElement>();
   const selected = search.r ?? null;
 
@@ -191,7 +192,6 @@ export function ResidentHome() {
           onSnap={setSnap}
           hidden={!!active}
           containerHeight={boxH}
-          onVisibleHeight={setDocked}
           action={
             <Button asChild size="lg" className="shadow-float">
               <Link to="/resident/report">
@@ -217,7 +217,7 @@ export function ResidentHome() {
           onSelect={select}
           legend={false}
           padding={{ top: 56, bottom: 150 }}
-          chromeBottom={active ? 8 : docked + 8}
+          focusBottom={active ? sheetH : 0}
           onMoveStart={() => setSnap("peek")}
         />
       </div>
@@ -226,6 +226,7 @@ export function ResidentHome() {
         marker={active}
         roomy={boxH >= 900}
         short={boxH > 0 && boxH < 760}
+        onHeight={setSheetH}
         onOpenChange={(open) => !open && select(null)}
         onJoin={() => {
           if (!active) return;

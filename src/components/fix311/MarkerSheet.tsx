@@ -36,6 +36,7 @@ export function MarkerSheet({
   onOpenChange,
   roomy = true,
   short = false,
+  onHeight,
 }: {
   marker: Report | undefined;
   onJoin: () => void;
@@ -44,8 +45,22 @@ export function MarkerSheet({
   roomy?: boolean | undefined;
   /** Short screens (< 700 px of map): "More" moves into the header, "Open in Maps" waits for expand. */
   short?: boolean | undefined;
+  /** The sheet's height in px (0 when closed), so the map keeps the selected marker above it. */
+  onHeight?: ((h: number) => void) | undefined;
 }) {
   const m = marker;
+  const sheetRef = useRef<HTMLElement>(null);
+  const open = !!m;
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!open || !el || !onHeight) return;
+    const ro = new ResizeObserver(() => onHeight(Math.round(el.offsetHeight)));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      onHeight(0);
+    };
+  }, [open, onHeight]);
   // Opens compact (photo, neighbors, the main action) so the map stays ≥ 60% visible;
   // drag up or tap "More" for the tracker, verify buttons and links.
   const [expanded, setExpanded] = useState(false);
@@ -89,6 +104,7 @@ export function MarkerSheet({
       {m ? (
         <motion.section
           key="marker-sheet"
+          ref={sheetRef}
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}

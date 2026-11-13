@@ -49,6 +49,11 @@ export type ReportMapProps = {
   /** Lift the map attribution above bottom UI docked over the map (sheets, buttons), in px. */
   chromeBottom?: number | undefined;
   // Resident mode
+  /**
+   * Height of the map covered at the bottom by the selected report's sheet, in px. The selected
+   * marker is kept in view above it (the map pans when the sheet grows over the marker).
+   */
+  focusBottom?: number | undefined;
   selectedId?: string | null | undefined;
   onSelect?: ((id: string) => void) | undefined;
   // City mode (SPEC §6.3)
@@ -75,6 +80,17 @@ const PLAN = "#41B6E6";
 /** Outline of a block whose project is selected in the AI Priority Queue (every view). */
 const PLAN_OUTLINE = "#0E6E9E";
 const FIT_PAD = 60;
+
+/**
+ * Resident camera padding around a selected marker: clear of the chip / Filter row at the top and
+ * of the sheet at the bottom (`covered` px; unknown = ~42% of the map, the compact sheet's cap).
+ * On short maps the top padding gives way first so the marker always has a visible strip.
+ */
+function residentPad(mapH: number, covered: number) {
+  const bottom = covered > 0 ? covered + 16 : Math.min(380, Math.round(mapH * 0.42));
+  const top = Math.max(0, Math.min(110, mapH - bottom - 90));
+  return { top, bottom: Math.max(0, Math.min(bottom, mapH - top - 40)), left: 40, right: 40 };
+}
 
 type LineKind = "damaged" | "work" | "ice";
 function lineKind(m: DemoMarker): LineKind | null {
@@ -223,6 +239,7 @@ export default function ReportMapInner(props: ReportMapProps) {
     legend = "collapsed",
     onMoveStart,
     chromeBottom = 0,
+    focusBottom = 0,
     selectedId,
     onSelect,
     selectedReportId,
@@ -257,6 +274,35 @@ export default function ReportMapInner(props: ReportMapProps) {
     return () => clearTimeout(t);
   }, []);
   const [hover, setHover] = useState<string | null>(null);
+
+  // Attribution starts collapsed to its "i" button in both modes (maplibre opens a compact
+  // attribution expanded until the first drag, a big white box over the console map). Collapse it
+  // whenever maplibre expands it on its own, until the user taps the button themselves.
+  useEffect(() => {
+    const root = wrap.current;
+    if (!root) return;
+    let userToggled = false;
+    const collapse = () => {
+      if (userToggled) return;
+      root.querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show").forEach((el) => el.classList.remove("maplibregl-compact-show"));
+    };
+    const onUser = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.(".maplibregl-ctrl-attrib-button")) {
+        userToggled = true;
+        mo.disconnect();
+      }
+    };
+    const mo = new MutationObserver(collapse);
+    mo.observe(root, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+    root.addEventListener("pointerdown", onUser, true);
+    root.addEventListener("keydown", onUser, true);
+    collapse();
+    return () => {
+      mo.disconnect();
+      root.removeEventListener("pointerdown", onUser, true);
+      root.removeEventListener("keydown", onUser, true);
+    };
+  }, []);
 
   // One-shot drop-in for a report that just arrived from the other platform.
   const last = useLastInsertedId();
@@ -382,12 +428,10 @@ export default function ReportMapInner(props: ReportMapProps) {
     if (!map || !loaded || !target) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const block = city ? BLOCKS.find((b) => b.id === target) : undefined;
-    // Resident: leave room for the marker sheet (≤ ~40% of the map) and the top controls, scaled to
-    // the map's height so short screens don't push neighbors under the chip row.
+    // Resident: leave room for the marker sheet (its measured height, else ≤ ~40% of the map) and
+    // the top controls, scaled to the map's height so short screens keep a visible strip.
     const mapH = map.getContainer().clientHeight || 700;
-    const pad = city
-      ? { top: 90, bottom: 90, left: 90, right: 90 }
-      : { top: 110, bottom: Math.min(380, Math.round(mapH * 0.42)), left: 40, right: 40 };
+    const pad = city ? { top: 90, bottom: 90, left: 90, right: 90 } : residentPad(mapH, focusBottom);
     if (block) {
       const [w, s, e, n] = block.bbox;
       map.fitBounds(
@@ -420,6 +464,40 @@ export default function ReportMapInner(props: ReportMapProps) {
     if (city) focus(flyToId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyToId, loaded]);
+
+  // Resident: the sheet grew ("More" / drag up) or shrank. If the selected marker is now under it
+  // (or under the top controls), pan it back into the visible strip. While the camera is moving
+  // (the selection's fly, or a previous pan) check again when it settles.
+  const keep = useRef({ selectedId, focusBottom, source });
+  keep.current = { selectedId, focusBottom, source };
+  useEffect(() => {
+    if (city || !loaded || !selectedId) return;
+    const map = ref.current?.getMap();
+    if (!map) return;
+    let cancelled = false;
+    const check = () => {
+      if (cancelled) return;
+      const { selectedId: id, focusBottom: covered, source: list } = keep.current;
+      const m = id ? list.find((x) => x.id === id) : undefined;
+      if (!m) return;
+      if (map.isMoving()) {
+        map.once("moveend", check);
+        return;
+      }
+      const mapH = map.getContainer().clientHeight;
+      const y = map.project([m.lng, m.lat]).y;
+      const MARKER_HALF = 28;
+      if (y - MARKER_HALF >= 56 && y + MARKER_HALF <= mapH - covered - 8) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.easeTo({ center: [m.lng, m.lat], padding: residentPad(mapH, covered), duration: reduce ? 0 : 450, essential: false });
+    };
+    check();
+    return () => {
+      cancelled = true;
+      map.off("moveend", check);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusBottom, loaded, selectedId]);
 
   // Popover: project its anchor on every camera change.
   const [popPos, setPopPos] = useState<{ x: number; y: number } | null>(null);
@@ -538,7 +616,19 @@ export default function ReportMapInner(props: ReportMapProps) {
   return (
     <div
       ref={wrap}
-      className="relative size-full [&_.maplibregl-ctrl-bottom-left]:bottom-(--fix311-chrome-bottom) [&_.maplibregl-ctrl-bottom-left]:transition-[bottom] [&_.maplibregl-ctrl-bottom-left]:duration-300"
+      className={cn(
+        "relative size-full [&_.maplibregl-ctrl-bottom-left]:bottom-(--fix311-chrome-bottom) [&_.maplibregl-ctrl-bottom-left]:transition-[bottom] [&_.maplibregl-ctrl-bottom-left]:duration-300",
+        // Collapsed attribution: one clean white "i" (28 px, 48 px hit area from styles.css),
+        // not maplibre's white pill around it.
+        "[&_.maplibregl-compact:not(.maplibregl-compact-show)]:min-h-0! [&_.maplibregl-compact:not(.maplibregl-compact-show)]:bg-transparent! [&_.maplibregl-compact:not(.maplibregl-compact-show)]:p-0!",
+        "[&_.maplibregl-ctrl-attrib-button]:size-7! [&_.maplibregl-ctrl-attrib-button]:rounded-full! [&_.maplibregl-ctrl-attrib-button]:bg-white! [&_.maplibregl-ctrl-attrib-button]:bg-center! [&_.maplibregl-ctrl-attrib-button]:bg-no-repeat! [&_.maplibregl-ctrl-attrib-button]:shadow-float",
+        // Open: the "i" on the left of one 44 px line of credits.
+        "[&_.maplibregl-compact-show]:whitespace-nowrap! [&_.maplibregl-compact-show]:py-0! [&_.maplibregl-compact-show]:pr-3! [&_.maplibregl-compact-show]:pl-11! [&_.maplibregl-compact-show]:rounded-full!",
+        "[&_.maplibregl-compact-show_.maplibregl-ctrl-attrib-button]:absolute! [&_.maplibregl-compact-show_.maplibregl-ctrl-attrib-button]:top-2! [&_.maplibregl-compact-show_.maplibregl-ctrl-attrib-button]:left-2! [&_.maplibregl-compact-show_.maplibregl-ctrl-attrib-button]:shadow-none!",
+        // Resident: the attribution sits top-right under the Filter button (or the corner legend),
+        // clear of the Report button and the sheets docked at the bottom.
+        !city && "[&_.maplibregl-ctrl-top-right]:top-[56px]! [&_.maplibregl-ctrl-top-right]:right-3!",
+      )}
       style={{ ["--fix311-chrome-bottom" as string]: `${chromeBottom}px` }}
     >
       <Map
@@ -571,8 +661,9 @@ export default function ReportMapInner(props: ReportMapProps) {
             }
           : {})}
       >
-        {/* City mode: bottom-right, so it isn't mistaken for the legend's "i" at bottom-left. */}
-        <AttributionControl compact position={city ? "bottom-right" : "bottom-left"} />
+        {/* City: bottom-right, so it isn't mistaken for the legend's "i" at bottom-left. Resident:
+            top-right under Filter, away from the bottom dock. Both start collapsed (see above). */}
+        <AttributionControl compact position={city ? "bottom-right" : "top-right"} />
         {flags.map((b) => (
           <Marker
             key={`flag-${b.id}`}

@@ -16,7 +16,7 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { HYDE_PARK_MARKERS, type Category, type DemoMarker, type ReportStatus } from "./demo-content";
+import { HYDE_PARK_MARKERS, demoNow, type Category, type DemoMarker, type ReportStatus } from "./demo-content";
 import { categoryFor } from "./report-categories";
 import { recordJoin } from "./comments-store";
 import {
@@ -225,16 +225,25 @@ export function addMyVerification(v: MyVerification) {
 // Merge
 // ---------------------------------------------------------------------------
 
-const MODULE_NOW = Date.now();
-const SEEDS: Report[] = HYDE_PARK_MARKERS.map((m) => ({
-  ...m,
-  createdAt: m.createdAt ?? MODULE_NOW,
-  source: "demo",
-  plusOnes: 0,
-  isDemo: true,
-  mine: false,
-  joined: false,
-}));
+// Seeds are rebuilt when the demo clock moves to the next hour (their times derive from it), so
+// the server render and the browser's first render use the same times. See demoNow().
+let seedsAnchor = -1;
+let seedsCache: Report[] = [];
+function seeds(): Report[] {
+  const anchor = demoNow();
+  if (anchor === seedsAnchor) return seedsCache;
+  seedsAnchor = anchor;
+  seedsCache = HYDE_PARK_MARKERS.map((m) => ({
+    ...m,
+    createdAt: m.createdAt ?? anchor,
+    source: "demo",
+    plusOnes: 0,
+    isDemo: true,
+    mine: false,
+    joined: false,
+  }));
+  return seedsCache;
+}
 
 function ageLabel(createdAt: number, now: number) {
   const mins = Math.max(0, Math.round((now - createdAt) / 60_000));
@@ -296,16 +305,19 @@ function fromRow(r: Row, now: number): Report {
   };
 }
 
-let snapshot: Report[] = SEEDS;
+let snapshot: Report[] = [];
+let snapshotSeeds: Report[] | null = null;
 let deviceRef: MyReport[] | null = null;
 let remoteVersion = -1;
 let version = 0;
 
 function compute(): Report[] {
   const device = getMyReportsSnapshot();
-  if (device === deviceRef && remoteVersion === version) return snapshot;
+  const SEEDS = seeds();
+  if (device === deviceRef && remoteVersion === version && SEEDS === snapshotSeeds) return snapshot;
   deviceRef = device;
   remoteVersion = version;
+  snapshotSeeds = SEEDS;
   const now = Date.now();
 
   const byId = new Map<string, Report>();
@@ -407,11 +419,9 @@ function subscribe(l: () => void) {
   };
 }
 
-const SERVER: Report[] = SEEDS;
-
 /** Every report for the map, newest first. Neighbor counts include +1s. SSR returns the seeds. */
 export function useReports(): Report[] {
-  return useSyncExternalStore(subscribe, compute, () => (getMyReportsServerSnapshot(), SERVER));
+  return useSyncExternalStore(subscribe, compute, () => (getMyReportsServerSnapshot(), seeds()));
 }
 
 /** Current snapshot outside React (event handlers). */
@@ -467,10 +477,11 @@ export function submitReport(input: SubmitInput): Report {
   return compute().find((r) => r.id === id)!;
 }
 
-/** Join an existing report as a +1 (merged child, SPEC §9.1 parent_id). */
+/** Join an existing report as a +1 (merged child, SPEC §9.1 parent_id). No-op if this device is already on it. */
 export function addPlusOne(reportId: string) {
   const parent = compute().find((r) => r.id === reportId);
-  if (!parent) return;
+  // One phone counts once: no second +1 after this device reported, joined or voted on it.
+  if (!parent || parent.joined || parent.mine) return;
   const id = crypto.randomUUID();
   addMyReport({
     id,

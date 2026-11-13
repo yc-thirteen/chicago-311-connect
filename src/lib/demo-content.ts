@@ -85,14 +85,31 @@ export type DemoMarker = {
   until?: string;
   /** Disputed reports collect neighbor signatures to send to the City. */
   petition?: { signatures: number; threshold: number };
-  /** Epoch ms. Seeds are relative to module load; feeds "New in last 24h". */
+  /** Epoch ms. Seeds are relative to the demo clock (demoNow); feeds "New in last 24h". */
   createdAt?: number;
 };
 
 // Coordinates verified against OpenStreetMap (Overpass intersection nodes, and Nominatim street
 // geometry solved on the Chicago grid where Overpass was down). Segments are [lng, lat] along the block.
-const NOW = Date.now();
-const seed = (m: Omit<DemoMarker, "createdAt">): DemoMarker => ({ ...m, createdAt: createdAtFromAge(m.age, NOW) });
+const HOUR = 3_600_000;
+
+/**
+ * The demo clock: the start of the current hour (UTC and Chicago hours line up). Seed times derive
+ * from it at read time, not at module load, so the server render and the browser's hydration agree
+ * (a module-level Date.now() differs between the long-lived server and the browser, and is 0 in a
+ * Worker's global scope). Server and browser only disagree in the seconds around the full hour.
+ */
+export function demoNow(t: number = Date.now()): number {
+  return Math.floor(t / HOUR) * HOUR;
+}
+
+// createdAt is a getter: read (or spread) at render time it follows the demo clock.
+const seed = (m: Omit<DemoMarker, "createdAt">): DemoMarker =>
+  Object.defineProperty({ ...m } as DemoMarker, "createdAt", {
+    get: () => createdAtFromAge(m.age, demoNow()),
+    enumerable: true,
+    configurable: true,
+  });
 
 export const HYDE_PARK_MARKERS: DemoMarker[] = [
   // The hero report used everywhere: next to Booth Harper Center. City marked it done; neighbors say still broken.
