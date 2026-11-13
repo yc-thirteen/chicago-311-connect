@@ -143,6 +143,72 @@ export type Database = {
         }
         Relationships: []
       }
+      comments: {
+        Row: {
+          ai_label: string | null
+          author_display: string
+          body: string
+          created_at: string
+          demo_key: string | null
+          flagged: boolean
+          id: string
+          is_demo: boolean
+          is_official: boolean
+          kind: string
+          notify_all: boolean
+          photo_urls: string[]
+          report_id: string
+          verdict: string | null
+        }
+        Insert: {
+          ai_label?: string | null
+          author_display: string
+          body?: string
+          created_at?: string
+          demo_key?: string | null
+          flagged?: boolean
+          id?: string
+          is_demo?: boolean
+          is_official?: boolean
+          kind: string
+          notify_all?: boolean
+          photo_urls?: string[]
+          report_id: string
+          verdict?: string | null
+        }
+        Update: {
+          ai_label?: string | null
+          author_display?: string
+          body?: string
+          created_at?: string
+          demo_key?: string | null
+          flagged?: boolean
+          id?: string
+          is_demo?: boolean
+          is_official?: boolean
+          kind?: string
+          notify_all?: boolean
+          photo_urls?: string[]
+          report_id?: string
+          verdict?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       petition_signatures: {
         Row: {
           created_at: string | null
@@ -346,6 +412,10 @@ export type Database = {
           plus_ones: number | null
           priority_brief: string | null
           priority_brief_hash: string | null
+          safety_model: string | null
+          safety_reason: string | null
+          safety_score: number | null
+          safety_scored_at: string | null
           segment: Json | null
           severity: number | null
           source: Database["public"]["Enums"]["report_source"]
@@ -381,6 +451,10 @@ export type Database = {
           plus_ones?: number | null
           priority_brief?: string | null
           priority_brief_hash?: string | null
+          safety_model?: string | null
+          safety_reason?: string | null
+          safety_score?: number | null
+          safety_scored_at?: string | null
           segment?: Json | null
           severity?: number | null
           source: Database["public"]["Enums"]["report_source"]
@@ -416,6 +490,10 @@ export type Database = {
           plus_ones?: number | null
           priority_brief?: string | null
           priority_brief_hash?: string | null
+          safety_model?: string | null
+          safety_reason?: string | null
+          safety_score?: number | null
+          safety_scored_at?: string | null
           segment?: Json | null
           severity?: number | null
           source?: Database["public"]["Enums"]["report_source"]
@@ -525,6 +603,11 @@ export type Database = {
       }
       verifications: {
         Row: {
+          ai_checked_at: string | null
+          ai_confidence: number | null
+          ai_label: string | null
+          ai_model: string | null
+          ai_still_visible: boolean | null
           created_at: string | null
           device_id: string | null
           id: string
@@ -535,6 +618,11 @@ export type Database = {
           verdict: string | null
         }
         Insert: {
+          ai_checked_at?: string | null
+          ai_confidence?: number | null
+          ai_label?: string | null
+          ai_model?: string | null
+          ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
           id?: string
@@ -545,6 +633,11 @@ export type Database = {
           verdict?: string | null
         }
         Update: {
+          ai_checked_at?: string | null
+          ai_confidence?: number | null
+          ai_label?: string | null
+          ai_model?: string | null
+          ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
           id?: string
@@ -628,10 +721,16 @@ export type Database = {
       work_orders: {
         Row: {
           actual_total: number | null
+          ai_alternative: Json | null
+          ai_model: string | null
+          ai_rationale: Json | null
+          ai_reports_hash: string | null
+          ai_treatment: string | null
           block_id: string | null
           completed_at: string | null
           crew: string | null
           days_on_site: number | null
+          drafted_at: string | null
           estimate_high: number | null
           estimate_low: number | null
           estimate_total: number | null
@@ -652,10 +751,16 @@ export type Database = {
         }
         Insert: {
           actual_total?: number | null
+          ai_alternative?: Json | null
+          ai_model?: string | null
+          ai_rationale?: Json | null
+          ai_reports_hash?: string | null
+          ai_treatment?: string | null
           block_id?: string | null
           completed_at?: string | null
           crew?: string | null
           days_on_site?: number | null
+          drafted_at?: string | null
           estimate_high?: number | null
           estimate_low?: number | null
           estimate_total?: number | null
@@ -676,10 +781,16 @@ export type Database = {
         }
         Update: {
           actual_total?: number | null
+          ai_alternative?: Json | null
+          ai_model?: string | null
+          ai_rationale?: Json | null
+          ai_reports_hash?: string | null
+          ai_treatment?: string | null
           block_id?: string | null
           completed_at?: string | null
           crew?: string | null
           days_on_site?: number | null
+          drafted_at?: string | null
           estimate_high?: number | null
           estimate_low?: number | null
           estimate_total?: number | null
@@ -744,6 +855,18 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_calls_today: {
+        Row: {
+          brief_calls: number | null
+          calls: number | null
+          draft_calls: number | null
+          failed_calls: number | null
+          intake_calls: number | null
+          safety_calls: number | null
+          verify_calls: number | null
+        }
+        Relationships: []
+      }
       petition_counts: {
         Row: {
           petition_id: string | null
@@ -765,6 +888,7 @@ export type Database = {
           alert_active: boolean | null
           category: string | null
           components: Json | null
+          danger_source: string | null
           days_open: number | null
           demo_key: string | null
           hazard_to: string | null
@@ -777,6 +901,7 @@ export type Database = {
           priority_brief_hash: string | null
           reasons: Json | null
           report_id: string | null
+          safety_score: number | null
           score: number | null
           severity: number | null
           signatures: number | null
@@ -790,6 +915,32 @@ export type Database = {
           ward: number | null
         }
         Relationships: []
+      }
+      verification_ai_summary: {
+        Row: {
+          checked_count: number | null
+          demo_key: string | null
+          latest_label: string | null
+          not_visible_count: number | null
+          report_id: string | null
+          still_visible_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       verification_counts: {
         Row: {
@@ -828,11 +979,13 @@ export type Database = {
       }
     }
     Functions: {
+      fix311_comment_photos_ok: { Args: { photos: string[] }; Returns: boolean }
       fix311_distance_m: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number
       }
       fix311_n: { Args: { x: number }; Returns: string }
+      flag_comment: { Args: { comment_id: string }; Returns: undefined }
       nearby_open_reports: {
         Args: {
           p_category: string
@@ -866,6 +1019,10 @@ export type Database = {
           plus_ones: number | null
           priority_brief: string | null
           priority_brief_hash: string | null
+          safety_model: string | null
+          safety_reason: string | null
+          safety_score: number | null
+          safety_scored_at: string | null
           segment: Json | null
           severity: number | null
           source: Database["public"]["Enums"]["report_source"]
