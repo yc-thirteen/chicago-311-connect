@@ -143,6 +143,72 @@ export type Database = {
         }
         Relationships: []
       }
+      comments: {
+        Row: {
+          ai_label: string | null
+          author_display: string
+          body: string
+          created_at: string
+          demo_key: string | null
+          flagged: boolean
+          id: string
+          is_demo: boolean
+          is_official: boolean
+          kind: string
+          notify_all: boolean
+          photo_urls: string[]
+          report_id: string
+          verdict: string | null
+        }
+        Insert: {
+          ai_label?: string | null
+          author_display: string
+          body?: string
+          created_at?: string
+          demo_key?: string | null
+          flagged?: boolean
+          id?: string
+          is_demo?: boolean
+          is_official?: boolean
+          kind: string
+          notify_all?: boolean
+          photo_urls?: string[]
+          report_id: string
+          verdict?: string | null
+        }
+        Update: {
+          ai_label?: string | null
+          author_display?: string
+          body?: string
+          created_at?: string
+          demo_key?: string | null
+          flagged?: boolean
+          id?: string
+          is_demo?: boolean
+          is_official?: boolean
+          kind?: string
+          notify_all?: boolean
+          photo_urls?: string[]
+          report_id?: string
+          verdict?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "comments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       petition_signatures: {
         Row: {
           created_at: string | null
@@ -913,11 +979,13 @@ export type Database = {
       }
     }
     Functions: {
+      fix311_comment_photos_ok: { Args: { photos: string[] }; Returns: boolean }
       fix311_distance_m: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number
       }
       fix311_n: { Args: { x: number }; Returns: string }
+      flag_comment: { Args: { comment_id: string }; Returns: undefined }
       nearby_open_reports: {
         Args: {
           p_category: string
