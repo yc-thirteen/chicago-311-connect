@@ -66,11 +66,11 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
     const options = { signal: controller.signal, maxRetries: 0 };
     // Prompt caching is supported by both selected Claude models.
     const body = await Promise.race([req.model === "anthropic/claude-sonnet-5"
-      ? await generateMessage({ ...common, model: "anthropic/claude-sonnet-5",
+      ? generateMessage({ ...common, model: "anthropic/claude-sonnet-5",
           output_config: { ...(req.schema ? { format: { type: "json_schema" as const, schema: req.schema } } : {}), ...(req.effort ? { effort: req.effort } : {}) },
         }, options)
       : req.model === "anthropic/claude-haiku-4-5"
-        ? await generateMessage({ ...common, model: "anthropic/claude-haiku-4-5",
+        ? generateMessage({ ...common, model: "anthropic/claude-haiku-4-5",
             ...(req.schema ? { output_config: { format: { type: "json_schema" as const, schema: req.schema } } } : {}),
           }, options)
         : (() => { throw new Error("Unsupported Claude model"); })(), timeout]);
