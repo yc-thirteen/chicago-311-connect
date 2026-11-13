@@ -13,6 +13,13 @@ export const PHOTOS = {
   neighbor1: { src: "/demo/neighbor-1.webp", alt: "Neighbor's photo of the same pothole, closer", label: "Neighbor photo" },
   neighbor2: { src: "/demo/neighbor-2.webp", alt: "Neighbor's photo of the pothole at night", label: "Neighbor photo" },
   neighbor3: { src: "/demo/neighbor-3.webp", alt: "Neighbor's photo of a car swerving around the pothole", label: "Neighbor photo" },
+  tilePothole: { src: "/demo/tile-pothole.webp", alt: "Pothole with broken edges in a residential street", label: "Pothole" },
+  tileStreetlight: { src: "/demo/tile-streetlight.webp", alt: "A dark streetlight at dusk while the others are lit", label: "Streetlight out" },
+  tileTrash: { src: "/demo/tile-trash.webp", alt: "A mattress and garbage bags dumped in an alley", label: "Dumped trash" },
+  tileRats: { src: "/demo/tile-rats.webp", alt: "A rat next to a garbage cart in an alley", label: "Rats" },
+  tileIce: { src: "/demo/tile-ice.webp", alt: "Ice and slush across a residential intersection", label: "Ice on road" },
+  tileGraffiti: { src: "/demo/tile-graffiti.webp", alt: "Graffiti on a brick alley garage", label: "Graffiti" },
+  landingResident: { src: "/demo/landing-resident.webp", alt: "A resident's hand photographing a pothole with a phone", label: "Resident photo" },
 } as const;
 export type DemoPhotoKey = keyof typeof PHOTOS;
 
@@ -61,16 +68,17 @@ export type DemoMarker = {
   address: string;
   neighbors: number;
   hazard?: boolean;
+  photo?: DemoPhotoKey;
 };
 
 export const HYDE_PARK_MARKERS: DemoMarker[] = [
-  { id: "m1", category: "pothole", status: "reported", lat: DEMO_POINT.lat, lng: DEMO_POINT.lng, age: "2h", title: "Pothole in curb lane", address: "S Woodlawn Ave & E 58th St", neighbors: 8 },
-  { id: "m2", category: "streetlight", status: "crew_assigned", lat: 41.7935, lng: -87.5918, age: "5d", title: "Streetlight out", address: "S Dorchester Ave & E 56th St", neighbors: 3 },
-  { id: "m3", category: "pothole", status: "disputed", lat: 41.7951, lng: -87.6013, age: "23d", title: "Pothole, marked done, still broken", address: "S Ellis Ave & E 55th St", neighbors: 6 },
-  { id: "m4", category: "trash", status: "city_complete", lat: 41.7995, lng: -87.588, age: "1d", title: "Dumped mattress in alley", address: "E 53rd St & S Harper Ave", neighbors: 2 },
-  { id: "m5", category: "graffiti", status: "verified_fixed", lat: 41.797, lng: -87.5845, age: "9d", title: "Graffiti on viaduct", address: "S Cornell Ave & E 54th St", neighbors: 4 },
-  { id: "m6", category: "ice", status: "reported", lat: 41.7951, lng: -87.5853, age: "2h left", title: "Ice on the road", address: "S Lake Park Ave & E 55th St", neighbors: 5, hazard: true },
-  { id: "m7", category: "rodents", status: "reported", lat: 41.7878, lng: -87.5985, age: "3d", title: "Rats near trash carts", address: "S University Ave & E 59th St", neighbors: 1 },
+  { id: "m1", category: "pothole", status: "reported", lat: DEMO_POINT.lat, lng: DEMO_POINT.lng, age: "2h", title: "Pothole in curb lane", address: "S Woodlawn Ave & E 58th St", neighbors: 4, photo: "potholeBefore" },
+  { id: "m2", category: "streetlight", status: "crew_assigned", lat: 41.7935, lng: -87.5918, age: "5d", title: "Streetlight out", address: "S Dorchester Ave & E 56th St", neighbors: 3, photo: "tileStreetlight" },
+  { id: "m3", category: "pothole", status: "disputed", lat: 41.7951, lng: -87.6013, age: "23d", title: "Pothole, marked done, still broken", address: "S Ellis Ave & E 55th St", neighbors: 6, photo: "neighbor2" },
+  { id: "m4", category: "trash", status: "city_complete", lat: 41.7995, lng: -87.588, age: "1d", title: "Dumped mattress in alley", address: "E 53rd St & S Harper Ave", neighbors: 2, photo: "tileTrash" },
+  { id: "m5", category: "graffiti", status: "verified_fixed", lat: 41.797, lng: -87.5845, age: "9d", title: "Graffiti on viaduct", address: "S Cornell Ave & E 54th St", neighbors: 4, photo: "tileGraffiti" },
+  { id: "m6", category: "ice", status: "reported", lat: 41.7951, lng: -87.5853, age: "2h left", title: "Ice on the road", address: "S Lake Park Ave & E 55th St", neighbors: 5, hazard: true, photo: "tileIce" },
+  { id: "m7", category: "rodents", status: "reported", lat: 41.7878, lng: -87.5985, age: "3d", title: "Rats near trash carts", address: "S University Ave & E 59th St", neighbors: 1, photo: "tileRats" },
 ];
 
 export type BudgetProject = { id: string; name: string; amount: number };

@@ -60,10 +60,10 @@ export function MapMarker({
   category: Category;
   status: ReportStatus;
   age: string;
-  hazard?: boolean;
-  selected?: boolean;
+  hazard?: boolean | undefined;
+  selected?: boolean | undefined;
   label: string;
-  onClick?: () => void;
+  onClick?: (() => void) | undefined;
 }) {
   const Icon = CATEGORY_ICON[category];
   const disputed = status === "disputed";

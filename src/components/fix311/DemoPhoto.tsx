@@ -13,6 +13,7 @@ export function DemoPhoto({
   tone = "dark",
   draggable,
   showLabel = true,
+  src,
 }: {
   photo: DemoPhotoKey;
   className?: string | undefined;
@@ -20,6 +21,8 @@ export function DemoPhoto({
   draggable?: boolean | undefined;
   /** Placeholder only: hide the caption on thumbnails and where a tag already names the photo. */
   showLabel?: boolean | undefined;
+  /** A real image URL (e.g. the resident's own photo) that replaces the demo file. */
+  src?: string | undefined;
 }) {
   const p = PHOTOS[photo];
   const [failed, setFailed] = useState(false);
@@ -29,7 +32,7 @@ export function DemoPhoto({
     const el = img.current;
     if (el && el.complete && el.naturalWidth === 0) setFailed(true);
   }, []);
-  if (failed) {
+  if (failed && !src) {
     return (
       <div
         role="img"
@@ -48,7 +51,7 @@ export function DemoPhoto({
   return (
     <img
       ref={img}
-      src={p.src}
+      src={src ?? p.src}
       alt={p.alt}
       draggable={draggable}
       onError={() => setFailed(true)}
