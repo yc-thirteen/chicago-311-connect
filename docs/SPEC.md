@@ -1,0 +1,501 @@
+# Fix311 — Technical Build Spec (v2)
+
+Built from the Claude prototype plus team feedback. Place this file at `docs/SPEC.md` in the Lovable-synced repo and point Claude Code at it.
+
+---
+
+## 0. What changes from the prototype
+
+| # | Feedback | Implementation |
+|---|----------|----------------|
+| 1 | Cartoon images look odd, use realistic ones | Replace all illustrations with real or photoreal Chicago images (§11) |
+| 2 | Can't see where AI helps on the Report page | "Watch AI fill your request" field-by-field reveal with reasons + a "311 form vs. Fix311" comparison (§4.3) |
+| 3 | Separate government and resident interfaces | Landing page with two doors, two route trees, two visual themes (§3) |
+| 4 | Map like Citizen | Real dark street map with glossy circular icon markers, status rings, time badges (§6) |
+| 5 | Financial model in the government console | Budget model, cost + time estimates with ranges, AI calibration chart (§7.3–7.5) |
+| 6 | Report without a photo, for drivers via Siri | In-app voice report + iOS Shortcut that posts to an edge function (§5) |
+| 7 | Chicago as pilot, expand to other cities | City config table + adapter interface, city switcher (§10) |
+| 8 | Simpler resident flow, understandable in 30s | 3-screen flow modeled on food-delivery refund reports (§4) |
+| 9 | Real-time hazards: ice, snow | Hazard reports with expiry + live National Weather Service alerts (§8) |
+| 10 | More visuals, less text; highlight savings | Visual rules (§2) + Savings panel driven by explicit assumptions (§7.6) |
+
+---
+
+## 1. Architecture
+
+```
+Resident web app (/resident)      City console (/city)
+        │                                 │
+        └────────── React (Vite) ─────────┘
+                       │  supabase-js
+              Lovable Cloud (Supabase)
+   ┌─────────────┬──────────────┬───────────────┐
+ Postgres      Storage        Edge functions
+ (tables §9)   (photos)       analyze-photo, parse-voice, voice-report,
+                              find-duplicates, draft-work-order,
+                              ward-brief, weather-alerts
+                       │
+     External: Anthropic API (vision + text), Chicago Data Portal (SODA),
+               api.weather.gov, Nominatim (reverse geocode)
+
+iPhone Shortcut ("Hey Siri, report a road hazard") ──POST──▶ voice-report
+```
+
+Workflow: Lovable project ⇄ GitHub (`main`) ⇄ local clone with Claude Code. Publish from Lovable.
+
+---
+
+## 2. Design system
+
+The two experiences should look like two different products.
+
+**Resident app — light, friendly, photo-led.** Feels like a delivery app's help flow.
+**City console — dark, dense, map-led.** Feels like a command center.
+
+Palette (drawn from the Chicago flag):
+
+| Token | Hex | Use |
+|---|---|---|
+| `flag-blue` | `#41B6E6` | Resident primary, links, "verified" states |
+| `flag-red` | `#E4002B` | Alerts, "still broken", the star mark |
+| `ink` | `#14213D` | Resident text; console background base |
+| `paper` | `#F7F9FB` | Resident background |
+| `steel` | `#5B6B82` | Secondary text, borders |
+| `fixed-green` | `#2FA36B` | Verified fixed |
+
+Status colors (used everywhere, map rings included): reported = `flag-red`, crew assigned = `#F2A541`, City says done = `flag-blue`, verified fixed = `fixed-green`, disputed ("complete but still broken") = `flag-red` with pulse.
+
+Type: **Public Sans** (the U.S. Web Design System typeface; civic without looking bureaucratic) for everything. Use `font-variant-numeric: tabular-nums` for all money and counts. Sentence case everywhere. No all-caps eyebrow labels, no monospace data labels.
+
+Visual rules:
+- One hero visual per screen (a photo, the map, or one big number).
+- Body copy ≤ 2 lines per card. Captions ≤ 8 words.
+- Any number that changes over time is a sparkline or bar, not a sentence.
+- Icons + photo before words. If a card needs a paragraph, it's two cards or a tooltip.
+- Motion only in response to actions: field reveal, status advancing, budget bar moving.
+
+---
+
+## 3. Routes and landing split
+
+```
+/                     Landing: two doors
+/resident             Home (map + "Report" button + my reports)
+/resident/report      3-step report flow (§4)
+/resident/voice       Hands-free report (§5)
+/resident/r/:id       Report tracker + verify (§4.4)
+/city                 Ward console (§7)
+/city/work-orders     Work orders + 2027 schedule
+/city/savings         Savings + AI accuracy (§7.5–7.6)
+/about                Short explainer (optional; keep the existing Pitch content here)
+```
+
+Landing `/`: full-bleed split screen.
+- Left door (light): real photo of a resident photographing a pothole. Button: "I live in Chicago" → `/resident`.
+- Right door (dark): screenshot-style preview of the ward heat map. Button: "I work for a ward office" → `/city`.
+- Top: city switcher chip "Chicago · Pilot" (§10).
+
+No auth for the demo. The door you pick sets `role` in local state. A small toggle in each header switches sides so you can move between them during the demo.
+
+---
+
+## 4. Resident report flow (3 screens, under 30 seconds)
+
+Model: a delivery app's "report a problem with your order" flow. One question per screen, big tap targets, bottom-sheet confirmation, progress dots.
+
+### 4.1 Screen 1 — "What's wrong?"
+- Full-screen camera viewfinder (`<input type="file" accept="image/*" capture="environment">` styled as a viewfinder with corner brackets, like the Dribbble reference).
+- Below it, a row of 6 large photo tiles for demo: Pothole, Streetlight out, Dumped trash, Rats, Ice on road, Graffiti. Tapping a tile uses a bundled real photo (§11) and a cached AI result.
+- Secondary button: "No photo? Report by voice" → `/resident/voice`.
+- Location is captured silently via `navigator.geolocation`; fallback to the demo point (Harper Center, approx. 41.7886, -87.5955; verify on a map).
+
+### 4.2 Screen 2 — "Here's what we'll send" (the AI moment)
+Bottom sheet over the photo. Fields appear one at a time (250 ms stagger) after `analyze-photo` returns:
+
+| Field | Example | Shown with |
+|---|---|---|
+| Problem | Pothole | `AiChip` + reason: "Dark depression, broken edges" |
+| City request type | Pothole in Street Complaint | `AiChip` + "Picked from the City's request types" |
+| Department | CDOT | `AiChip` |
+| Size | ~2 ft wide, ~4 in deep | `AiChip` + "Estimated from photo" |
+| Urgency | High | Colored pill + reason |
+| Location | S Woodlawn Ave & E 58th St | Map thumbnail, "Change" link |
+| Crew note | "Pothole in curb lane, ~2 ft…" | Collapsed by default |
+
+Each field is tappable to edit (chips, not text inputs where possible).
+
+**Duplicate check inline:** if `find-duplicates` returns a match, a banner replaces the submit button: "4 neighbors already reported this" with their photo thumbnails, and the primary button becomes "Add my +1". Otherwise: "Send to 311".
+
+**"Where AI helped" toggle** (feedback #2): a small switch "Compare with the 311 form". When on, the sheet splits:
+- Left: a ghosted replica of the City's web form with every field it asks for. Count the fields and request-type options yourself on the real 311 site tonight and put the real numbers here.
+- Right: "You did: 1 photo." The AI-filled fields animate across into the form slots.
+- Under both: the number of request types, computed live as `count(distinct sr_type)` from the imported data (§9.3), labeled "City of Chicago data".
+
+### 4.3 Screen 3 — "Sent. We'll follow it."
+- Big check animation, simulated SR number (format `SR26-XXXXXXXX`, tagged "Simulated").
+- Horizontal 4-step tracker (like the Dribbble status bar): Reported → Crew assigned → City says done → Neighbors confirm.
+- "We'll ask neighbors to confirm when the City marks it done."
+- Button: "See it on the map".
+
+### 4.4 Report tracker + verify (`/resident/r/:id`)
+- Top: the 4-step tracker with dates.
+- **Before / after card** (from team screenshot): two photos side by side or a drag slider. Left "Reported by a resident", right "Confirmed by neighbors". If the City marked it complete but neighbors dispute, the right photo is the neighbor's "still broken" photo with a red "Still broken" tag.
+- Two big buttons: "Still broken" / "It's fixed". Both open the camera (photo required) and capture geolocation. Reject if the verifier is > 75 m from the report.
+- Petition strip: progress bar "6 of 8 neighbors". At 8, it shows "Sent to your ward office" and appears in the console.
+
+Simple rule for "disputed": City status = complete AND ≥ 3 "still broken" verifications with photos from ≥ 3 distinct devices within 7 days.
+
+---
+
+## 5. Hands-free / voice report (feedback #6)
+
+### 5.1 In-app (`/resident/voice`)
+- One giant button: "Tap and say what you see". Uses `window.SpeechRecognition || window.webkitSpeechRecognition`. If unsupported, show a text box.
+- Capture `geolocation` with `heading` and `speed`.
+- Send transcript + coords to `parse-voice`. Speak the result back with `speechSynthesis`: "Logged a pothole, right lane, near 55th and Lake Park. Sending in 3 seconds. Say cancel to stop."
+- Auto-submit after a 3-second countdown. No taps required after the first one.
+
+### 5.2 Siri via iOS Shortcut (real, demoable on stage)
+Build a Shortcut named **"Report a road hazard"** (the name is the Siri phrase):
+1. Dictate Text
+2. Get Current Location
+3. Get Contents of URL → `POST https://<project>.supabase.co/functions/v1/voice-report`
+   Headers: `Content-Type: application/json`, `x-shortcut-token: <SHORTCUT_TOKEN>`
+   Body JSON: `{ "text": Dictated Text, "lat": Latitude, "lng": Longitude }`
+4. Get Dictionary Value `spoken` from the response
+5. Speak Text
+
+`voice-report` returns `{ "spoken": "Got it. Pothole on the inbound Dan Ryan near 47th. Two other drivers reported this today.", "report_id": "…" }`.
+
+Share the Shortcut via iCloud link so judges could install it. During the demo, say "Hey Siri, report a road hazard", speak, and refresh the console map to show the new marker.
+
+### 5.3 Routing rule for roads
+Expressways and interstates are generally state (IDOT) roads, not City 311 jobs. In `parse-voice`, after reverse geocoding, if the road name matches an expressway list (I-55, I-57, I-90, I-94, I-290, Dan Ryan, Kennedy, Eisenhower, Stevenson, Bishop Ford, Edens), set `department = "IDOT"` and show "Routed to the state, not 311" in the UI. Verify the exact handoff channel before claiming it in the demo.
+
+Highway dedupe radius is 150 m (drivers report from a moving point); street radius stays 50 m.
+
+---
+
+## 6. Map (Citizen-style, feedback #4)
+
+- `react-leaflet` with CARTO Dark Matter tiles for the console and CARTO Positron for resident (both free, require attribution).
+- Markers are 44 px circles: glossy category icon in the center (generated set, §11), 3 px ring in status color, small time badge bottom-right ("23d", "2h"). Disputed markers pulse.
+- Hazards (ice, snow, flooding) use a blue ring and show remaining lifetime ("2h left").
+- Cluster at zoom < 15 with a count bubble.
+- Tap marker → bottom sheet (resident) or right panel (console) with photo, tracker, actions.
+- Do not copy Citizen's actual icons or artwork. Generate your own set in a similar glossy 3D style.
+
+---
+
+## 7. City console (`/city`)
+
+Dark theme, desktop-first (1440 wide), still usable at 1024.
+
+### 7.1 Top budget bar
+One horizontal bar, not six cards: `$1.50M menu budget` → filled segments for funded work orders → remaining in green. Hover a segment to see its project. Right side: open reports, petitions, plan status (Draft / Published).
+
+### 7.2 Map + block heat layer
+- Same map component as §6 with a block-level choropleth (report density) toggle.
+- Filters as icon chips: Road, Streetlights, Trees, Sidewalks, Hazards.
+- "Now / After plan" toggle recolors funded blocks.
+
+### 7.3 Work order panel (click a block)
+- Header: block name, report counts by type, avg days waiting, residents (if available).
+- Photo strip of resident photos for this block.
+- `AiChip` "Drafted from 6 resident photos + 19 City reports".
+- Line items table (quantity × unit cost = total). **The AI picks the treatment and quantities; prices come from the `unit_costs` table, never from the model.**
+- Estimate shown as a range: "$104K–$121K (most likely $112K)". Time: "3 days on site, Apr–Oct window".
+- Alternative row: "Patch only ≈ $2.1K, likely to fail within a season."
+- Buttons: "Fund $112K" (moves the budget bar) and "Ask CDOT to patch now".
+
+### 7.4 Plan + schedule
+Funded work orders become a 2027 Gantt-style strip by month. "Publish plan" sets plan status to Published and shows a banner on every affected resident report: "Your ward funded this for May 2027."
+
+### 7.5 AI accuracy over time (feedback #5, "keeps learning")
+Implement a real, simple calibration loop. Do not claim model retraining.
+- Each completed work order stores `estimate_total` and `actual_total`.
+- For each treatment type, `calibration_factor = median(actual / estimate)` over the last 20 completed jobs. New estimates multiply by this factor.
+- Range width = interquartile range of the same ratios.
+- Chart: estimate error (MAPE %) by month over 18 months, falling as jobs accumulate. Seed 60 historical jobs whose error shrinks over time.
+- Label the chart "Simulated job history". Caption: "Every finished job tightens the next estimate."
+
+### 7.6 Savings panel (`/city/savings`)
+Every number is computed from inputs the judge can see. An "Assumptions" drawer lists each input, its value, and its source (or "Team estimate").
+
+| Metric | Formula |
+|---|---|
+| Duplicate work avoided | merged +1s × minutes to triage a request × staff hourly cost |
+| Wasted dispatches avoided | disputed "completes" caught × cost of a return crew trip |
+| Repeat patching avoided | blocks moved from repeat patching to resurfacing × (patches per year × patch cost) − resurfacing cost amortized over its life |
+| Budget aimed at need | % of funded dollars on top-quartile blocks by verified reports, vs. even split baseline |
+
+Show four big figures with tiny bar comparisons ("Before Fix311 / With Fix311"). Sliders in the drawer let you change assumptions live, which also answers "how did you get that number?"
+
+### 7.7 Petitions + AI brief
+Petitions that hit 8 signatures appear as a list with a red flag on the map. Clicking one calls `ward-brief` and shows a 3-sentence summary, the photos, and a recommended action, with `AiChip`.
+
+---
+
+## 8. Real-time hazards (ice, snow)
+
+- Categories `ice`, `snow`, `flooding` are reports with `expires_at = now() + 6h`. Each new confirmation extends it by 2h. Expired hazards disappear from the map.
+- `weather-alerts` edge function calls `https://api.weather.gov/alerts/active?point=41.7886,-87.5955` (NWS requires a `User-Agent` header with contact info). Cache 10 minutes.
+- If an alert is active (e.g., winter weather advisory), show a top banner in both apps and boost hazard markers. In the console, show "Hazard reports last 6h" as a live counter.
+- For the demo, seed 3 ice reports on nearby arterials, tagged "Simulated".
+
+---
+
+## 9. Data
+
+### 9.1 Tables (Supabase migration)
+
+```sql
+create type report_status as enum ('reported','crew_assigned','city_complete','verified_fixed','disputed');
+create type report_source as enum ('photo','voice','shortcut','demo','imported_311');
+
+create table cities (
+  id text primary key,               -- 'chicago'
+  name text not null,
+  status text not null,              -- 'pilot' | 'next'
+  center_lat double precision, center_lng double precision,
+  open_data_url text,                -- SODA endpoint for 311
+  ward_label text default 'Ward'
+);
+
+create table request_types (
+  city_id text references cities(id),
+  sr_type text, category text, department text,
+  primary key (city_id, sr_type)
+);
+
+create table reports (
+  id uuid primary key default gen_random_uuid(),
+  city_id text references cities(id) default 'chicago',
+  category text not null,            -- pothole, streetlight, trash, rodents, graffiti, sidewalk, tree, ice, snow, flooding, other
+  sr_type text, department text,
+  severity int check (severity between 1 and 5),
+  title text, crew_note text, ai_json jsonb, ai_confidence real,
+  lat double precision not null, lng double precision not null,
+  address text, ward int, block_id text,
+  photo_url text,
+  source report_source not null,
+  status report_status not null default 'reported',
+  city_sr_number text,
+  parent_id uuid references reports(id),   -- set when merged as a +1
+  plus_ones int default 0,
+  expires_at timestamptz,                   -- hazards only
+  is_demo boolean default false,
+  created_at timestamptz default now()
+);
+
+create table report_events (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid references reports(id) on delete cascade,
+  kind text,                         -- reported, plus_one, crew_assigned, city_complete, verify_fixed, verify_broken, funded
+  actor text, note text, photo_url text,
+  created_at timestamptz default now()
+);
+
+create table verifications (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid references reports(id) on delete cascade,
+  verdict text check (verdict in ('fixed','still_broken')),
+  photo_url text not null, lat double precision, lng double precision,
+  device_id text, created_at timestamptz default now()
+);
+
+create table petitions (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid references reports(id),
+  threshold int default 8, sent_at timestamptz
+);
+create table petition_signatures (
+  petition_id uuid references petitions(id) on delete cascade,
+  device_id text, display_name text, created_at timestamptz default now(),
+  primary key (petition_id, device_id)
+);
+
+create table blocks (
+  id text primary key, ward int, name text,
+  min_lat double precision, min_lng double precision,
+  max_lat double precision, max_lng double precision,
+  residents int
+);
+
+create table unit_costs (
+  item text primary key, unit text, unit_cost numeric, source text
+);
+
+create table work_orders (
+  id uuid primary key default gen_random_uuid(),
+  block_id text references blocks(id), ward int,
+  treatment text, line_items jsonb,
+  estimate_total numeric, estimate_low numeric, estimate_high numeric,
+  days_on_site int, work_window text, crew text,
+  status text default 'draft',       -- draft, funded, scheduled, done
+  scheduled_month date,
+  actual_total numeric, completed_at timestamptz,
+  is_demo boolean default false
+);
+
+create table ward_budgets (
+  ward int, year int, menu_total numeric, plan_status text default 'draft',
+  primary key (ward, year)
+);
+
+create table assumptions (
+  key text primary key, label text, value numeric, unit text, source text
+);
+```
+
+RLS: enable on all tables with permissive anonymous read/insert policies for the demo. Note this in `/about` as a production to-do.
+
+Duplicate search: a SQL function `nearby_open_reports(lat, lng, category, radius_m)` using a haversine expression (or enable `earthdistance`). Exclude `verified_fixed`.
+
+### 9.2 Seed: unit costs
+Use the prototype's figures as placeholders, `source = 'Prototype assumption'`: mill 2" & overlay $42/sq yd, pavement markings $3,500/block, ADA ramp $6,000/ramp, pothole patch $2,100/block, contingency 10%. The City publishes an aldermanic menu price list; if you find the current one, replace these and set `source` accordingly.
+
+### 9.3 Seed: real City data (makes the map real)
+One-time Node script `scripts/import-311.ts`, run locally by Claude Code, writes into Supabase:
+- Source: Chicago Data Portal "311 Service Requests", dataset `v6vf-nfxy`, SODA endpoint `https://data.cityofchicago.org/resource/v6vf-nfxy.json`.
+- First fetch `?$limit=1` and print the row so field names are confirmed before mapping (expect fields like sr_number, sr_type, owner_department, status, created_date, closed_date, street_address, latitude, longitude, ward).
+- Query: records within ~1.5 km of Harper Center, last 120 days, request types mapped to our categories (`$where=within_circle(location, 41.7886, -87.5955, 1500) AND created_date > '2026-07-15'`, `$limit=5000`).
+- Insert as `source = 'imported_311'`, keep `city_sr_number`, map City status to ours.
+- Also fill `request_types` from `?$select=distinct sr_type`.
+- Then layer simulated neighbor activity on top (verifications, +1s, petitions) with `is_demo = true`.
+- Compute ward-level stats in the console from this real data (open counts, average days open by type) and label them "City of Chicago data".
+
+Do the import ahead of time. The demo never depends on the portal being up.
+
+### 9.4 Simulated 311 submission
+Do not call the City's live intake during the hackathon. Real requests would create real crew work. `Send to 311` creates the report row, generates a simulated SR number, and logs a `reported` event. The `/about` page notes the production path: Chicago's Open311-style API with an issued key.
+
+---
+
+## 10. Multi-city expansion (pilot → next cities)
+
+- `cities` table drives everything: map center, open-data endpoint, ward label ("Ward", "Council District", "Borough").
+- `src/lib/cities/adapter.ts` interface:
+  ```ts
+  interface CityAdapter {
+    id: string;
+    fetchRequests(bbox: BBox, since: Date): Promise<Report[]>;
+    requestTypes(): Promise<RequestType[]>;
+    mapCategory(srType: string): Category;
+  }
+  ```
+- Ship `chicagoAdapter` only. Add disabled entries for 3–4 cities that publish 311 data on open-data portals (status `next`).
+- City switcher chip: Chicago shows "Pilot"; others show "Next" and open a one-screen preview: "Same app, their 311 data, one adapter file."
+
+---
+
+## 11. Images and icons (feedback #1)
+
+**Best option: real photos taken tonight around Hyde Park** (potholes, a dark streetlight, dumped trash, graffiti). They also give you honest test inputs for the live AI. Compress to WebP, ≤ 300 KB, put in `public/demo/`.
+
+**Fallback: photoreal generated images.** Keep them recognizably Chicago: flat terrain, brick two-flats and greystones, alley garages, CTA-style streetscape, overcast late-autumn light. The current "after" photo shows snow-capped mountains behind the street. Chicago has none, and judges will notice. Replace it.
+
+Prompt template:
+> Photorealistic smartphone photo, eye level, of [a 2-foot pothole in the curb lane] on a residential street in Hyde Park, Chicago. Brick two-flat apartment buildings, parked cars, bare trees, overcast November light, flat terrain. No text, no people's faces, no logos.
+
+Generate matched before/after pairs from the same angle (same prompt, add "freshly patched asphalt" for the after).
+
+**Map icon set:** 10 glossy 3D icons (pothole, streetlight, trash bag, rat, spray can, cracked sidewalk, fallen branch, snowflake, ice/car skid, water drop), transparent PNG, 128 px, consistent lighting. Prompt:
+> Glossy 3D emoji-style icon of [a snowflake], soft studio lighting, centered, transparent background, no text, consistent style with a set.
+
+Alt text on every photo.
+
+---
+
+## 12. Edge functions
+
+All functions: CORS enabled, 8 s timeout on the AI call, return a cached fallback on timeout, log to console. Model: Anthropic Claude via `ANTHROPIC_API_KEY` (check docs.claude.com for the current model string; or use Lovable's built-in AI if you prefer zero key setup). Ask the model for JSON only, strip code fences, validate, and fall back if invalid.
+
+### 12.1 `analyze-photo`
+Input: `{ image_base64, media_type, lat, lng }`. Server attaches the allowed `request_types` list for the city.
+System prompt (summary): "You classify photos of urban infrastructure problems in Chicago for a 311 request. Choose `sr_type` only from the provided list. Estimate size only if something in the photo gives scale; otherwise null. Keep reasons under 10 words. Return only JSON matching the schema."
+Output schema:
+```json
+{
+  "category": "pothole",
+  "sr_type": "string from allowed list",
+  "department": "CDOT",
+  "severity": 4,
+  "severity_reason": "Deep, in curb lane, bike hazard",
+  "size": { "width_in": 24, "depth_in": 4 } ,
+  "reasons": { "category": "Dark depression, broken edges", "size": "Compared to curb height" },
+  "title": "Pothole in curb lane",
+  "crew_note": "≤ 25 words",
+  "confidence": 0.86,
+  "is_city_issue": true
+}
+```
+If `confidence < 0.6` or `is_city_issue = false`, the UI asks the user to pick the category from tiles.
+
+### 12.2 `parse-voice`
+Input: `{ text, lat, lng, heading, speed }`. Reverse geocode with Nominatim (send a `User-Agent`, ≤ 1 req/s). Apply §5.3 routing. Output: the same schema minus size, plus `spoken` (a one-sentence confirmation).
+
+### 12.3 `voice-report`
+Public endpoint for the Shortcut. Checks `x-shortcut-token`. Calls `parse-voice`, runs duplicate search (150 m for highways), inserts or +1s, returns `{ spoken, report_id }`.
+
+### 12.4 `find-duplicates`
+Input `{ lat, lng, category }` → calls `nearby_open_reports` → returns up to 3 matches with photo, +1 count, days open.
+
+### 12.5 `draft-work-order`
+Input `{ block_id }`. Gathers the block's open reports, AI summaries and up to 6 photos. Model returns `{ treatment, quantities: {item: qty}, rationale[3], alternative }`. Server multiplies by `unit_costs`, adds contingency, applies `calibration_factor` and range (§7.5), and stores a draft `work_orders` row.
+
+### 12.6 `ward-brief`
+Input `{ petition_id }` → 3-sentence brief + recommended action, JSON.
+
+### 12.7 `weather-alerts`
+See §8. Returns `{ active: bool, headline, severity, expires }`.
+
+---
+
+## 13. Acceptance tests
+
+**30-second test (resident, phone viewport).** A stranger opens `/`, taps "I live in Chicago", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
+
+**Console test.** Open `/city`, click the reddest block, see photos + a costed work order with a range, click Fund, watch the budget bar move, click Publish, open the linked resident report and see "Your ward funded this".
+
+**Live AI test.** Upload a real photo taken tonight; fields fill within 8 s or the fallback appears.
+
+**Voice test.** "Hey Siri, report a road hazard" on a real iPhone creates a marker visible after a console refresh.
+
+**Honesty test.** Every simulated number, record, or image on screen carries a "Simulated" / "Assumption" / "City of Chicago data" tag.
+
+---
+
+## 14. Build order (judging is 11/13)
+
+**P0 — must work for the demo**
+1. Lovable scaffold, GitHub connect, migrations, seed unit costs + demo rows.
+2. Landing split + two themes + role toggle.
+3. Resident 3-screen flow with `analyze-photo` live + cached demo tiles + visible AI fill.
+4. Map with markers (§6) using imported real 311 data (§9.3).
+5. Report tracker with before/after + verify buttons.
+6. Console: budget bar, block click → `draft-work-order` → Fund → Publish.
+
+**P1 — big wins if time allows**
+7. In-app voice report, then the Siri Shortcut.
+8. Ice/snow hazards + NWS banner.
+9. Savings panel with assumptions drawer.
+10. AI accuracy chart with calibration loop.
+11. "Compare with the 311 form" toggle.
+
+**P2 — polish**
+12. City switcher + expansion preview.
+13. Petitions → `ward-brief`.
+14. Gantt schedule.
+
+---
+
+## 15. Lovable ⇄ Claude Code workflow
+
+1. In Lovable, create the project with a short scaffold prompt: "Create a React app called Fix311 with Lovable Cloud enabled, two route groups /resident and /city, a landing page at / with two large buttons, Tailwind and shadcn/ui, and the Public Sans font." Let Lovable generate it.
+2. Project settings → Git → GitHub → connect. Lovable creates the repo and starts two-way sync.
+3. `git clone`, `npm install`, add `CLAUDE.md` at root and this file at `docs/SPEC.md`, commit, push.
+4. Run Claude Code locally: "Read CLAUDE.md and docs/SPEC.md. Do P0 step N." Work one P-step per session; `npm run build` before each push.
+5. Push to `main`. Check the Lovable preview updates. Use Lovable chat only for small visual tweaks, and `git pull` before the next Claude Code session.
+6. Set secrets (ANTHROPIC_API_KEY, SHORTCUT_TOKEN) in Lovable Cloud. Deploy edge functions from Lovable.
+7. Publish from Lovable and demo the published URL. Keep a screen recording as a backup in case venue Wi-Fi fails.
