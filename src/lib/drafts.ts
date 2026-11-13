@@ -14,6 +14,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AREA_ID } from "./config";
+import { onlyKnownBlocks } from "./db-blocks";
 import type { Category, DemoMarker } from "./demo-content";
 import { AI_DRAFT_TREATMENTS, BLOCKS, TREATMENT_LABEL, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./blocks";
 
@@ -274,7 +275,8 @@ async function saveDraftsRemote(drafts: Draft[]) {
       return !r || (r.status === "draft" && !r.ai_model && r.reports_hash !== d.hash);
     });
     if (!todo.length) return;
-    await t.upsert(
+    // Blocks missing from public.blocks (docs/sql/012_new_blocks.sql) would 409 the whole batch.
+    const upsertRows = await onlyKnownBlocks(
       todo.map((d) => ({
         block_id: d.blockId,
         ward: AREA_ID,
@@ -290,8 +292,10 @@ async function saveDraftsRemote(drafts: Draft[]) {
         reports_hash: d.hash,
         is_demo: true,
       })),
-      { onConflict: "block_id" },
     );
+    if (!upsertRows.length) return;
+    const { error: upsertError } = await t.upsert(upsertRows, { onConflict: "block_id" });
+    if (upsertError) console.warn("[drafts] saving drafts failed, kept on this device:", upsertError.message);
   } catch {
     // offline / table missing: local memo covers the demo
   }

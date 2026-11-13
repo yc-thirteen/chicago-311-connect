@@ -16,8 +16,33 @@ setWorkerUrl(workerUrl);
 
 const HEAT_ID = "city-report-heat";
 const PADDING = { top: 28, bottom: 28, left: 28, right: 28 };
-/** Map size while printing (inside the A4/Letter content width). */
-const PRINT_MAP = { w: 640, h: 300 };
+/**
+ * Map render size while printing: the panel's content width on A4/Letter with 12 mm margins
+ * (~670–690 px) by the print height in CityReportPage (300 px). The print CSS stretches the box and
+ * canvas to 100% of the panel (object-fit: cover), so a few px of difference never leaves a grey band.
+ */
+const PRINT_MAP = { w: 680, h: 300 };
+/** The compact attribution's "i" button at a real 44 px (the map's only control). */
+const ATTRIB_CSS = `
+@media screen {
+.city-report-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 40px; padding: 2px 44px 2px 0; margin: 6px; border-radius: 22px; }
+.city-report-map .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 48px 0 12px; line-height: 44px; }
+.city-report-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 22px; background-position: center; background-repeat: no-repeat;
+}
+.city-report-map .maplibregl-ctrl-attrib-button::after { inset: 0; }
+.city-report-map .maplibregl-ctrl-attrib a { padding-block: 0; }
+}
+`;
+const PRINT_CSS = `
+@media print {
+  .city-report-map { width: 100% !important; height: 100% !important; }
+  .city-report-map .maplibregl-map,
+  .city-report-map .maplibregl-canvas-container { width: 100% !important; height: 100% !important; }
+  .city-report-map canvas.maplibregl-canvas { width: 100% !important; height: 100% !important; object-fit: cover; }
+  .city-report-map .maplibregl-ctrl-attrib-button { display: none !important; }
+}
+`;
 
 function toGeo(areas: AreaRow[]): FeatureCollection<Point> {
   return {
@@ -122,37 +147,82 @@ export default function AreasMapInner({ areas, top }: { areas: AreaRow[]; top: A
     };
   }, [bounds, loaded]);
 
-  // "Export as PDF": no script runs while the print layout is active, so before printing the map
-  // gets a fixed print size (fits A4/Letter), is refitted and redrawn synchronously; restored after.
+  // "Export as PDF": no script runs while the print layout is active, so on beforeprint (and when
+  // the print media query turns on, e.g. emulated print) the map is rendered at the print size
+  // (PRINT_MAP), refitted and redrawn synchronously; PRINT_CSS stretches it to the panel. Restored
+  // after printing. Any other size change (window resize, layout) refits through the observer.
   useEffect(() => {
     const map = ref.current?.getMap();
     const box = boxRef.current;
     if (!map || !box || !loaded) return;
+    let printing = false;
     const refit = () => {
       map.resize();
       map.fitBounds(bounds, { padding: PADDING, animate: false, maxZoom: 15 });
       map.redraw();
     };
     const before = () => {
+      if (printing) return;
+      printing = true;
       box.style.width = `${PRINT_MAP.w}px`;
       box.style.height = `${PRINT_MAP.h}px`;
       refit();
     };
     const after = () => {
+      if (!printing) return;
+      printing = false;
       box.style.width = "";
       box.style.height = "";
       refit();
     };
+    const mq = window.matchMedia("print");
+    const onMq = (e: MediaQueryListEvent) => (e.matches ? before() : after());
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      if (printing) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(refit);
+    });
+    ro.observe(box);
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
+    mq.addEventListener("change", onMq);
     return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
       window.removeEventListener("beforeprint", before);
       window.removeEventListener("afterprint", after);
+      mq.removeEventListener("change", onMq);
     };
   }, [bounds, loaded]);
 
+  // Attribution starts collapsed to its 44 px "i" button (maplibre opens a compact attribution
+  // expanded until the first drag, and this map never gets dragged). Collapse it whenever maplibre
+  // expands it on its own, until the user taps the button.
+  useEffect(() => {
+    const root = boxRef.current;
+    if (!root) return;
+    const collapse = () =>
+      root.querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show").forEach((el) => el.classList.remove("maplibregl-compact-show"));
+    const mo = new MutationObserver(collapse);
+    const onUser = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.(".maplibregl-ctrl-attrib-button")) mo.disconnect();
+    };
+    mo.observe(root, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+    root.addEventListener("pointerdown", onUser, true);
+    root.addEventListener("keydown", onUser, true);
+    collapse();
+    return () => {
+      mo.disconnect();
+      root.removeEventListener("pointerdown", onUser, true);
+      root.removeEventListener("keydown", onUser, true);
+    };
+  }, []);
+
   return (
-    <div ref={boxRef} className="relative size-full">
+    <div ref={boxRef} className="city-report-map relative size-full">
+      <style>{ATTRIB_CSS}</style>
+      <style media="print">{PRINT_CSS}</style>
       <Map
         ref={ref}
         onLoad={() => setLoaded(true)}

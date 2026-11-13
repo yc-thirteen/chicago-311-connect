@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ import { addManyToPlan, addToPlan, clearPlan, getPlan, publishPlan, removeFromPl
 import { useAiCalls } from "@/lib/ai/client";
 import { ReportMap } from "@/components/fix311/ReportMap";
 import { WorkOrderPanel } from "@/components/fix311/WorkOrderPanel";
+import { ReportPanel } from "@/components/fix311/ReportPanel";
 import { PublishDialog } from "@/components/fix311/PublishDialog";
 import { FilterMenu } from "@/components/fix311/FilterMenu";
 import { PriorityQueue, QueueSection } from "@/components/console/PriorityQueue";
@@ -53,6 +54,8 @@ const FILTERS: { key: string; label: string; icon: Category; cats: Category[]; t
 ];
 
 type View = "now" | "after" | "compare";
+/** One toast for "AI auto-select urgent", dismissed when the switch is turned off. */
+const AUTO_TOAST = "auto-select-urgent";
 const VIEWS: { value: View; label: string }[] = [
   { value: "now", label: "Now" },
   { value: "after", label: "After plan" },
@@ -89,6 +92,9 @@ function Console() {
   const [density, setDensity] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
+  // Report details (ReportPanel: status + conversation with the official reply composer). Opened from
+  // a map marker ("Back to queue") or from the work order's "Reports on this block" ("Back to work order").
+  const [reportPanel, setReportPanel] = useState<{ id: string; from: "map" | "workorder" } | null>(null);
   const [flyToId, setFlyToId] = useState<string | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [autoOn, setAutoOn] = useState(false);
@@ -166,7 +172,7 @@ function Console() {
     if (on) {
       const ids = autoSelectIds(queue, selected);
       if (!ids.length) {
-        toast(`Every project scoring ${URGENT_SCORE} or more is already selected`);
+        toast(`Every project scoring ${URGENT_SCORE} or more is already selected`, { id: AUTO_TOAST });
         setAutoAdded([]);
         return;
       }
@@ -175,6 +181,7 @@ function Console() {
       setAutoAdded(ids);
       toast(`AI selected ${ids.length.toLocaleString("en-US")} urgent ${ids.length === 1 ? "project" : "projects"}`, {
         description: `${money(items.reduce((s, i) => s + i.amount, 0))} predicted. No AI calls: score ${URGENT_SCORE} or more.`,
+        id: AUTO_TOAST,
         duration: 8_000,
         action: {
           label: "Undo",
@@ -186,6 +193,7 @@ function Console() {
         },
       });
     } else {
+      toast.dismiss(AUTO_TOAST);
       removeManyFromPlan(autoAdded.filter((id) => selected.has(id)));
       setAutoAdded([]);
     }
@@ -194,23 +202,67 @@ function Console() {
   const openProject = (id: string, fly = true) => {
     setOpenId(id);
     setSelectedReport(null);
+    setReportPanel(null);
     if (fly) setFlyToId(id);
   };
+  const closeAll = () => {
+    setOpenId(null);
+    setSelectedReport(null);
+    setReportPanel(null);
+  };
+  // Map marker: open the report's details (and highlight its block) in the right column.
   const selectReport = (id: string) => {
     const r = reports.find((x) => x.id === id);
     if (!r) return;
     setSelectedReport(id);
-    const b = blockIdOf(r, BLOCKS);
-    if (b) setOpenId(b);
+    setReportPanel({ id, from: "map" });
+    setOpenId(blockIdOf(r, BLOCKS));
+  };
+  // Work order → "Reports on this block": the report opens over the work order.
+  const openReportFromWorkOrder = (id: string) => {
+    setSelectedReport(id);
+    setReportPanel({ id, from: "workorder" });
+  };
+  const closeReport = () => {
+    if (reportPanel?.from === "workorder") {
+      setReportPanel(null);
+      setSelectedReport(null);
+    } else closeAll();
   };
 
-  // Escape closes the work order (it covers the queue column).
+  // Escape closes the topmost panel (report details, then the work order); they cover the queue column.
+  const escRef = useRef<() => boolean>(() => false);
+  escRef.current = () => {
+    if (reportPanel) closeReport();
+    else if (openId) setOpenId(null);
+    else return false;
+    return true;
+  };
   useEffect(() => {
-    if (!openId) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenId(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openId]);
+    // Capture phase: a tooltip or other layer that swallows Escape doesn't block closing the panel.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Leave Escape to open modal dialogs, menus and popovers (they close themselves first).
+      if (document.querySelector('[role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper] [role="dialog"], [role="dialog"][data-state="open"]')) return;
+      escRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  // Focus follows the panels: into Report details when it opens (the work order under it goes inert),
+  // back to the work order when it closes over one.
+  const reportRef = useRef<HTMLElement>(null);
+  const workOrderRef = useRef<HTMLElement>(null);
+  const reportOpenId = reportPanel?.id ?? null;
+  const hadReport = useRef(false);
+  useEffect(() => {
+    if (reportOpenId) reportRef.current?.focus({ preventScroll: true });
+    else if (hadReport.current) workOrderRef.current?.focus({ preventScroll: true });
+    hadReport.current = !!reportOpenId;
+  }, [reportOpenId]);
+  const detailReport = reportPanel ? reports.find((r) => r.id === reportPanel.id) : undefined;
+  const detailBlockId = detailReport ? blockIdOf(detailReport, BLOCKS) : null;
+  const detailBlock = detailBlockId ? BLOCKS.find((b) => b.id === detailBlockId) : undefined;
   const openBlock: Block | undefined = openId ? BLOCKS.find((b) => b.id === openId) : undefined;
   const openProjectRow = openId ? queue.find((p) => p.id === openId) : undefined;
   const openItem = openBlock ? plan.items.find((i) => i.blockId === openBlock.id) : undefined;
@@ -309,7 +361,7 @@ function Console() {
                 selectedReportId={selectedReport}
                 onSelectReport={selectReport}
                 selectedBlockId={openId}
-                onSelectBlock={(id) => (id ? openProject(id, false) : (setOpenId(null), setSelectedReport(null)))}
+                onSelectBlock={(id) => (id ? openProject(id, false) : closeAll())}
                 showDensity={density}
                 afterPlan={view !== "now"}
                 planBlockIds={[...selected]}
@@ -363,15 +415,19 @@ function Console() {
                   key={openBlock.id}
                   role="dialog"
                   aria-label={`Work order: ${openBlock.label ?? openBlock.name}`}
+                  ref={workOrderRef}
+                  tabIndex={-1}
+                  // Covered by Report details: out of the tab order and the accessibility tree.
+                  inert={!!detailReport}
                   initial={reduce ? false : { x: 24, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
                   exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
                   transition={{ duration: 0.18 }}
-                  className="absolute inset-0 z-40 flex flex-col bg-card"
+                  className="absolute inset-0 z-40 flex flex-col bg-card outline-none"
                 >
                   <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-1 pl-5">
                     <p className="text-body-strong text-ink">Work order</p>
-                    <Button variant="ghost" className="h-11 gap-1 text-steel" aria-label="Close work order, back to the queue" onClick={() => setOpenId(null)}>
+                    <Button variant="ghost" className="h-11 gap-1 text-steel" onClick={() => setOpenId(null)}>
                       Back to queue <X aria-hidden="true" />
                     </Button>
                   </div>
@@ -384,7 +440,58 @@ function Console() {
                       item={openItem}
                       onAdd={(amount, quantities) => select(openBlock.id, true, amount, quantities)}
                       onRemove={() => select(openBlock.id, false)}
+                      reports={reports.filter((r) => r.kind !== "road_work" && blockIdOf(r, BLOCKS) === openBlock.id)}
+                      onOpenReport={openReportFromWorkOrder}
                     />
+                  </div>
+                </motion.section>
+              ) : null}
+            </AnimatePresence>
+
+            {/* Report details: status, neighbors and the conversation, where the City posts official
+                replies ("Notify everyone on this report"). Over the work order / queue column. */}
+            <AnimatePresence>
+              {detailReport ? (
+                <motion.section
+                  key={detailReport.id}
+                  role="dialog"
+                  aria-label={`Report details: ${detailReport.title}`}
+                  ref={reportRef}
+                  tabIndex={-1}
+                  initial={reduce ? false : { x: 24, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute inset-0 z-50 flex flex-col bg-card outline-none"
+                >
+                  <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-1 pl-5">
+                    <p className="text-body-strong text-ink">Report details</p>
+                    <Button
+                      variant="ghost"
+                      className="h-11 gap-1 text-steel"
+                      onClick={closeReport}
+                    >
+                      {reportPanel?.from === "workorder" ? "Back to work order" : "Back to queue"} <X aria-hidden="true" />
+                    </Button>
+                  </div>
+                  {reportPanel?.from === "map" && detailBlock ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportPanel(null);
+                        setOpenId(detailBlock.id);
+                      }}
+                      className="flex min-h-11 shrink-0 items-center gap-2 border-b border-hairline bg-sky/60 px-5 text-left text-caption text-steel transition-colors hover:bg-sky"
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        Work order: <span className="font-semibold text-ink">{detailBlock.label ?? detailBlock.name}</span>
+                      </span>
+                      <span className="shrink-0 font-semibold text-lake">Open</span>
+                      <ChevronRight className="size-4 shrink-0 text-lake" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <ReportPanel marker={detailReport} />
                   </div>
                 </motion.section>
               ) : null}

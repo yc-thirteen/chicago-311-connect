@@ -49,8 +49,13 @@ export type RepeatRow = AreaRow & {
 
 export type CityReportStats = {
   year: number;
-  /** Latest completion date in the year (ISO), null when the year has no repairs. */
+  /**
+   * Last day the report covers (ISO): `through` when given (today, for the running year), else the
+   * latest completion date in the year; null when the year has no repairs and no `through`.
+   */
   throughDate: string | null;
+  /** Repairs in the year marked completed in this demo ("Mark completed", origin "demo"). */
+  demoRepairs: number;
   kpis: KpiSummary;
   /** Same KPIs for the year before, when the history has it. */
   previous: KpiSummary | null;
@@ -172,20 +177,34 @@ export function repeatLocations(history: CompletedRepair[], year: number): Repea
   return out.sort(byRepairsThenSpend);
 }
 
-export function cityReportStats(history: CompletedRepair[], year: number): CityReportStats {
-  const these = repairsInYear(history, year);
+/** Today's date on the Chicago calendar (ISO yyyy-mm-dd), whatever the device's time zone. */
+export function chicagoTodayIso(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/**
+ * Every figure for one year. `through` (ISO, inclusive) cuts the year off at that day: pass today
+ * for the running year so the "Jan 1 to <today>" label and every total cover the same repairs.
+ * The repeat-location window is cut off the same way.
+ */
+export function cityReportStats(history: CompletedRepair[], year: number, through?: string): CityReportStats {
+  const upTo = through ? history.filter((r) => r.completedOn <= through) : history;
+  const these = repairsInYear(upTo, year);
   const prev = repairsInYear(history, year - 1);
   const all = areas(these);
   return {
     year,
-    throughDate: these.length ? these.map((r) => r.completedOn).sort().at(-1)! : null,
+    throughDate: through ?? (these.length ? these.map((r) => r.completedOn).sort().at(-1)! : null),
+    demoRepairs: these.filter((r) => r.origin === "demo").length,
     kpis: kpis(these),
     previous: prev.length ? kpis(prev) : null,
     monthly: monthly(these),
     byType: byType(these),
     topAreas: all.slice(0, 10),
     areas: all,
-    repeatLocations: repeatLocations(history, year),
+    repeatLocations: repeatLocations(upTo, year),
   };
 }
 

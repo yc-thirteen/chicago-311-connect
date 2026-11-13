@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Check, Clock, HardHat, Users } from "lucide-react";
+import { Check, ChevronRight, Clock, HardHat, MessageSquare, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import type { DemoPhotoKey } from "@/lib/demo-content";
+import type { DemoMarker, DemoPhotoKey } from "@/lib/demo-content";
 import { AI_DRAFT_TREATMENTS, CALIBRATION, CONTINGENCY, CREW, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
 import { useBlockDraft } from "@/lib/drafts";
 import type { PlanItem } from "@/lib/plan-store";
@@ -15,6 +15,7 @@ import { AiChip } from "./AiChip";
 import { HonestyTag } from "./HonestyTag";
 import { DemoPhoto } from "./DemoPhoto";
 import { ReasonChip } from "./ReasonChip";
+import { STATUS_LABEL } from "./MapMarker";
 import { UrgentFlag } from "./UrgentFlag";
 import { TypeLabel } from "@/components/console/TypeLabel";
 import { WhyUrgent } from "@/components/console/WhyUrgent";
@@ -60,6 +61,8 @@ export function WorkOrderPanel({
   item,
   onAdd,
   onRemove,
+  reports,
+  onOpenReport,
 }: {
   block: Block;
   project?: Project | undefined;
@@ -68,7 +71,11 @@ export function WorkOrderPanel({
   item: PlanItem | undefined;
   onAdd: (amount: number, quantities: Record<string, number>) => void;
   onRemove: () => void;
+  /** Resident reports on this block; each opens its details and conversation (official replies). */
+  reports?: DemoMarker[] | undefined;
+  onOpenReport?: ((id: string) => void) | undefined;
 }) {
+  const [allReports, setAllReports] = useState(false);
   const draft = useBlockDraft(block.id);
   const ai = draft?.source === "ai";
   const treatment = draft?.treatment ?? block.draft.treatment;
@@ -128,7 +135,7 @@ export function WorkOrderPanel({
             {Object.entries(block.reports).map(([cat, n]) => (
               <li key={cat} className="inline-flex h-7 items-center gap-1.5 rounded-chip bg-muted pr-2 pl-1 text-caption font-semibold text-ink">
                 <img src={`/icons/${cat}.png`} alt="" className="size-5" />
-                {CATEGORY_LABEL[cat] ?? cat} <span className="text-steel">{n}</span>
+                {CATEGORY_LABEL[cat] ?? cat} <span className="font-normal text-ink">{n}</span>
               </li>
             ))}
             <li>
@@ -143,6 +150,40 @@ export function WorkOrderPanel({
             </div>
           ) : null}
         </div>
+
+        {reports?.length && onOpenReport ? (
+          <section aria-labelledby={`wo-reports-${block.id}`}>
+            <h3 id={`wo-reports-${block.id}`} className="mb-1 text-caption font-semibold text-steel">
+              Reports on this block <span className="font-normal">· open one to reply as the City</span>
+            </h3>
+            <ul className="divide-y divide-hairline rounded-card ring-1 ring-hairline ring-inset">
+              {(allReports ? reports : reports.slice(0, 3)).map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenReport(r.id)}
+                    className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors first:rounded-t-card last:rounded-b-card hover:bg-sky focus-visible:bg-sky"
+                  >
+                    <img src={`/icons/${r.category}.png`} alt="" className="size-6 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-caption font-semibold text-ink">{r.title}</span>
+                      <span className="block truncate text-[11px] text-steel">
+                        {r.hazard ? "Hazard" : STATUS_LABEL[r.status]}, {r.age} · {r.address}
+                      </span>
+                    </span>
+                    <MessageSquare className="size-4 shrink-0 text-steel" aria-hidden="true" />
+                    <ChevronRight className="size-4 shrink-0 text-steel" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {reports.length > 3 ? (
+              <Button variant="ghost" className="mt-1 h-11 px-2 text-caption text-lake" aria-expanded={allReports} onClick={() => setAllReports((v) => !v)}>
+                {allReports ? "Show fewer" : `Show all ${reports.length.toLocaleString("en-US")} reports`}
+              </Button>
+            ) : null}
+          </section>
+        ) : null}
 
         {/* AI predicted: nearest neighbors over completed City repairs (a model output). */}
         {prediction ? (

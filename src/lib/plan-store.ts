@@ -13,6 +13,7 @@ import { useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { AREA_ID } from "./config";
+import { knownBlockIds, onlyKnownBlocks } from "./db-blocks";
 import { BLOCKS, blockForMarker } from "./blocks";
 
 export type PlanItem = {
@@ -130,7 +131,11 @@ function fromRows(rows: Row[]): Plan {
 async function refetch() {
   const { data, error } = await table("work_orders").select("block_id,status,estimate_total,line_items,sort_order,scheduled_label,variant,published_at").eq("ward", AREA_ID);
   if (error) throw error;
-  write(fromRows(data ?? []), { broadcast: true });
+  const next = fromRows(data ?? []);
+  // Keep this device's items for blocks the database doesn't have yet (docs/sql/012_new_blocks.sql).
+  const ids = await knownBlockIds();
+  const localOnly = ids ? read().items.filter((i) => !ids.has(i.blockId)) : [];
+  write(localOnly.length ? { ...next, items: [...next.items, ...localOnly] } : next, { broadcast: true });
 }
 
 async function startRemote() {
@@ -153,7 +158,7 @@ async function startRemote() {
 
 async function pushRemote(items: PlanItem[], plan: Plan) {
   if (remoteState !== "live") return;
-  const rows = items.map((i) => ({
+  const all = items.map((i) => ({
     block_id: i.blockId,
     ward: AREA_ID,
     status: i.status,
@@ -165,6 +170,8 @@ async function pushRemote(items: PlanItem[], plan: Plan) {
     published_at: i.status === "published" && plan.publishedAt ? new Date(plan.publishedAt).toISOString() : null,
     is_demo: true,
   }));
+  // Blocks missing from public.blocks (docs/sql/012_new_blocks.sql) stay on this device.
+  const rows = await onlyKnownBlocks(all);
   const { error } = rows.length ? await table("work_orders").upsert(rows, { onConflict: "block_id" }) : { error: null };
   if (error) console.warn("[plan-store] remote write failed, kept on device:", error.message);
 }

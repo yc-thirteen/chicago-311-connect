@@ -7,6 +7,7 @@ import {
   LATEST_YEAR,
   REPORT_YEARS,
   aiInputFor,
+  chicagoTodayIso,
   cityReportStats,
   fmtDate,
   fmtDays,
@@ -55,14 +56,15 @@ export function CityReportPage() {
   const [picked, setPicked] = useState<ReportYear | null>(null);
   const year = picked ?? latest;
 
-  const stats = useMemo(() => cityReportStats(history, year), [history, year]);
-  // The newest year in the history is still running (history ends Nov 2026).
-  const yearToDate = year === LATEST_YEAR;
+  // The current year is still running: the label and every total end today (Chicago calendar).
+  const today = useMemo(() => chicagoTodayIso(), []);
+  const yearToDate = year === Number(today.slice(0, 4));
+  const stats = useMemo(() => cityReportStats(history, year, yearToDate ? today : undefined), [history, year, yearToDate, today]);
   const aiInput = useMemo(() => aiInputFor(stats, history, yearToDate), [stats, history, yearToDate]);
   const hash = useMemo(() => statsHash(aiInput), [aiInput]);
   const prevTypes = useMemo(() => byType(repairsInYear(history, year - 1)), [history, year]);
   const empty = stats.kpis.repairs === 0;
-  const period = stats.throughDate && yearToDate ? `Jan 1 to ${fmtDate(stats.throughDate)}` : `Jan 1 to Dec 31, ${year}`;
+  const period = yearToDate ? `Jan 1 to ${fmtDate(today)}` : `Jan 1 to Dec 31, ${year}`;
 
   return (
     <main className="mx-auto flex max-w-[1360px] flex-col gap-3 px-5 py-5 print:max-w-none print:gap-3 print:p-0">
@@ -78,7 +80,12 @@ export function CityReportPage() {
               {yearToDate ? " (year to date)" : ""}
             </span>
             <HonestyTag kind="simulated" />
-            <span>Demo · simulated history</span>
+            <span>
+              Demo · simulated history
+              {stats.demoRepairs
+                ? ` · includes ${stats.demoRepairs.toLocaleString("en-US")} demo ${stats.demoRepairs === 1 ? "completion" : "completions"}`
+                : ""}
+            </span>
           </p>
         </div>
 

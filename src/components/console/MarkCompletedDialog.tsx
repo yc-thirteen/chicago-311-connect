@@ -24,7 +24,7 @@ import {
 } from "@/lib/repair-history";
 
 /**
- * "Mark a project completed" (demo): pick a project in the plan (or a demo block when the plan is
+ * "Mark a project completed" (demo): pick a project in the repair schedule (or a demo block when it is
  * empty), see what the model predicted, enter the actual cost and days on site. The completion is
  * added to the repair history (src/lib/repair-history.ts), so the accuracy chart, the calibration
  * factor and every later prediction recompute. Saved on this device; also in the database only
@@ -204,8 +204,8 @@ export function MarkCompletedDialog({
           <fieldset className="mt-4">
             <legend className="flex items-center gap-2 text-caption text-steel">
               {fromPlan
-                ? "Projects in the 2027 plan"
-                : "No projects in the plan yet. Pick a demo block."}
+                ? "Projects in the repair schedule"
+                : "No projects in the repair schedule yet. Pick a demo block."}
               <HonestyTag kind="simulated" />
             </legend>
             <div className="mt-1.5 max-h-56 overflow-y-auto rounded-input border border-hairline">

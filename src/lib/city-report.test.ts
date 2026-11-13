@@ -3,6 +3,7 @@ import type { CompletedRepair } from "./repair-history";
 import {
   aiInputFor,
   byType,
+  chicagoTodayIso,
   cityReportStats,
   fmtDays,
   fmtPct,
@@ -111,6 +112,28 @@ describe("cityReportStats", () => {
     const s = cityReportStats(H, 2025);
     expect(s.previous).toBeNull();
     expect(s.repeatLocations).toEqual([]);
+  });
+
+  it("cuts the running year off at `through`, so the label and totals agree", () => {
+    const h = [
+      repair({ completedOn: "2026-11-12", actualCost: 100 }),
+      repair({ completedOn: "2026-11-13", actualCost: 200, origin: "demo" }),
+      repair({ completedOn: "2026-11-14", actualCost: 400 }),
+    ];
+    const s = cityReportStats(h, 2026, "2026-11-13");
+    expect(s.throughDate).toBe("2026-11-13");
+    expect(s.kpis.repairs).toBe(2);
+    expect(s.kpis.totalSpent).toBe(300);
+    expect(s.monthly.reduce((t, m) => t + m.spent, 0)).toBe(300);
+    expect(s.byType.reduce((t, x) => t + x.spent, 0)).toBe(300);
+    expect(s.areas.reduce((t, a) => t + a.spent, 0)).toBe(300);
+    expect(s.demoRepairs).toBe(1);
+  });
+
+  it("reads today on the Chicago calendar", () => {
+    // 03:30 UTC on Nov 14 is still Nov 13 in Chicago (UTC-6).
+    expect(chicagoTodayIso(new Date("2026-11-14T03:30:00Z"))).toBe("2026-11-13");
+    expect(chicagoTodayIso(new Date("2026-11-14T06:30:00Z"))).toBe("2026-11-14");
   });
 
   it("renders an empty year without throwing", () => {
