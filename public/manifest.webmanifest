@@ -1,7 +1,7 @@
 {
   "name": "Fix311",
   "short_name": "Fix311",
-  "description": "Report a street problem with one photo. Your neighbors and your ward see it on one map.",
+  "description": "Report a street problem with one photo. Your neighbors and the City see it on one map.",
   "start_url": "/resident",
   "scope": "/",
   "display": "standalone",

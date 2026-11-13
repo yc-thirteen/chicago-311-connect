@@ -23,7 +23,9 @@ function Brand() {
 // "Fix311 Government Console": a separate, staff-only platform. Desktop-first (1440×900), usable
 // at 1024. The ink header is the only dark surface. No link to the resident app (SPEC §3).
 function Layout() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // The RESOLVED location: while the sign-in page loads, the old (console) match is still
+  // rendered, so deciding from the pending pathname flashed the console under the site nav.
+  const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
   const onSignIn = pathname.startsWith("/city/sign-in");
   const session = useCitySession();
   const navigate = useNavigate();

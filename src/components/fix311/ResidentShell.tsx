@@ -158,7 +158,7 @@ export function ResidentShell({ children }: { children: ReactNode }) {
                 <div ref={scrollRef} className="[@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-0 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex-1 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overflow-y-auto [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overscroll-contain">
                   <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-background [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full">
                     {home ? (
-                      <header className="flex min-h-12 shrink-0 items-center gap-1.5 px-4 pt-[env(safe-area-inset-top)]">
+                      <div className="flex min-h-12 shrink-0 items-center gap-1.5 px-4 pt-[env(safe-area-inset-top)]">
                         <Link to="/resident" aria-label="Fix311 home" className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full">
                           <ChicagoStar className="size-[18px] text-flag-red" />
                         </Link>
@@ -167,7 +167,7 @@ export function ResidentShell({ children }: { children: ReactNode }) {
                         <p className="min-w-0 truncate py-1 text-[14px] leading-5 font-semibold text-ink max-[359px]:line-clamp-2 max-[359px]:whitespace-normal min-[375px]:text-[15px]">
                           Snap a street problem. We'll file it with 311.
                         </p>
-                      </header>
+                      </div>
                     ) : null}
                     {children}
                   </div>
