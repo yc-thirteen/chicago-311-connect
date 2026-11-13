@@ -135,11 +135,6 @@ export function ResidentShell({ children }: { children: ReactNode }) {
         {/* Site nav on every screen 640 px and wider: in flow (sticky) without the frame, e.g. the Lovable
             preview pane or a short laptop window; pinned above the frame on desktop. Phones keep the app's own header. */}
         <SiteNav className="sticky top-0 hidden border-b border-hairline sm:block [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:absolute [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:inset-x-0 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:border-b-0" />
-        {/* Desktop backdrop: the two light-blue stripes of the Chicago flag, the phone sits across them like the stars. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block">
-          <span className="absolute inset-x-0 top-[22%] h-[13%] bg-sky" />
-          <span className="absolute inset-x-0 top-[65%] h-[13%] bg-sky" />
-        </div>
 
         {/* Phone (scaled to fit short windows; the wrapper reserves the scaled size) */}
         <div

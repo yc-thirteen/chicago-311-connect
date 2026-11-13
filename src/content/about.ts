@@ -202,6 +202,12 @@ const GOVTECH_290M: Source = {
 // Startland News, May 25, 2021: "announced the $290 million investment from New York-based global
 // venture capital and private equity firm Insight Partners"; the investment "will shift majority
 // ownership away from its founder". (The site redirects www → bare domain.)
+// CBS Chicago, Nov 2018: the City planned $35 million in 311 upgrades (the current CHI311 system,
+// launched Dec 2018).
+const CBS_311_35M: Source = {
+  label: "CBS Chicago (Nov 2018): $35 million in 311 upgrades",
+  url: "https://www.cbsnews.com/chicago/news/311-upgrades-chicago/",
+};
 const STARTLAND_290M: Source = {
   label: "Startland News (May 25, 2021)",
   url: "https://startlandnews.com/2021/05/civicplus-insight-partners/",
@@ -544,6 +550,12 @@ export const ABOUT = {
       alt: "Government Console repair schedule: header totals $947K and 21 crew-days in Draft, 3 projects selected by AI auto-select, and the Publish repair schedule button.",
       aspect: "panel",
     },
+    {
+      caption: "A yearly City Report, ready as a PDF",
+      screenshot: "/about/city-report.webp",
+      alt: "City Report 2026 (Simulated): spending by month with an October peak of $1.06M, spending by type led by roads at $3.81M, and construction time by type against the 2025 average.",
+      aspect: "panel",
+    },
   ] as Feature[],
 
   whoFor: {
@@ -567,10 +579,9 @@ export const ABOUT = {
         { icon: "layers", title: "See everything in one place", body: "Every open issue on one map and one list, duplicates merged." },
         { icon: "list-ordered", title: "Know what to fix first", body: "Open formula: danger, reports, wait time. AI explains each rank; you set weights.", ai: true },
         { icon: "calculator", title: "Know the cost before you decide", body: "AI estimates each repair's cost before work starts, from past City jobs.", ai: true },
-        { icon: "calendar", title: "Plan the repair schedule", body: "Pick projects and see the total predicted cost and crew time update live." },
-        { icon: "repeat", title: "Stop paying for the same repair", body: "Flags spots that keep coming back, and when a full repair beats patching." },
-        { icon: "megaphone", title: "Keep residents informed", body: "One click replies to everyone who reported it. Fewer calls, more trust." },
-        { icon: "clipboard-check", title: "Check that the work was done", body: "Neighbor photos show which repairs held and which need a second look." },
+        { icon: "calendar", title: "Plan the repair schedule", body: "Pick projects, see predicted cost and crew time live, and fix repeat spots once." },
+        { icon: "megaphone", title: "Keep residents informed", body: "One reply reaches everyone on a report; neighbor photos confirm the work held." },
+        { icon: "file-text", title: "A yearly City Report", body: "Spending by type and by month, what got done this year, exported as a PDF.", ai: true },
       ] as Point[],
       softwareOnly:
         "We sell software only. Fix311 works on top of the 311 system a city already has: nothing to replace, no custom build, no consultants on site.",
@@ -622,28 +633,26 @@ export const ABOUT = {
       },
     ] as Point[],
     investors: {
-      figures: [
+      dek: "Cities already pay for 311 software, and investors pay for the companies that sell it.",
+      points: [
         {
-          value: "13,000+",
-          label: "Local government customers at CivicPlus",
-          note: "CivicPlus also reports 340M+ resident users.",
-          tag: "Source",
-          source: CIVICPLUS_ABOUT,
+          title: "The budget already exists.",
+          body: "Cities already buy 311 software. Chicago put about $35 million into upgrading its current system. We sell into a line item that is already there.",
+          sources: [CBS_311_35M],
         },
         {
-          value: "$290M",
-          label: "Insight Partners' majority investment in CivicPlus, 2021",
-          tag: "Source",
-          source: GOVTECH_290M,
-          sources: [STARTLAND_290M],
+          title: "Investors have already backed this category.",
+          // CivicPlus About us: 13,000+ customers. Insight Partners' $290M majority investment (2021).
+          // SeeClickFix acquired by CivicPlus in 2019 (GovTech).
+          body: "CivicPlus, one of the largest companies in this space, has more than 13,000 government customers and a $290 million investment from Insight Partners. SeeClickFix, the best-known 311 app, is now part of it.",
+          sources: [CIVICPLUS_ABOUT, GOVTECH_290M, STARTLAND_290M],
         },
         {
-          value: "2019",
-          label: "CivicPlus acquired the 311 app SeeClickFix",
-          tag: "Source",
-          source: GOVTECH_290M,
+          title: "The most valuable part is still open.",
+          body: "Every tool today stops at the work order. No one tells a city what a repair will cost before it decides, what to fix first, or what next year's budget should be. That is what Fix311 does.",
+          sources: [] as Source[],
         },
-      ] as Figure[],
+      ] as { title: string; body: string; sources: Source[] }[],
       aiNative: [
         "Photo and voice filing",
         "Duplicate merging",
