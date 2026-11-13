@@ -15,8 +15,13 @@ export function ReportMap({
   className,
   ...props
 }: ReportMapProps & { className?: string | undefined }) {
+  // On slow connections the map script can take a while: say so instead of a blank box.
   const fallback = (
-    <div className="size-full animate-pulse bg-[#E9EEF2]" aria-label="Loading map" />
+    <div className="flex size-full items-center justify-center bg-[#E9EEF2]" role="status">
+      <span className="rounded-chip bg-white/90 px-3 py-1.5 text-caption font-semibold text-steel">
+        Loading map…
+      </span>
+    </div>
   );
   return (
     <div className={cn("relative isolate overflow-hidden", className)}>

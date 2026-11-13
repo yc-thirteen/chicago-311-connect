@@ -9,6 +9,7 @@
 // re-added on every `styledata` because react-map-gl re-applies the basemap style (style
 // diffing) and maplibre then drops any layer the style doesn't define.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import Map, { AttributionControl, Marker, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
 // maplibre-gl v6 finds its worker by a relative URL, which Vite's dep pre-bundling breaks.
@@ -228,6 +229,13 @@ export default function ReportMapInner(props: ReportMapProps) {
   const ref = useRef<MapRef>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
+  // Hold a quiet tint over the map until the first `idle` (tiles drawn), so markers never float
+  // on an empty basemap. A timeout clears it if tiles are slow or fail.
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPainted(true), 6000);
+    return () => clearTimeout(t);
+  }, []);
   const [hover, setHover] = useState<string | null>(null);
 
   // One-shot drop-in for a report that just arrived from the other platform.
@@ -437,6 +445,7 @@ export default function ReportMapInner(props: ReportMapProps) {
       <Map
         ref={ref}
         onLoad={() => setLoaded(true)}
+        onIdle={() => setPainted(true)}
         initialViewState={initialView}
         mapStyle={BASEMAP_STYLE}
         attributionControl={false}
@@ -469,7 +478,8 @@ export default function ReportMapInner(props: ReportMapProps) {
             }
           : {})}
       >
-        <AttributionControl compact position="bottom-left" />
+        {/* City mode: bottom-right, so it isn't mistaken for the legend's "i" at bottom-left. */}
+        <AttributionControl compact position={city ? "bottom-right" : "bottom-left"} />
         {flags.map((b) => (
           <Marker
             key={`flag-${b.id}`}
@@ -478,7 +488,7 @@ export default function ReportMapInner(props: ReportMapProps) {
             anchor="bottom"
             style={{ pointerEvents: "none", zIndex: 2 }}
           >
-            <span className="flex flex-col items-center" aria-label="Petition on this block">
+            <span className="flex flex-col items-center" role="img" aria-label="Petition on this block">
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-flag-red text-white shadow-float ring-2 ring-white">
                 <Flag className="size-3.5" strokeWidth={2.75} aria-hidden="true" />
               </span>
@@ -515,6 +525,20 @@ export default function ReportMapInner(props: ReportMapProps) {
           </Marker>
         ))}
       </Map>
+
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 z-[15] flex items-center justify-center bg-[#E9EEF2] transition-opacity duration-300",
+          painted ? "opacity-0" : "opacity-100",
+        )}
+      >
+        {painted ? null : (
+          <span className="rounded-chip bg-white/90 px-3 py-1.5 text-caption font-semibold text-steel">
+            Loading map…
+          </span>
+        )}
+      </div>
 
       {popover && popPos ? (
         <div

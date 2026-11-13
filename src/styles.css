@@ -276,7 +276,7 @@
   --r-input: 0.375rem; /* 6 */
   --r-button: 0.5rem; /* 8 */
   --r-chip: 0.25rem; /* 4 */
-  --button-h: 2.25rem; /* 36 */
+  --button-h: 2.75rem; /* 44: minimum tap target (QA). Density comes from type + radius, not height. */
   --button-px: 0.875rem;
   --button-fs: 0.875rem; /* 14 */
 
@@ -359,6 +359,19 @@ html.theme-city {
 .maplibregl-ctrl-attrib {
   font-family: var(--font-sans);
   font-size: 11px;
+}
+/* 44 px hit areas without making the attribution any bigger to look at (QA a11y). */
+.maplibregl-ctrl-attrib-button {
+  position: relative;
+}
+.maplibregl-ctrl-attrib-button::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.maplibregl-ctrl-attrib a {
+  display: inline-block;
+  padding-block: 8px;
 }
 
 /* Reduced motion: CSS-side kill switch. motion/react uses <MotionConfig reducedMotion="user">. */

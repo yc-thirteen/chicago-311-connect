@@ -138,24 +138,17 @@ export function ResidentHome() {
 
   return (
     <main className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={boxRef} className="relative min-h-[480px] flex-1 overflow-hidden">
-        <ReportMap
-          mode="resident"
-          className="absolute inset-0"
-          categories={cats ?? undefined}
-          selectedId={selected}
-          onSelect={select}
-          legend={false}
-          padding={{ top: 56, bottom: 150 }}
-          chromeBottom={active ? 8 : docked + 8}
-          onMoveStart={() => setSnap("peek")}
-        />
+      {/* min-h keeps the dock on screen at 200% zoom; overlays come first in the DOM so Tab
+          reaches the location chip, Filter, Report and Heads up before the map's markers. */}
+      <div ref={boxRef} className="relative min-h-[300px] flex-1 overflow-hidden">
+
 
         {/* 1. Location chip, with the legend's "i" docked inside it */}
-        <div className="absolute top-3 left-3 z-20 flex h-11 items-center rounded-full bg-white pr-0.5 pl-3 shadow-float">
-          <MapPin className="size-4 text-lake" aria-hidden="true" />
-          <span className="ml-1.5 text-caption font-semibold text-ink">Hyde Park</span>
-          <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-hairline" />
+        <div className="absolute top-3 left-3 z-20 flex h-11 items-center rounded-full bg-white pr-0.5 pl-3 shadow-float max-[259px]:pl-0.5">
+          <MapPin className="size-4 text-lake max-[259px]:hidden" aria-hidden="true" />
+          {/* Icon-only on very narrow screens (e.g. 200% zoom) so it never collides with Filter. */}
+          <span className="ml-1.5 text-caption font-semibold text-ink max-[259px]:sr-only">Hyde Park</span>
+          <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-hairline max-[259px]:hidden" />
           <MapLegend bare opens="down" align="start" />
         </div>
 
@@ -187,10 +180,25 @@ export function ResidentHome() {
           }
           extra={<MyReports mine={mine} onPick={select} />}
         />
+
+        {/* The map itself, last in tab order (markers are also reachable from Heads up). */}
+        <ReportMap
+          mode="resident"
+          className="absolute inset-0"
+          categories={cats ?? undefined}
+          selectedId={selected}
+          onSelect={select}
+          legend={false}
+          padding={{ top: 56, bottom: 150 }}
+          chromeBottom={active ? 8 : docked + 8}
+          onMoveStart={() => setSnap("peek")}
+        />
       </div>
 
       <MarkerSheet
         marker={active}
+        roomy={boxH >= 900}
+        short={boxH > 0 && boxH < 700}
         onOpenChange={(open) => !open && select(null)}
         onJoin={() => {
           if (!active) return;

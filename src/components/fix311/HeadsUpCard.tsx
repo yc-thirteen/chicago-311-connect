@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,11 +44,26 @@ export function roadIssuesNear(reports: DemoMarker[], from: { lat: number; lng: 
 
 export type SheetSnap = "peek" | "half" | "full";
 
+/** env(safe-area-inset-bottom) in px (0 off iPhone), so the peek bar clears the home indicator. */
+function useSafeBottom() {
+  const [px, setPx] = useState(0);
+  useEffect(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;bottom:0;height:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden";
+    document.body.appendChild(probe);
+    setPx(parseFloat(getComputedStyle(probe).paddingBottom) || 0);
+    probe.remove();
+  }, []);
+  return px;
+}
+
 const PEEK = 64;
 const ROW = 52;
 const DOCK_GAP = 10; // between the Report button and the sheet's top edge
 const BUTTON = 56;
 const TOP_CLEAR = 68; // keeps the location chip and Filter button visible at "full"
+/** "half" may cover at most this share of the map (sheet + Report button), so ≥ 60% stays visible. */
+const HALF_MAX_SHARE = 0.4;
 
 function IssueRow({ r, d, onPick }: { r: DemoMarker; d: number; onPick: (id: string) => void }) {
   return (
@@ -112,11 +127,18 @@ export function HeadsUpSheet({
   onVisibleHeight?: ((px: number) => void) | undefined;
 }) {
   const reduce = useReducedMotion();
+  const safe = useSafeBottom();
   const rows = useMemo(() => roadIssuesNear(reports, from), [reports, from]);
   const n = rows.length;
-  const fullH = Math.max(PEEK + ROW * 3, containerHeight - TOP_CLEAR - BUTTON - DOCK_GAP);
-  const halfH = Math.min(fullH, PEEK + ROW * Math.min(n, 3) + 4);
-  const heights: Record<SheetSnap, number> = { peek: PEEK, half: halfH, full: fullH };
+  // In "full" the Report button docks inside the sheet's footer, so the sheet can use that space.
+  const fullH = Math.max(PEEK + ROW * 3, containerHeight - TOP_CLEAR);
+  // "half" shows as many of the 3 nearest as fit while the map stays ≥ 60% visible.
+  const fitRows = containerHeight
+    ? Math.floor((containerHeight * HALF_MAX_SHARE - BUTTON - DOCK_GAP - PEEK - 4) / ROW)
+    : 3;
+  const halfRows = Math.max(1, Math.min(n, 3, fitRows));
+  const halfH = Math.min(fullH, PEEK + ROW * halfRows + 4);
+  const heights: Record<SheetSnap, number> = { peek: PEEK + safe, half: halfH + safe, full: fullH };
   const target = hidden ? -(BUTTON + DOCK_GAP + 24) : heights[snap];
   const offset = (h: number) => fullH - h; // translateY that leaves `h` px of sheet visible
 
@@ -136,8 +158,8 @@ export function HeadsUpSheet({
   const chevron = useTransform(visible, [PEEK, Math.max(PEEK + 1, halfH)], [0, 180]);
   useEffect(() => {
     if (!onVisibleHeight) return;
-    onVisibleHeight(Math.max(0, target) + BUTTON + DOCK_GAP);
-  }, [target, onVisibleHeight]);
+    onVisibleHeight(Math.max(0, target) + (snap === "full" ? 0 : BUTTON + DOCK_GAP));
+  }, [target, snap, onVisibleHeight]);
 
   const controls = useDragControls();
   const settle = (velocityY: number) => {
@@ -152,6 +174,18 @@ export function HeadsUpSheet({
   };
 
   const cycle = () => onSnap(snap === "peek" ? "half" : "peek");
+
+  // Escape collapses an open list (menus and dialogs handle their own Escape first).
+  useEffect(() => {
+    if (snap === "peek" || hidden) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      onSnap("peek");
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [snap, hidden, onSnap]);
   const peekLabel = n
     ? `${n} road ${n === 1 ? "problem" : "problems"} near you`
     : "No road problems near you";
@@ -164,16 +198,24 @@ export function HeadsUpSheet({
       drag="y"
       dragControls={controls}
       dragListener={false}
-      dragConstraints={{ top: 0, bottom: offset(PEEK) }}
+      dragConstraints={{ top: 0, bottom: offset(PEEK + safe) }}
       dragElastic={0.06}
       dragMomentum={false}
       onDragEnd={(_, info) => settle(info.velocity.y)}
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
-      {/* The Report button rides on the sheet's top edge. */}
-      <div className="pointer-events-none absolute inset-x-0 px-4" style={{ bottom: `calc(100% + ${DOCK_GAP}px)` }}>
-        <div className="pointer-events-auto">{action}</div>
+      {/* The Report button rides on the sheet's top edge; in "full" it docks in the footer instead. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 px-4 transition-opacity duration-150",
+          snap === "full" && "opacity-0",
+        )}
+        style={{ bottom: `calc(100% + ${DOCK_GAP}px)` }}
+        aria-hidden={snap === "full" || undefined}
+        inert={snap === "full" || undefined}
+      >
+        <div className={cn(snap !== "full" && "pointer-events-auto")}>{action}</div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-sheet bg-card shadow-float">
@@ -199,7 +241,7 @@ export function HeadsUpSheet({
             </span>
             <span className="min-w-0 flex-1 truncate text-body-strong text-ink">{peekLabel}</span>
           </button>
-          {snap === "half" && n > 3 ? (
+          {snap === "half" && n > halfRows ? (
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
@@ -209,8 +251,19 @@ export function HeadsUpSheet({
               See all
             </button>
           ) : null}
+          {snap === "full" ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onSnap("peek")}
+              className="inline-flex h-11 shrink-0 items-center rounded-full px-3 text-caption font-semibold text-lake hover:bg-sky"
+            >
+              Back to map
+            </button>
+          ) : null}
           <motion.button
             type="button"
+            hidden={snap === "full"}
             onClick={cycle}
             aria-label={snap === "peek" ? "Show road problems near you" : "Hide the list"}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-steel hover:bg-muted"
@@ -220,16 +273,23 @@ export function HeadsUpSheet({
           </motion.button>
         </div>
 
-        <div className={cn("min-h-0 flex-1", snap === "full" ? "overflow-y-auto overscroll-contain" : "overflow-hidden")}>
+        {/* Collapsed: the rows sit below the screen, so keep them out of Tab order too. */}
+        <div
+          className={cn("min-h-0 flex-1", snap === "full" ? "overflow-y-auto overscroll-contain" : "overflow-hidden")}
+          inert={snap === "peek" || undefined}
+        >
           <ul className="divide-y divide-hairline border-t border-hairline">
-            {(snap === "full" ? rows : rows.slice(0, 3)).map(({ r, d }) => (
+            {(snap === "full" ? rows : rows.slice(0, halfRows)).map(({ r, d }) => (
               <IssueRow key={r.id} r={r} d={d} onPick={onPick} />
             ))}
           </ul>
-          {snap === "full" ? (
-            <div className="pb-[max(1rem,env(safe-area-inset-bottom))]">{extra}</div>
-          ) : null}
+          {snap === "full" ? <div className="pb-4">{extra}</div> : null}
         </div>
+        {snap === "full" ? (
+          <div className="shrink-0 border-t border-hairline bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {action}
+          </div>
+        ) : null}
       </div>
     </motion.section>
   );

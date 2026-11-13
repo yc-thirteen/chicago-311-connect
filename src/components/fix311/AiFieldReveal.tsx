@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,7 @@ function FieldRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(field.value);
+  const reasonId = useId();
 
   return (
     <div className={cn("rounded-tile px-3 py-2.5 transition-colors", edited ? "bg-transparent" : "bg-sky")}>
@@ -57,17 +58,23 @@ function FieldRow({
           className="min-w-0 flex-1 rounded-input text-left"
           aria-expanded={editing}
           aria-label={`${field.label}: ${field.value}. Change`}
+          // The visible reason ("Dark depression, broken edges") is read after the name.
+          aria-describedby={field.reason && !edited ? reasonId : undefined}
         >
           <span className="block text-caption text-steel">{field.label}</span>
           <span className="mt-0.5 block">
             {field.kind === "urgency" ? <UrgencyPill value={field.value} /> : <span className="text-body-strong text-ink">{field.value}</span>}
           </span>
-          {field.reason && !edited ? <span className="mt-0.5 block text-caption text-steel">{field.reason}</span> : null}
+          {field.reason && !edited ? <span id={reasonId} className="mt-0.5 block text-caption text-steel">{field.reason}</span> : null}
         </button>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <AiChip edited={edited} />
           {field.kind === "location" ? (
-            <button type="button" onClick={() => setEditing(true)} className="text-caption font-semibold text-lake">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="-my-2 -mr-2 inline-flex min-h-11 items-center rounded-chip px-2 text-caption font-semibold text-lake hover:bg-sky"
+            >
               Change
             </button>
           ) : null}

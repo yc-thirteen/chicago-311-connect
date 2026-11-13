@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCheck } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Landmark } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { NEIGHBORS, YOU, type DemoMarker, type DemoPhotoKey } from "@/lib/demo-content";
@@ -114,13 +113,13 @@ function Tracker() {
           asChild
           variant="secondary"
           size="icon"
-          className="absolute top-3 left-3 bg-white/95 shadow-float"
+          className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-3 bg-white/95 shadow-float"
         >
           <Link to="/" search={{ r: m.id }} aria-label="Back to the map">
             <ArrowLeft />
           </Link>
         </Button>
-        <HonestyTag kind="simulated" className="absolute top-4 right-3" />
+        <HonestyTag kind="simulated" className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-3" />
       </div>
 
       <div className="space-y-5 px-4 pt-4">
@@ -202,25 +201,12 @@ function Tracker() {
                 </span>
               </div>
             )}
-            {verified ? (
-              <p className="rounded-card bg-muted px-3.5 py-3 text-body-strong text-ink">
-                {verified === "fixed"
-                  ? "Thanks. You confirmed it's fixed."
-                  : "Thanks. Your still-broken photo is in."}
+            {/* The photo goes to verify-photo: the vote counts either way; the AI check shows with an AiChip. */}
+            <VerifyButtons reportId={m.id} at={m} onDone={(v) => setVerified(v)} />
+            {verified ? null : (
+              <p className="text-center text-caption text-steel">
+                Both open your camera. A photo is required.
               </p>
-            ) : (
-              <>
-                <VerifyButtons
-                  at={m}
-                  onDone={(v) => {
-                    setVerified(v);
-                    toast(v === "fixed" ? "Confirmed fixed" : "Sent your still-broken photo");
-                  }}
-                />
-                <p className="text-center text-caption text-steel">
-                  Both open your camera. A photo is required.
-                </p>
-              </>
             )}
           </section>
         ) : m.status === "verified_fixed" ? (
@@ -252,7 +238,12 @@ function Tracker() {
                 {petition.n} of {petition.of}
               </span>
             </div>
+            {/* Not everyone on a report signs: say who the count is. */}
+            <p className="mt-1 text-caption text-steel">
+              {petition.n} of {petition.of} neighbors asked for a lasting fix
+            </p>
             <Progress
+              aria-label={`Petition signatures, ${petition.n} of ${petition.of}`}
               value={(petition.n / petition.of) * 100}
               className="mt-3 h-2 bg-marigold-tint [&>div]:bg-marigold"
             />

@@ -5,7 +5,7 @@ import { ArrowLeft, Mic, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DEMO_POINT } from "@/lib/config";
-import { HYDE_PARK_MARKERS, NEIGHBORS, YOU } from "@/lib/demo-content";
+import { HYDE_PARK_MARKERS, NEIGHBORS, YOU, type ReportStatus } from "@/lib/demo-content";
 import { REPORT_CATEGORIES, type ReportCategory } from "@/lib/report-categories";
 import { addPlusOne, submitReport, useReports } from "@/lib/reports-store";
 import { recordAiCall } from "@/lib/ai/client";
@@ -100,6 +100,27 @@ function useReportLocation() {
   return pos;
 }
 
+const STEP: Record<ReportStatus, 0 | 1 | 2 | 3> = {
+  reported: 0,
+  crew_assigned: 1,
+  city_complete: 2,
+  verified_fixed: 3,
+  disputed: 2,
+};
+
+/** The same faces the marker sheet shows for this report (first four neighbors). */
+function facesFor(neighbors: number, withYou: boolean) {
+  const others = Math.max(neighbors - (withYou ? 1 : 0), 0);
+  return [...NEIGHBORS.slice(0, Math.min(others, 4)), ...(withYou ? [YOU] : [])];
+}
+
+/** A crew note for demo tiles (the live intake writes its own); the safety score reads it. */
+function tileCrewNote(c: ReportCategory) {
+  const v = (k: string) => c.fields.find((f) => f.key === k)?.value;
+  const reason = c.fields.find((f) => f.key === "urgency")?.reason;
+  return [c.title, v("size"), reason].filter(Boolean).join(". ").slice(0, 200);
+}
+
 function Dots({ step }: { step: Step }) {
   const i = step === "what" ? 0 : step === "review" ? 1 : 2;
   return (
@@ -134,6 +155,7 @@ function ReportFlow() {
     sr: string;
   } | null>(null);
   const aiCall = useRef<AiCallInfo | null>(null);
+  const crewNote = useRef<string | null>(null);
   // Bumped on every new pick/photo/back so a late AI answer can't pull the user forward again.
   const run = useRef(0);
   const reports = useReports();
@@ -149,14 +171,29 @@ function ReportFlow() {
     [photoUrl],
   );
 
+  // The joined report as it is right now (live neighbor count and status from the store).
+  const liveParentRow = parent ? reports.find((r) => r.id === parent.id) : undefined;
+  const parentLive = parent ? { ...parent, neighbors: liveParentRow?.neighbors ?? parent.neighbors } : null;
+  const sentParent = result?.kind === "plus_one" ? reports.find((r) => r.id === result.id) : undefined;
+  // After the +1 the store already counts you; fall back to the count we recorded.
+  const sentNeighbors = Math.max(sentParent?.neighbors ?? 0, result?.neighbors ?? 0);
+
   const pick = (c: ReportCategory) => {
     run.current++;
     setReading(false);
     setCat(c);
-    // Demo tiles: cached result, instant, no AI call. The pothole tile duplicates the hero (m1).
+    crewNote.current = tileCrewNote(c);
+    // Demo tiles: cached result, instant, no AI call. The pothole tile duplicates the hero (m1);
+    // its neighbor count is the live one, so every screen tells the same story.
+    const hero = reports.find((r) => r.id === DUPLICATE_PARENT);
     setParent(
       c.duplicates > 0
-        ? { id: DUPLICATE_PARENT, neighbors: c.duplicates, address: HERO.address, sr: DUPLICATE_SR }
+        ? {
+            id: DUPLICATE_PARENT,
+            neighbors: hero?.neighbors ?? c.duplicates,
+            address: hero?.address ?? HERO.address,
+            sr: DUPLICATE_SR,
+          }
         : null,
     );
     setReadFailed(false);
@@ -193,6 +230,7 @@ function ReportFlow() {
       return;
     }
     const c = intakeToCategory(live.result, pos.address);
+    crewNote.current = live.result.crew_note || null;
     const dup = findDuplicate(c.key, pos, reports);
     setParent(
       dup
@@ -230,6 +268,8 @@ function ReportFlow() {
         lat: pos.lat,
         lng: pos.lng,
         ...(cat.hazard ? { hazard: true } : {}),
+        // The safety score reads the title and crew note (one AI call, never on a +1).
+        ...(crewNote.current ? { crewNote: crewNote.current } : {}),
       });
       recordAiCall(r.id, aiCall.current);
       setResult({ id: r.id, sr: r.srNumber ?? "", kind: "new", neighbors: 0, address: r.address });
@@ -241,6 +281,7 @@ function ReportFlow() {
   const reset = () => {
     run.current++;
     aiCall.current = null;
+    crewNote.current = null;
     setStep("what");
     setCat(null);
     setParent(null);
@@ -251,8 +292,8 @@ function ReportFlow() {
   };
 
   return (
-    <main ref={mainRef} className="flex min-h-dvh flex-1 flex-col md:min-h-full">
-      <div className="flex h-14 shrink-0 items-center justify-between px-2">
+    <main ref={mainRef} className="flex min-h-dvh flex-1 flex-col [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full">
+      <div className="flex min-h-14 shrink-0 items-center justify-between px-2 pt-[env(safe-area-inset-top)]">
         {step === "review" ? (
           <Button
             variant="ghost"
@@ -292,7 +333,7 @@ function ReportFlow() {
               {photoUrl ? "What is it?" : "What's wrong?"}
             </h1>
             <Viewfinder
-              className="mt-4 h-[34dvh] min-h-[220px] md:h-[280px]"
+              className="mt-4 h-[34dvh] min-h-[220px] [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:h-[280px] [@media(max-height:700px)]:h-[28dvh] [@media(max-height:700px)]:min-h-[170px]"
               preview={photoUrl}
               onPhoto={(f) => void onPhoto(f)}
             />
@@ -335,7 +376,7 @@ function ReportFlow() {
               ))}
             </ul>
             {/* SPEC §4.1: secondary path for when there's no photo (e.g. driving: use Siri). */}
-            <Button asChild variant="ghost" size="lg" className="mt-4">
+            <Button asChild variant="ghost" size="lg" className="mt-3 [@media(max-height:700px)]:mt-1.5">
               <Link to="/resident/voice">
                 <Mic aria-hidden="true" />
                 No photo? Report by voice
@@ -372,21 +413,21 @@ function ReportFlow() {
             </div>
 
             <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] border-t border-hairline bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              {cat.duplicates > 0 ? (
-                <div className="mb-3 flex items-center gap-3 rounded-card bg-marigold-tint px-3 py-2.5">
+              {parentLive ? (
+                <div className="mb-3 flex items-center gap-3 rounded-card bg-marigold-tint px-3 py-2.5 [@media(max-height:700px)]:mb-2 [@media(max-height:700px)]:py-1.5">
                   <NeighborStack
-                    people={NEIGHBORS.slice(0, cat.duplicates)}
-                    total={cat.duplicates}
+                    people={facesFor(parentLive.neighbors, false)}
+                    total={parentLive.neighbors}
                     size={28}
                     sentence={false}
                   />
-                  <p className="text-body-strong leading-tight text-balance text-ink">
-                    {cat.duplicates} neighbors already reported this
+                  <p className="min-w-0 text-body-strong leading-tight text-balance text-ink [@media(max-height:700px)]:text-caption [@media(max-height:700px)]:font-semibold">
+                    {parentLive.neighbors.toLocaleString("en-US")} neighbors already reported this
                   </p>
                 </div>
               ) : null}
               <Button size="lg" onClick={submit} disabled={!ready}>
-                {cat.duplicates > 0 ? "Add my +1" : "Send to 311"}
+                {parentLive ? "Add my +1" : "Send to 311"}
               </Button>
             </div>
           </motion.section>
@@ -408,7 +449,7 @@ function ReportFlow() {
               </h1>
               <p className="mt-2 max-w-[30ch] text-body text-steel">
                 {result.kind === "plus_one"
-                  ? `You and ${cat.duplicates} neighbors are on this. We'll ask you to confirm when it's fixed.`
+                  ? `You and ${(sentNeighbors - 1).toLocaleString("en-US")} neighbors are on this. We'll ask you to confirm when it's fixed.`
                   : "We'll ask neighbors to confirm when the City marks it done."}
               </p>
             </div>
@@ -416,8 +457,8 @@ function ReportFlow() {
             {result.kind === "plus_one" ? (
               <div className="mt-6 flex justify-center">
                 <NeighborStack
-                  people={[...NEIGHBORS.slice(0, cat.duplicates), YOU]}
-                  total={result.neighbors}
+                  people={facesFor(sentNeighbors, true)}
+                  total={sentNeighbors}
                   size={34}
                   sentence={false}
                 />
@@ -432,7 +473,16 @@ function ReportFlow() {
                 </span>
                 <HonestyTag kind="simulated" />
               </div>
-              <StatusTracker step={0} dates={["Today"]} className="mt-4" />
+              {/* A +1 joins an existing report: show where that report really is (e.g. disputed). */}
+              {result.kind === "plus_one" && sentParent ? (
+                <StatusTracker
+                  step={STEP[sentParent.status]}
+                  disputed={sentParent.status === "disputed"}
+                  className="mt-4"
+                />
+              ) : (
+                <StatusTracker step={0} dates={["Today"]} className="mt-4" />
+              )}
             </div>
 
             <div className="mt-auto grid gap-2 pt-8">

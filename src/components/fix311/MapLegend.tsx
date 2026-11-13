@@ -114,9 +114,10 @@ export function MapLegend({
               <X className="size-4" aria-hidden="true" />
             </button>
           </div>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
+          {/* One column: every label stays on one line, in both modes and at any width. */}
+          <ul className="grid gap-y-2">
             {MARKERS.map((r) => (
-              <li key={r.label} className="flex items-center gap-2 text-caption">
+              <li key={r.label} className="flex items-center gap-2 text-caption whitespace-nowrap">
                 <span className="flex w-5 justify-center">{r.swatch}</span>
                 {r.label}
               </li>
@@ -124,7 +125,7 @@ export function MapLegend({
           </ul>
           <ul className="mt-3 grid gap-2 border-t border-hairline pt-3">
             {LINES.map((r) => (
-              <li key={r.label} className="flex items-center gap-2 text-caption">
+              <li key={r.label} className="flex items-center gap-2 text-caption whitespace-nowrap">
                 <span className="flex w-5 justify-center">{r.swatch}</span>
                 {r.label}
               </li>

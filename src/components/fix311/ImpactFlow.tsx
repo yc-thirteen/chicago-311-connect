@@ -21,12 +21,13 @@ export function ImpactFlow({
   compact?: boolean | undefined;
   className?: string | undefined;
 }) {
-  const node = compact ? 36 : 48; // circle size
-  const small = compact ? 24 : 30; // avatar size in step 2
-  const overlap = compact ? 4 : 6;
-  // Step 2 is a group of three overlapping avatars, wider than one node: inset connectors by
+  const node = compact ? 40 : 48; // circle size
+  const small = compact ? 30 : 30; // avatar size in step 2 (legible initials at both sizes)
+  const overlap = compact ? 6 : 6;
+  const crowd = compact ? 2 : 3; // the compact row has room for two faces, not three
+  // Step 2 is a group of overlapping avatars, wider than one node: inset connectors by
   // each neighbor's own half-width so no line runs under an avatar.
-  const halfW = (i: number) => (i === 1 ? (small * 3 - overlap * 2) / 2 : node / 2);
+  const halfW = (i: number) => (i === 1 ? (small * crowd - overlap * (crowd - 1)) / 2 : node / 2);
   const reduce = useReducedMotion();
   const still = reduce || !play;
   const at = (i: number) => (still ? { duration: 0 } : { delay: i * 0.6, duration: 0.4, ease: "easeOut" as const });
@@ -62,7 +63,7 @@ export function ImpactFlow({
             {i === 1 ? (
               // Three 30 px avatars overlapping 6 px (78 px total): every initial stays fully visible.
               <span className="flex items-center justify-center">
-                {NEIGHBORS.slice(1, 4).map((p, j) => (
+                {NEIGHBORS.slice(1, 1 + crowd).map((p, j) => (
                   <motion.span
                     key={p.id}
                     // Later avatars stack on top: the newest neighbor (marigold ring) is fully visible.
@@ -72,7 +73,7 @@ export function ImpactFlow({
                     animate={{ scale: 1 }}
                     transition={still ? { duration: 0 } : { delay: 0.6 + j * 0.08, type: "spring", stiffness: 500, damping: 22 }}
                   >
-                    <Avatar person={p} size={small} ring={j === 2} />
+                    <Avatar person={p} size={small} ring={j === crowd - 1} />
                   </motion.span>
                 ))}
               </span>
