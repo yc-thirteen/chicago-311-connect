@@ -5,7 +5,7 @@
  * Photos: drop real Hyde Park photos (WebP, ≤ 300 KB) at these paths in public/demo/.
  * Until they exist, <DemoPhoto> renders a labeled placeholder.
  */
-import { DEMO_POINT } from "./config";
+import { createdAtFromAge } from "./geo";
 
 // Bump when files in public/demo/ change. These URLs 404'd before the photos existed, and
 // browsers and the Lovable preview cache those 404s; a new query string sidesteps the stale cache.
@@ -73,23 +73,104 @@ export type DemoMarker = {
   neighbors: number;
   hazard?: boolean;
   photo?: DemoPhotoKey;
+  /** Road problems: [lng, lat] line along the block, drawn as a colored line (resident map). */
+  segment?: [number, number][];
+  /** "road_work" = a crew is working on the street (status crew_assigned). */
+  kind?: "road_work";
+  /** Road work end, e.g. "Fri". */
+  until?: string;
+  /** Disputed reports collect neighbor signatures to send to the ward office. */
+  petition?: { signatures: number; threshold: number };
+  /** Epoch ms. Seeds are relative to module load; feeds "New in last 24h". */
+  createdAt?: number;
 };
 
+// Coordinates verified against OpenStreetMap (Overpass intersection nodes, and Nominatim street
+// geometry solved on the Chicago grid where Overpass was down). Segments are [lng, lat] along the block.
+const NOW = Date.now();
+const seed = (m: Omit<DemoMarker, "createdAt">): DemoMarker => ({ ...m, createdAt: createdAtFromAge(m.age, NOW) });
+
 export const HYDE_PARK_MARKERS: DemoMarker[] = [
-  { id: "m1", category: "pothole", status: "reported", lat: DEMO_POINT.lat, lng: DEMO_POINT.lng, age: "2h", title: "Pothole in curb lane", address: "S Woodlawn Ave & E 58th St", neighbors: 4, photo: "potholeBefore" },
-  { id: "m2", category: "streetlight", status: "crew_assigned", lat: 41.7935, lng: -87.5918, age: "5d", title: "Streetlight out", address: "S Dorchester Ave & E 56th St", neighbors: 3, photo: "tileStreetlight" },
-  { id: "m3", category: "pothole", status: "disputed", lat: 41.7951, lng: -87.6013, age: "23d", title: "Pothole, marked done, still broken", address: "S Ellis Ave & E 55th St", neighbors: 6, photo: "neighbor2" },
-  { id: "m4", category: "trash", status: "city_complete", lat: 41.7995, lng: -87.588, age: "1d", title: "Dumped mattress in alley", address: "E 53rd St & S Harper Ave", neighbors: 2, photo: "tileTrash" },
-  { id: "m5", category: "graffiti", status: "verified_fixed", lat: 41.797, lng: -87.5845, age: "9d", title: "Graffiti on viaduct", address: "S Cornell Ave & E 54th St", neighbors: 4, photo: "tileGraffiti" },
-  { id: "m6", category: "ice", status: "reported", lat: 41.7951, lng: -87.5853, age: "2h left", title: "Ice on the road", address: "S Lake Park Ave & E 55th St", neighbors: 5, hazard: true, photo: "tileIce" },
-  { id: "m7", category: "rodents", status: "reported", lat: 41.7878, lng: -87.5985, age: "3d", title: "Rats near trash carts", address: "S University Ave & E 59th St", neighbors: 1, photo: "tileRats" },
+  // The hero report used everywhere: next to Booth Harper Center. City marked it done; neighbors say still broken.
+  seed({
+    id: "m1",
+    category: "pothole",
+    status: "disputed",
+    lat: 41.78962,
+    lng: -87.59642,
+    age: "23d",
+    title: "Pothole in curb lane",
+    address: "S Woodlawn Ave & E 58th St",
+    neighbors: 8,
+    photo: "potholeBefore",
+    petition: { signatures: 7, threshold: 8 },
+    segment: [
+      [-87.59642, 41.78962],
+      [-87.59638, 41.7878],
+    ],
+  }),
+  seed({ id: "m2", category: "streetlight", status: "crew_assigned", lat: 41.79332, lng: -87.59164, age: "5d", title: "Streetlight out", address: "S Dorchester Ave & E 56th St", neighbors: 3, photo: "tileStreetlight" }),
+  seed({
+    id: "m3",
+    category: "pothole",
+    status: "reported",
+    lat: 41.79518,
+    lng: -87.60128,
+    age: "1d",
+    title: "Pothole near the corner",
+    address: "S Ellis Ave & E 55th St",
+    neighbors: 2,
+    photo: "tilePothole",
+    segment: [
+      [-87.60128, 41.79518],
+      [-87.60135, 41.79321],
+    ],
+  }),
+  seed({ id: "m4", category: "trash", status: "city_complete", lat: 41.79955, lng: -87.58909, age: "1d", title: "Dumped mattress in alley", address: "E 53rd St & S Harper Ave", neighbors: 2, photo: "tileTrash" }),
+  seed({ id: "m5", category: "graffiti", status: "verified_fixed", lat: 41.79814, lng: -87.58548, age: "9d", title: "Graffiti on viaduct", address: "S Cornell Ave & E 54th St", neighbors: 4, photo: "tileGraffiti" }),
+  seed({
+    id: "m6",
+    category: "ice",
+    status: "reported",
+    lat: 41.7952,
+    lng: -87.58754,
+    age: "2h left",
+    title: "Ice on the road",
+    address: "S Lake Park Ave & E 55th St",
+    neighbors: 5,
+    hazard: true,
+    photo: "tileIce",
+    segment: [
+      [-87.58754, 41.7952],
+      [-87.58794, 41.79336],
+    ],
+  }),
+  seed({ id: "m7", category: "rodents", status: "reported", lat: 41.78778, lng: -87.59799, age: "3d", title: "Rats near trash carts", address: "S University Ave & E 59th St", neighbors: 1, photo: "tileRats" }),
+  // Road work: a crew is on the street. Drawn as an ink line with a wrench on the resident map.
+  seed({
+    id: "m8",
+    category: "pothole",
+    kind: "road_work",
+    status: "crew_assigned",
+    lat: 41.79144,
+    lng: -87.59563,
+    age: "2d",
+    title: "Road work on E 57th St",
+    address: "E 57th St, Woodlawn to Kimbark",
+    until: "Fri",
+    neighbors: 0,
+    segment: [
+      [-87.59643, 41.79143],
+      [-87.59483, 41.79145],
+    ],
+  }),
 ];
 
 export type BudgetProject = { id: string; name: string; amount: number };
 export const WARD_MENU_BUDGET = 1_500_000;
 export const FUNDED_PROJECTS: BudgetProject[] = [
   { id: "p1", name: "E 57th St resurfacing", amount: 412_000 },
-  { id: "p2", name: "S Woodlawn Ave ADA ramps", amount: 96_000 },
+  { id: "p2", name: "S Kimbark Ave ADA ramps", amount: 96_000 },
   { id: "p3", name: "E 55th St lane markings", amount: 28_000 },
 ];
 export const NEXT_PROJECT: BudgetProject = { id: "p4", name: "S Dorchester Ave, 5600 block", amount: 112_000 };
