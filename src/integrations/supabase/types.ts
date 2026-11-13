@@ -575,18 +575,21 @@ export type Database = {
         Row: {
           menu_total: number | null
           plan_status: string | null
+          published_at: string | null
           ward: number
           year: number
         }
         Insert: {
           menu_total?: number | null
           plan_status?: string | null
+          published_at?: string | null
           ward: number
           year: number
         }
         Update: {
           menu_total?: number | null
           plan_status?: string | null
+          published_at?: string | null
           ward?: number
           year?: number
         }
@@ -635,9 +638,15 @@ export type Database = {
           id: string
           is_demo: boolean | null
           line_items: Json | null
+          published_at: string | null
+          reports_hash: string | null
+          scheduled_label: string | null
           scheduled_month: string | null
+          sort_order: number | null
           status: string | null
           treatment: string | null
+          updated_at: string | null
+          variant: string | null
           ward: number | null
           work_window: string | null
         }
@@ -653,9 +662,15 @@ export type Database = {
           id?: string
           is_demo?: boolean | null
           line_items?: Json | null
+          published_at?: string | null
+          reports_hash?: string | null
+          scheduled_label?: string | null
           scheduled_month?: string | null
+          sort_order?: number | null
           status?: string | null
           treatment?: string | null
+          updated_at?: string | null
+          variant?: string | null
           ward?: number | null
           work_window?: string | null
         }
@@ -671,9 +686,15 @@ export type Database = {
           id?: string
           is_demo?: boolean | null
           line_items?: Json | null
+          published_at?: string | null
+          reports_hash?: string | null
+          scheduled_label?: string | null
           scheduled_month?: string | null
+          sort_order?: number | null
           status?: string | null
           treatment?: string | null
+          updated_at?: string | null
+          variant?: string | null
           ward?: number | null
           work_window?: string | null
         }
@@ -771,6 +792,18 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ward_plan_totals: {
+        Row: {
+          items: number | null
+          menu_total: number | null
+          planned: number | null
+          published_items: number | null
+          remaining: number | null
+          ward: number | null
+          year: number | null
+        }
+        Relationships: []
       }
     }
     Functions: {
