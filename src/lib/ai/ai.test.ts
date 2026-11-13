@@ -4,6 +4,7 @@ vi.mock("./log.server", () => ({ logAiCall: async (entry: unknown) => console.lo
 import { runAnalyzePhoto, cachedIntake } from "./analyze-photo.server";
 import { runPriorityBrief } from "./priority-brief.server";
 import { fallbackBrief } from "./brief";
+vi.mock("@/integrations/supabase/client.server", () => { throw new Error("No test database"); });
 import { INTAKE_MODEL } from "./models";
 
 vi.mock("@lovable.dev/ai-gateway", () => ({ generateMessage: async (payload: unknown, opts: { signal: AbortSignal }) => {
@@ -158,5 +159,25 @@ describe("priority-brief", () => {
       "Pothole in curb lane is near the top because City said fixed, 3 neighbors say no, open more than twice as long as usual and severity 4 of 5, risk to bikes.",
     );
     expect(fallbackBrief({ title: "X", urgent_rules: [], reasons: [] })).toBe("X has no urgent signals right now.");
+  });
+});
+
+describe('requested intake confidence retry', () => {
+  it('retries once with Sonnet 5 only below 0.6', async () => {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    const m = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.59 }) }], stop_reason: 'end_turn', usage: {} })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.9 }) }], stop_reason: 'end_turn', usage: {} })));
+    vi.stubGlobal('fetch', m);
+    const res = await runAnalyzePhoto(photo);
+    expect(m).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(m.mock.calls[0][1].body).model).toBe('anthropic/claude-haiku-4-5');
+    expect(JSON.parse(m.mock.calls[1][1].body).model).toBe('anthropic/claude-sonnet-5');
+    expect(res.result.confidence).toBe(0.9);
+  });
+  it('does not retry at exactly 0.6', async () => {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    const m = mockAnthropic({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.6 }) }], stop_reason: 'end_turn', usage: {} });
+    await runAnalyzePhoto(photo);
+    expect(m).toHaveBeenCalledTimes(1);
   });
 });

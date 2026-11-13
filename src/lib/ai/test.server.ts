@@ -44,7 +44,7 @@ export async function runAiCapabilityTest(jobId: AiJobId, origin: string) {
     const image = ['analyze-photo', 'verify-photo', 'draft-work-order'].includes(jobId)
       ? await imageBlockFromUrl(PHOTOS.tilePothole.src, [origin]) : null;
     if (['analyze-photo', 'verify-photo', 'draft-work-order'].includes(jobId) && !image)
-      return { job: jobId, pass: false, model: job.model, ms: 0, raw: null, parsed: null, logged: false, error: 'Test photo unavailable', reportId };
+      return { job: jobId, pass: false, model: job.model, ms: 0, raw: "null", parsed: "null", logged: false, error: 'Test photo unavailable', reportId };
     const request: ClaudeRequest = { fn: jobId, reportId, model: job.model, maxTokens: 2048, system: [], content: [] };
     let validator;
     if (jobId === 'analyze-photo') {
@@ -96,5 +96,5 @@ export async function runAiCapabilityTest(jobId: AiJobId, origin: string) {
   const table = await adminTable('ai_calls');
   const rows = table ? await table.select<{ model: string; ok: boolean; ms: number }[]>('model,ok,ms').eq('report_id', reportId) : null;
   const logged = !rows?.error && (rows?.data?.length ?? 0) > 0;
-  return { job: jobId, pass: res.ok && valid && logged, model: res.call?.model ?? job.model, ms: res.call?.ms ?? 0, raw, parsed, logged, error: res.ok ? valid ? logged ? null : 'ai_calls log missing' : 'Invalid output' : res.error, reportId };
+  return { job: jobId, pass: res.ok && valid && logged, model: res.call?.model ?? job.model, ms: res.call?.ms ?? 0, raw: typeof raw === "string" ? raw : JSON.stringify(raw), parsed: JSON.stringify(parsed), logged, error: res.ok ? valid ? logged ? null : 'ai_calls log missing' : 'Invalid output' : res.error, reportId };
 }
