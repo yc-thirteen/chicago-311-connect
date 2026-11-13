@@ -30,3 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Two route groups: `/resident/*` (residents) and `/city/*` (ward office staff), each with a layout file plus `*.index.tsx`; why: separate audiences get separate shells.
+- AI capability tests call the same server-only connector wrappers and prompt validators without reading saved model results; why: live diagnostics must not pass on cached output.
+- Duplicate AI decisions run only after the existing resident/voice distance filters; why: avoid unrelated matches and unnecessary calls.

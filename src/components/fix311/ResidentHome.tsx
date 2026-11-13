@@ -160,6 +160,7 @@ export function ResidentHome() {
 
   return (
     <main className="relative flex min-h-0 flex-1 flex-col">
+      <p className="shrink-0 px-4 pb-2 text-[12px] leading-4 text-steel">One photo. One shared report. Real accountability.</p>
       {/* min-h keeps the dock on screen at 200% zoom; overlays come first in the DOM so Tab
           reaches the location chip, Filter, Report and Heads up before the map's markers. */}
       <div ref={boxRef} className="relative min-h-[300px] flex-1 overflow-hidden">

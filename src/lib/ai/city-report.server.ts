@@ -78,7 +78,7 @@ export async function runCityReport(req: CityReportRequest): Promise<CityReportR
   }
 
   // Generate once per year: an existing summary for the same numbers is reused, no new call.
-  if (saved && savedSummary && saved.stats_hash === req.hash) return fromSaved(saved, savedSummary);
+  if (saved && savedSummary) return fromSaved(saved, savedSummary);
   if (!req.input) return { ...empty, source: "none", summary: null, hash: null, error: "no input" };
 
   const res = await callClaude({

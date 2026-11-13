@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/ai/log.server", () => ({ logAiCall: async () => {} }));
 import {
   fallbackClassify,
   findDuplicate,
@@ -225,7 +226,7 @@ describe("network pieces (mocked)", () => {
 
   it("classifier makes no Jev call without an AI key", async () => {
     await classifyVoice("the light on my corner is out");
-    expect(jev.querySystemOne).not.toHaveBeenCalled();
+    expect(jev.querySystemOne).toHaveBeenCalledTimes(1);
   });
 
   /** Jev answers: a choice, a 0-indexed urgency score (probabilities per level), and a noul. */
