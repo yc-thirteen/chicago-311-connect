@@ -5,10 +5,11 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 
 ## Stack rules (do not break Lovable compatibility)
 - Keep the Lovable scaffold: TanStack Start (SSR) on Vite via `@lovable.dev/vite-tanstack-config` + React 19 + TypeScript + Tailwind v4 (CSS-first, config in `src/styles.css`) + shadcn/ui. Do not switch to Next.js, change the bundler, or restructure `src/`.
-- Pages render on the server first. Browser-only libraries (maplibre-gl, geolocation, camera) must load client-side only.
+- Pages render on the server first. Every browser API and browser-only library runs client-side only: maplibre-gl, `navigator.geolocation`, `SpeechRecognition`/`webkitSpeechRecognition`, `speechSynthesis`, camera/file capture, `window`, `localStorage`, `matchMedia`. Touch them only inside `useEffect`, event handlers, or a client-only wrapper, never at module top level or during render.
 - Design rules live in `docs/DESIGN.md`. Read it before any UI work.
 - Backend is Lovable Cloud (Supabase). Client lives in `src/integrations/supabase/`. Do not create a second client.
-- Server code goes in `supabase/functions/<name>/index.ts` (Deno edge functions). Schema changes go in `supabase/migrations/`.
+- Server code: undecided between TanStack server functions and Supabase edge functions; confirm with the team before building AI features.
+- Schema changes: do not edit `supabase/migrations/` or `drizzle/` (Lovable manages them, see AGENTS.md). Write the SQL to `docs/sql/NNN_name.sql` (e.g. `001_reports.sql`) and ask the user to paste it into Lovable chat to apply.
 - Secrets (ANTHROPIC_API_KEY, SHORTCUT_TOKEN) are set in Lovable Cloud settings. Never hardcode keys or commit `.env` changes containing secrets.
 - The package manager is bun (`bun.lock`; `npx bun@1 add <pkg>` works without a global install). Commit `bun.lock` together with any `package.json` change. Do not create a `package-lock.json`.
 - Deps allowed: `motion` (import from `motion/react`), `@number-flow/react`, `maplibre-gl`, `react-map-gl` (`react-map-gl/maplibre` entry), `@fontsource-variable/public-sans`, `recharts`, `date-fns`, and `react-leaflet` + `leaflet` only as a map fallback. Ask before adding anything else.
@@ -20,6 +21,7 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 - The local app talks to the SAME database as the published app. Use rows with `is_demo = true` for testing.
 
 ## Product rules
+- The ward number is one config value, `WARD` in `src/lib/config.ts`. Never hardcode a ward elsewhere.
 - Two separate experiences: `/resident/*` (light, mobile-first) and `/city/*` (light, desktop console with an ink navy header only). No dark themes. Landing `/` splits them.
 - Visual over text: max 2 lines of body copy per card. Numbers become charts or big figures.
 - Every AI output in the UI carries the `AiChip` component and an editable value.

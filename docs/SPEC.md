@@ -60,13 +60,15 @@ Palette (drawn from the Chicago flag):
 | `lake` | `#0E6E9E` | Buttons (white text), links, focus rings |
 | `sky` | `#E6F5FC` | Light tint for AI-filled surfaces and resident accents |
 | `flag-red` | `#E4002B` | Problems only: "still broken", reported, alerts, the star mark |
-| `marigold` | `#F2A541` | Community: neighbors, +1s, avatars; also "crew assigned" |
+| `marigold` | `#F2A541` | Community only: neighbors, +1s, avatars, petitions. Never a status color |
 | `ink` | `#14213D` | Text; city console header |
 | `paper` | `#F7F9FB` | Resident background |
 | `steel` | `#5B6B82` | Secondary text, borders |
 | `fixed-green` | `#2FA36B` | Verified fixed |
 
-No warm cream backgrounds and no terracotta. Warmth comes from photos, neighbor avatars, and marigold.
+Blue = the City, marigold = neighbors, green = fixed together, red = a problem. No warm cream backgrounds and no terracotta. Warmth comes from photos, neighbor avatars, and marigold.
+
+Status colors (used everywhere, map rings included): reported = `flag-red`, crew assigned = `ink` ring + wrench glyph, City says done = `flag-blue`, verified fixed = `fixed-green`, disputed ("complete but still broken") = `flag-red` with pulse and "!" badge, hazard = dashed `flag-blue` ring.
 
 Type: **Public Sans** (the U.S. Web Design System typeface; civic without looking bureaucratic) for everything. Use `font-variant-numeric: tabular-nums` for all money and counts. Sentence case everywhere. No all-caps eyebrow labels, no monospace data labels.
 
@@ -351,6 +353,8 @@ create table assumptions (
 );
 ```
 
+Schema changes: write the SQL to `docs/sql/NNN_name.sql` and paste it into Lovable chat to apply. Do not edit `supabase/migrations/` or `drizzle/` directly (Lovable manages them).
+
 RLS: enable on all tables with permissive anonymous read/insert policies for the demo. Note this in `/about` as a production to-do.
 
 Duplicate search: a SQL function `nearby_open_reports(lat, lng, category, radius_m)` using a haversine expression (or enable `earthdistance`). Exclude `verified_fixed`.
@@ -365,6 +369,7 @@ One-time Node script `scripts/import-311.ts`, run locally by Claude Code, writes
 - Query: records within ~1.5 km of Harper Center, last 120 days, request types mapped to our categories (`$where=within_circle(location, 41.7886, -87.5955, 1500) AND created_date > '2026-07-15'`, `$limit=5000`).
 - Insert as `source = 'imported_311'`, keep `city_sr_number`, map City status to ours.
 - Also fill `request_types` from `?$select=distinct sr_type`.
+- Set the ward: read `ward` from the imported records nearest Harper Center (most common value among the 20 closest) and write it to `WARD` in `src/lib/config.ts` (default 5, placeholder until this runs).
 - Then layer simulated neighbor activity on top (verifications, +1s, petitions) with `is_demo = true`.
 - Compute ward-level stats in the console from this real data (open counts, average days open by type) and label them "City of Chicago data".
 
@@ -388,7 +393,7 @@ Do not call the City's live intake during the hackathon. Real requests would cre
   }
   ```
 - Ship `chicagoAdapter` only. Add disabled entries for 3–4 cities that publish 311 data on open-data portals (status `next`).
-- City switcher chip: Chicago shows "Pilot"; others show "Next" and open a one-screen preview: "Same app, their 311 data, one adapter file."
+- City switcher: a "Chicago" chip with a separate "Pilot" badge next to it (no "Chicago · Pilot" string); other cities show a "Next" badge and open a one-screen preview: "Same app, their 311 data, one adapter file."
 
 ---
 
