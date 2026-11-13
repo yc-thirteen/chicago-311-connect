@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { WARD } from "@/lib/config";
-import { FUNDED_PROJECTS, HYDE_PARK_MARKERS, WARD_MENU_BUDGET } from "@/lib/demo-content";
+import { HYDE_PARK_MARKERS } from "@/lib/demo-content";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { ImpactFlow } from "@/components/fix311/ImpactFlow";
 import { ReportMap } from "@/components/fix311/ReportMap";
-import { BudgetBar } from "@/components/fix311/BudgetBar";
 import { HonestyTag } from "@/components/fix311/HonestyTag";
 
 export const Route = createFileRoute("/")({
@@ -78,25 +76,25 @@ function Landing() {
         </div>
       </section>
 
-      {/* City door: light canvas, ink header strip, a live preview of the ward map */}
+      {/* City door: a separate staff product. Light canvas, ink header strip, a preview of the
+          console map with markers only. No dollar figures on the landing page (SPEC §3). */}
       <section aria-labelledby="city-h" className="theme-city flex flex-col px-4 pb-6 lg:min-h-0 lg:px-0 lg:pb-0">
         <div className="overflow-hidden rounded-card ring-1 ring-hairline ring-inset lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:rounded-none lg:ring-0">
           <div className="on-ink flex h-11 shrink-0 items-center gap-2 bg-ink px-4 text-white lg:h-14 lg:px-10">
             <ChicagoStar className="size-4 text-flag-red" />
-            <span className="text-body-strong">Ward {WARD} office</span>
+            <span className="text-body-strong">
+              Fix311 <span className="text-white/70">for Ward Offices</span>
+            </span>
           </div>
           <div className="relative hidden lg:block lg:min-h-0 lg:flex-1" inert aria-hidden="true">
-            <ReportMap className="size-full" markers={HYDE_PARK_MARKERS} interactive={false} padding={{ bottom: 190 }} />
-            <div className="absolute right-10 bottom-8 left-10 z-10 rounded-card bg-white p-4 shadow-float">
-              <BudgetBar total={WARD_MENU_BUDGET} projects={FUNDED_PROJECTS} />
-            </div>
+            <ReportMap className="size-full" markers={HYDE_PARK_MARKERS} interactive={false} />
           </div>
           <div className="bg-card px-4 py-4 lg:px-10 lg:py-8">
             <h2 id="city-h" className="text-title-2 text-ink lg:text-title-1">
-              Every report, photo and dollar on one map.
+              See every report on your ward's map.
             </h2>
             <Button asChild variant="ink" className="mt-3 lg:mt-5">
-              <Link to="/city">I work for a ward office</Link>
+              <Link to="/city/sign-in">I work for a ward office</Link>
             </Button>
           </div>
         </div>

@@ -7,7 +7,11 @@ Status: approved 2026-11-12 with team edits. Tokens are implemented in `src/styl
 
 ## 1. Concept
 
-The resident app is a friendly, photo-led "fix my street" app that feels like a food-delivery help flow: one question per screen, big photo, bottom sheet, done. The city console is a calm, dense, map-led command center for ward staff: light canvas, ink navy header, numbers in tables and bars. They look like two products from the same city.
+The resident app is a friendly, photo-led "fix my street" app that feels like a food-delivery help flow: one question per screen, big photo, bottom sheet, done. The city console is a calm, dense, map-led command center for ward staff: light canvas, ink navy header, numbers in tables and bars. They are **two separate platforms** from the same city, not two modes of one app:
+- **Fix311** (residents, `/resident`): light, photo-led, its own header and navigation.
+- **Fix311 for Ward Offices** (staff, `/city`): navy header, staff-only, reached through `/city/sign-in`.
+
+Neither header links to the other platform and there is no role toggle; the demo uses two browser tabs. **Budget dollars never appear on resident surfaces** (or on the landing page). Residents see status only: "Your ward scheduled this repair for May 2027."
 
 **Community is the core idea.** A pothole is not one person's complaint; it is neighbors noticing together, the ward answering, and the street getting fixed together. Every screen that shows a report also shows the people around it.
 
@@ -17,7 +21,9 @@ What the two apps share, and where they split:
 |---|---|---|
 | Viewport | Mobile-first, 390×844 | Desktop-first, 1440×900 (usable at 1024) |
 | Canvas | `paper` #F7F9FB, photos full-bleed | `canvas` #EEF2F6, white panels with hairlines |
-| Header | None on flow screens; photo or map is the top | 56 px ink navy bar, the only dark surface |
+| Brand | "Fix311" | "Fix311 for Ward Offices" |
+| Header | Light; none on flow screens, photo or map is the top | 56 px ink navy bar (the only dark surface): brand, "Map" nav, account chip + Sign out |
+| Money | Never shown | Budget bar, estimates, "Fix this" sheet |
 | Base size | 16 px body | 14 px body |
 | Shape | Soft: 28 px sheets, pill buttons | Tight: 10 px panels, 8 px buttons |
 | Hero | One photo or the map | The map, ~60% of the width |
@@ -49,7 +55,7 @@ Resident, report sheet (the AI moment):
 City console:
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ ★ Fix311  Ward 5*       Map  Work orders  Savings   [Resident ⇄] │ ← ink navy
+│ ★ Fix311 for Ward Offices   Map        [Ward 5 office*] Sign out │ ← ink navy
 ├────────────────────────────────────────────────────────────┤
 │ $1.50M ███████▓▓▓▓░░░░░░░░  $1.21M left   43 open  2 petitions │
 ├──────────────────────────────────────┬─────────────────────┤
@@ -58,10 +64,10 @@ City console:
 │        ● ●   ◉   ●                   │ ★AI drafted from …  │
 │                                      │ line items table    │
 │                                      │ $104K–$121K         │
-│                                      │ [Fund $112K]        │
+│                                      │ [Fix this]          │
 └──────────────────────────────────────┴─────────────────────┘
 ```
-*Ward number comes from config (§6). Alignment: left-aligned everywhere. Centered text only on the landing doors and the "Sent" check screen.
+*Ward number comes from config (§6). "Fix this" opens the fix-and-fund sheet (§6d). Alignment: left-aligned everywhere. Centered text only on the landing doors, the staff sign-in card and the "Sent" check screen.
 
 ---
 
@@ -208,7 +214,7 @@ Everything except the landing `ImpactFlow` answers a user action.
 | 2 | `AiFieldReveal`: each field resolves from a skeleton to its value, then its reason line fades in | `analyze-photo` returns (user tapped a tile or took a photo) | 250 ms stagger; value 320 ms ease-out (opacity + 4 px y); reason +120 ms, 200 ms |
 | 3 | Bottom sheet open / close | Tap marker, finish photo | vaul default spring (~500 ms) |
 | 4 | `StatusTracker` advance: line fills to next node, node fills and scales 1 → 1.12 → 1 | Status changes | Line 600 ms ease-in-out; node 220 ms |
-| 5 | `BudgetBar` fund: new segment grows from the left edge of free space; remaining number rolls | Click "Fund $112K" | Segment spring (stiffness 170, damping 26, ~700 ms); NumberFlow ~900 ms |
+| 5 | `BudgetBar` preview → fund: in the "Fix this" sheet the new segment shows as a striped `flag-blue` preview; on Fund the stripes turn solid and the remaining number rolls down | Open "Fix this", then click "Fund $112K" | Preview grows with a spring (stiffness 170, damping 26, ~700 ms); stripes → solid 200 ms; NumberFlow ~900 ms |
 | 6 | Add my +1: your avatar slides into `NeighborStack`, count rolls 4 → 5 | Tap "Add my +1" | 300 ms spring; NumberFlow 600 ms |
 | 7 | Map `flyTo` selected report | Select marker or list row | 1200 ms, curve 1.4 |
 | 8 | Selected marker grows 44 → 56 px, ring 3 → 4 px | Select marker | 180 ms ease-out |
@@ -218,6 +224,8 @@ Everything except the landing `ImpactFlow` answers a user action.
 | 12 | `BeforeAfter` slider | Drag | Direct manipulation, no easing |
 | 13 | Button press | Pointer down | scale 0.98, 80 ms |
 | 14 | Toasts | Action confirmed | sonner default |
+| 15 | New marker drop-in: the marker scales 0.6 → 1 and its ring gives **one** subtle pulse (one-shot, never loops) | A report arrives over realtime or the cross-tab fallback | ~600 ms total, ease-out. Reduced motion: appears in place, no pulse |
+| 16 | Road lines (resident mode): the colored line along a damaged block fades in with its marker | Map load, filter change | 200 ms opacity only; no drawing animation |
 
 Not allowed: scroll-triggered fade-ups, hover lifts on cards, animated gradients, parallax, looping decoration.
 
@@ -227,13 +235,19 @@ Not allowed: scroll-triggered fade-ups, hover lifts on cards, animated gradients
 
 ## 6. Signature moments
 
-Boldness goes in three places. Everything else stays quiet.
+Boldness goes in four places. Everything else stays quiet.
 
 **a. The AI filling the 311 request, field by field.** The sheet shows six labeled rows: Problem, City request type, Department, Size, Urgency, Location. Each row resolves in turn (motion #2) and carries an `AiChip` and a one-line reason in `caption` ("Dark depression, broken edges"). AI-filled rows sit on a `sky` tint. Tapping a row edits it; the chip then changes from "AI" to "Edited" in `steel`, and the tint goes away. The `AiChip` mark is the Chicago flag's six-pointed star in `lake` (not a sparkle), so AI reads as "the City's helper", not a generic AI glyph.
 
-**b. The map.** CARTO Voyager basemap in both apps. Markers are 44 px glossy circles: category icon in the center (placeholder lucide icon on a white disc with a soft top highlight until the generated icon set from SPEC §11 lands), 3 px status ring, `ink` pill time badge bottom-right ("23d", "2h left"). Disputed markers pulse. Selecting one runs a smooth `flyTo` and opens the sheet (resident) or right panel (city).
+**b. The map, shared by both platforms.** One `<ReportMap mode="resident" | "city" />` on the CARTO Voyager basemap: same data, same markers, different purpose (SPEC §6). Markers are 44 px glossy circles: category icon in the center (generated set in `public/icons/`), 3 px status ring, `ink` pill time badge bottom-right ("23d", "2h left"). Disputed markers pulse. Selecting one runs a smooth `flyTo` and opens the sheet (resident) or right panel (city).
+- *Resident mode* is the home screen: floating "Report a problem" button, a "Heads up near you" card with the 3 closest road issues, and road problems drawn as a line along the block (red = damaged, `ink` with a wrench = crew working, dashed `flag-blue` = ice or snow). Filter chips: All, Road problems, Lights, Trash and rats, Hazards. No dollars.
+- *City mode* adds the block density layer, red petition flags, the "Now / After plan" toggle, a priority list (disputed, then petitions, then oldest), and a live strip ("New in last 24h", "Disputed", "Hazards now" as NumberFlow figures).
+- *Legend:* one small collapsible legend in a map corner, identical in both modes: category icon + status color, sentence case labels ("Reported", "Crew assigned", "City says done", "Fixed together", "Still broken", "Hazard"). Collapsed by default to a "Legend" chip; it never covers the floating Report button or the city panels.
+- *Real-time:* a new report drops into the other platform's map within seconds (motion #15).
 
 **c. Neighbors together.** `NeighborStack` (overlapping 32 px avatars with a 2 px white border, newest gets a marigold ring) appears wherever a report appears: "8 neighbors are on this with you." `ActivityTimeline` tells the same story in both apps, and `FixedTogether` closes it with names, not just a status.
+
+**d. Fix and fund (city).** Every report and block panel in the console has one primary button, "Fix this". It opens a sheet that reads top to bottom like a decision: this year's budget (menu, committed, left now) → the AI estimate (range, most likely, days on site, work window, `AiChip`, "Drafted from N resident photos + N City reports") → after this repair (the budget bar with the new segment as a striped `flag-blue` preview, and "left after this" as a big NumberFlow figure). The patch-only alternative is one quiet secondary line. "Fund $112K" turns the stripes solid, rolls the remaining figure down, and toasts "Funded"; "Not now" closes. On the resident side the same report changes to "Your ward scheduled this repair for May 2027." with a `CityReply` in its timeline, no dollars.
 
 ### Community components
 
@@ -277,9 +291,10 @@ Checked the plan against common tells of AI-generated design. Where the first dr
 
 - Plain verbs, sentence case, no filler. Write for a resident standing on a curb.
 - ≤ 2 lines of body text per card; captions ≤ 8 words.
-- Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Fund $112K" → "Funded". "Still broken" / "It's fixed". "Publish plan" → "Plan published".
+- Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Fix this" opens the fix-and-fund sheet; "Fund $112K" (always the real estimate) → "Funded"; "Not now" closes it. "Still broken" / "It's fixed". "Sign in" (staff demo account).
+- Dollars belong to the console only. On resident surfaces, say what happens and when: "Your ward scheduled this repair for May 2027." Never "funded $112K".
 - Name things the way residents do: "City request type", not "sr_type"; "Ward office", not "admin".
-- Numbers are figures, not words: "8 neighbors", "$1.21M left", "23 days".
+- Numbers are figures, not words: "8 neighbors", "23 days", and in the console "$1.21M left".
 - Honesty tags, exact wording: "Simulated", "Assumption", "City of Chicago data". Tag every simulated or assumed number, record, or image.
 - Errors say what happened and what to do: "Couldn't read the photo. Pick what you see." Never apologize, never "Oops".
 - Empty states invite an action: "No reports on your block yet. Report the first one."

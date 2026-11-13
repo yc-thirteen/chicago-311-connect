@@ -1,32 +1,82 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { LogOut } from "lucide-react";
 import { WARD } from "@/lib/config";
+import { signOut, useCitySession } from "@/lib/city-session";
+import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 
 export const Route = createFileRoute("/city")({
   component: Layout,
 });
 
-// Desktop-first (1440×900), usable at 1024. The ink header is the only dark surface.
+function Brand() {
+  return (
+    <span className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em] whitespace-nowrap">
+      <ChicagoStar className="size-4.5 text-flag-red" />
+      Fix311 <span className="font-semibold text-white/70">for Ward Offices</span>
+    </span>
+  );
+}
+
+// "Fix311 for Ward Offices": a separate, staff-only platform. Desktop-first (1440×900), usable
+// at 1024. The ink header is the only dark surface. No link to the resident app (SPEC §3).
 function Layout() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const onSignIn = pathname.startsWith("/city/sign-in");
+  const session = useCitySession();
+  const navigate = useNavigate();
+
+  // Client-side guard after hydration: the console is behind /city/sign-in.
+  useEffect(() => {
+    if (!onSignIn && session === "signed-out") void navigate({ to: "/city/sign-in", replace: true });
+  }, [onSignIn, session, navigate]);
+
+  const showConsole = onSignIn || session === "signed-in";
+
   return (
     <div className="theme-city min-h-dvh">
       <header className="on-ink sticky top-0 z-40 bg-ink text-white">
-        <div className="flex h-14 items-center gap-6 px-5">
-          <Link to="/" className="flex items-center gap-1.5 text-[17px] font-bold tracking-[-0.01em]">
-            <span aria-hidden="true" className="text-flag-red">✶</span>
-            Fix311
-          </Link>
-          <span className="text-body-strong text-white/70">Ward {WARD} office</span>
-          <nav className="ml-auto flex items-center gap-1" aria-label="Switch app">
-            <Link
-              to="/resident"
-              className="rounded-button px-3 py-1.5 text-body text-white/80 hover:bg-ink-2 hover:text-white"
-            >
-              Resident view
-            </Link>
-          </nav>
+        <div className="flex h-14 items-center gap-8 px-5">
+          {onSignIn ? (
+            <Brand />
+          ) : (
+            <>
+              <Link to="/city" className="rounded-button">
+                <Brand />
+              </Link>
+              <nav aria-label="Console" className="flex h-full items-stretch">
+                <Link
+                  to="/city"
+                  activeOptions={{ exact: true }}
+                  className="flex items-center border-b-2 border-transparent px-1 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
+                >
+                  Map
+                </Link>
+              </nav>
+              {session === "signed-in" ? (
+                <div className="ml-auto flex items-center gap-2">
+                  <span className="inline-flex h-8 items-center gap-2 rounded-button bg-ink-2 px-3 text-body-strong">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-flag-blue" />
+                    Ward {WARD} office
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      signOut();
+                      void navigate({ to: "/city/sign-in" });
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-button px-3 text-body text-white/80 hover:bg-ink-2 hover:text-white"
+                  >
+                    <LogOut className="size-4" aria-hidden="true" />
+                    Sign out
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </header>
-      <Outlet />
+      {showConsole ? <Outlet /> : <div className="h-[calc(100dvh-3.5rem)]" aria-busy="true" />}
     </div>
   );
 }

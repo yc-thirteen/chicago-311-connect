@@ -22,7 +22,9 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 
 ## Product rules
 - The ward number is one config value, `WARD` in `src/lib/config.ts`. Never hardcode a ward elsewhere.
-- Two separate experiences: `/resident/*` (light, mobile-first) and `/city/*` (light, desktop console with an ink navy header only). No dark themes. Landing `/` splits them.
+- Two separate platforms, not two modes of one app: `/resident/*` is "Fix311" (light, mobile-first) and `/city/*` is "Fix311 for Ward Offices" (light, desktop console with an ink navy header only, behind `/city/sign-in`). Separate layouts, headers and navigation. No dark themes. Landing `/` splits them.
+- No in-app role toggle: neither header links to the other platform. The demo uses two browser tabs.
+- Budget figures (menu budget, estimates, any dollars) appear only inside `/city`. Residents and the landing page never show dollar amounts; residents see status only ("Your ward scheduled this repair for May 2027.").
 - Visual over text: max 2 lines of body copy per card. Numbers become charts or big figures.
 - Every AI output in the UI carries the `AiChip` component and an editable value.
 - Never file real requests to Chicago 311. Submission is simulated (see SPEC §9).

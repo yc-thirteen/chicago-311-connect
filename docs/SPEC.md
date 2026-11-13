@@ -10,7 +10,7 @@ Built from the Claude prototype plus team feedback. Place this file at `docs/SPE
 |---|----------|----------------|
 | 1 | Cartoon images look odd, use realistic ones | Replace all illustrations with real or photoreal Chicago images (§11) |
 | 2 | Can't see where AI helps on the Report page | "Watch AI fill your request" field-by-field reveal with reasons + a "311 form vs. Fix311" comparison (§4.3) |
-| 3 | Separate government and resident interfaces | Landing page with two doors, two route trees, two visual themes (§3) |
+| 3 | Separate government and resident interfaces | Two separate platforms: "Fix311" for residents and "Fix311 for Ward Offices" for staff, each with its own layout, header and navigation. Landing page with two doors (§3) |
 | 4 | Map like Citizen | Real street map (CARTO Voyager, light) with glossy circular icon markers, status rings, time badges (§6) |
 | 5 | Financial model in the government console | Budget model, cost + time estimates with ranges, AI calibration chart (§7.3–7.5) |
 | 6 | Report without a photo, for drivers via Siri | In-app voice report + iOS Shortcut that posts to an edge function (§5) |
@@ -89,18 +89,24 @@ Visual rules:
 /resident/report      3-step report flow (§4)
 /resident/voice       Hands-free report (§5)
 /resident/r/:id       Report tracker + verify (§4.4)
-/city                 Ward console (§7)
+/city/sign-in         Staff sign-in (simulated demo account)
+/city                 Ward console (§7), behind /city/sign-in
 /city/work-orders     Work orders + 2027 schedule
 /city/savings         Savings + AI accuracy (§7.5–7.6)
 /about                Short explainer (optional; keep the existing Pitch content here)
 ```
 
-Landing `/`: full-bleed split screen.
+**Two separate platforms.** The resident app and the ward console are separate products from the same city, not two modes of one app:
+- Resident: **"Fix311"**. Light, photo-led, mobile-first. Its own header and navigation.
+- Staff: **"Fix311 for Ward Offices"**. Navy header, desktop console. Its own header, navigation and account chip ("Ward 5 office", Sign out).
+- Neither header links to the other platform. There is no in-app role toggle. For the demo, use two browser tabs.
+
+Landing `/`: full-bleed split screen, two doors side by side. **No budget numbers or dollar figures on the landing page.**
 - Left door (light): real photo of a resident photographing a pothole. Button: "I live in Chicago" → `/resident`.
-- Right door (light, ink navy header strip): screenshot-style preview of the ward heat map. Button: "I work for a ward office" → `/city`.
+- Right door (light, ink navy header strip reading "Fix311 for Ward Offices"): a preview of the console map with markers only, no dollars. Line: "See every report on your ward's map." Button: "I work for a ward office" → `/city/sign-in`.
 - Top: city switcher chip "Chicago" with a "Pilot" badge (§10).
 
-No auth for the demo. The door you pick sets `role` in local state. A small toggle in each header switches sides so you can move between them during the demo.
+`/city/sign-in`: a simple staff-only sign-in card with a pre-filled demo account ("Ward 5 office"), tagged "Simulated", and one button: "Sign in". No real auth; the session lives in localStorage. It exists to show the console is a separate, staff-only tool. `/city/*` redirects here when not signed in.
 
 ---
 
@@ -181,26 +187,56 @@ Highway dedupe radius is 150 m (drivers report from a moving point); street radi
 
 ---
 
-## 6. Map (Citizen-style, feedback #4)
+## 6. Map (Citizen-style, feedback #4) — shared by both platforms
 
-- `react-map-gl/maplibre` + `maplibre-gl` with the CARTO Voyager GL style (`https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json`) for both apps; free, requires "© OpenStreetMap contributors © CARTO" attribution. Fallback if it fails in the Lovable preview: `react-leaflet` + CARTO Voyager raster tiles.
+The map is a **shared feature of both platforms**: same data, same markers, different purpose. Residents use it to see problems near them and avoid damaged roads and road work. Ward offices use it to monitor and manage the ward.
+
+### 6.1 One component, two modes
+- One shared `<ReportMap mode="resident" | "city" />`. Both modes read the same `reports` table and draw the same markers, icons, status rings and time badges. Each mode adds its own layers and panels on top.
+- `react-map-gl/maplibre` + `maplibre-gl` with the CARTO Voyager GL style (`https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json`); free, requires "© OpenStreetMap contributors © CARTO" attribution. Fallback if it fails in the Lovable preview: `react-leaflet` + CARTO Voyager raster tiles.
 - Markers are 44 px circles: glossy category icon in the center (generated set, §11), 3 px ring in status color, small time badge bottom-right ("23d", "2h"). Disputed markers pulse.
 - Hazards (ice, snow, flooding) use a dashed `flag-blue` ring and show remaining lifetime ("2h left").
 - Cluster at zoom < 15 with a count bubble.
-- Tap marker → bottom sheet (resident) or right panel (console) with photo, tracker, actions.
+- **Legend:** one small collapsible legend in a map corner (category icon + status color, sentence case). Identical in both modes.
 - Do not copy Citizen's actual icons or artwork. Generate your own set in a similar glossy 3D style.
+
+### 6.2 Resident mode (`/resident` home)
+- The map **is** the home screen, with a floating "Report a problem" button.
+- Bottom card **"Heads up near you"**: the 3 closest road issues, sorted by distance (e.g. "Road work on E 57th St, Woodlawn to Kimbark, until Fri").
+- Road problems draw a colored line along the block: red = damaged, ink with a wrench = crew working, dashed blue = ice or snow.
+- Filter chips: All, Road problems, Lights, Trash and rats, Hazards.
+- Tap a marker → bottom sheet with photo, status tracker, "8 neighbors are on this", and buttons "Add my +1", "Still broken", "It's fixed".
+- No dollars, ever (§7). No turn-by-turn routing; an optional "Open in Maps" link is fine.
+
+### 6.3 City mode (`/city`)
+- Same map + a block density layer toggle, red flags on blocks with a petition, and the "Now / After plan" toggle.
+- **Left priority list:** disputed first, then petitions, then oldest open. Row click → `flyTo` + right panel.
+- **Live monitoring strip** above the map: "New in last 24h", "Disputed", "Hazards now" (NumberFlow figures).
+- **Right panel:** report or block details, then "Fix this" and the funding sheet (§7.3a).
+
+### 6.4 Real-time
+- Both maps subscribe to `reports` inserts and updates via Supabase realtime.
+- A new resident report appears on the city map within seconds: the marker drops in with one subtle pulse and "New in last 24h" rolls up.
+- Funding a repair in `/city` updates the resident marker and sheet to "Your ward scheduled this repair".
+- Until the `reports` table is applied in Lovable, a same-browser cross-tab fallback (BroadcastChannel / `storage` events) keeps the two-tab demo working.
+
+### 6.5 Seed data
+- The disputed 23d pothole sits at **S Woodlawn Ave & E 58th St**, next to Booth's Harper Center.
+- Every seeded marker's coordinates must match its address (check each one on the map).
 
 ---
 
 ## 7. City console (`/city`)
 
-Light theme with an ink navy header, desktop-first (1440 wide), still usable at 1024.
+Light theme with an ink navy header branded "Fix311 for Ward Offices", desktop-first (1440 wide), still usable at 1024. Staff reach it through `/city/sign-in`.
+
+**Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the landing page, the map, the tracker or the timeline. They see status only: "Your ward scheduled this repair for May 2027."
 
 ### 7.1 Top budget bar
-One horizontal bar, not six cards: `$1.50M menu budget` → `flag-blue` segments for funded work orders → remaining as a light `sky` track (green is reserved for fixed together). Hover a segment to see its project. Right side: open reports, petitions, plan status (Draft / Published).
+One horizontal bar, not six cards: `$1.50M menu budget` → `flag-blue` segments for funded work orders → remaining as a light `sky` track (green is reserved for fixed together). Hover a segment to see its project. Right side: open reports, petitions, funded blocks.
 
 ### 7.2 Map + block heat layer
-- Same map component as §6 with a block-level choropleth (report density) toggle.
+- The shared map in city mode (§6.3) with a block-level choropleth (report density) toggle, red flags on petition blocks, the priority list and the live monitoring strip.
 - Filters as icon chips: Road, Streetlights, Trees, Sidewalks, Hazards.
 - "Now / After plan" toggle recolors funded blocks.
 
@@ -211,10 +247,24 @@ One horizontal bar, not six cards: `$1.50M menu budget` → `flag-blue` segments
 - Line items table (quantity × unit cost = total). **The AI picks the treatment and quantities; prices come from the `unit_costs` table, never from the model.**
 - Estimate shown as a range: "$104K–$121K (most likely $112K)". Time: "3 days on site, Apr–Oct window".
 - Alternative row: "Patch only ≈ $2.1K, likely to fail within a season."
-- Buttons: "Fund $112K" (moves the budget bar) and "Ask CDOT to patch now".
+- Primary button: **"Fix this"** (opens the fix-and-fund sheet, §7.3a). Secondary: "Ask CDOT to patch now".
 
-### 7.4 Plan + schedule
-Funded work orders become a 2027 Gantt-style strip by month. "Publish plan" sets plan status to Published and shows a banner on every affected resident report: "Your ward funded this for May 2027."
+### 7.3a The fix-and-fund sheet (city signature moment)
+Every report panel and block panel in `/city` has a primary button **"Fix this"**. It opens a sheet showing, in this order:
+1. **This year's budget:** $1.50M menu budget, already committed, left now.
+2. **AI estimate for this repair** (from `draft-work-order`): cost range + most likely figure, days on site, work window, with `AiChip` and "Drafted from N resident photos + N City reports".
+3. **After this repair:** a budget bar with the new segment previewed as a striped fill, plus "left after this" as a big number (NumberFlow).
+
+The patch-only alternative stays as a secondary line inside the sheet ("Patch only ≈ $2.1K. Likely to fail within a season.").
+
+Buttons: **"Fund $112K"** (always the real estimate) and **"Not now"**.
+
+On Fund:
+- The striped segment becomes solid, the remaining number rolls down, and a toast says "Funded".
+- The resident side of that report updates to "Your ward scheduled this repair for May 2027." plus a `CityReply` in its timeline. No dollar amounts on the resident side.
+
+### 7.4 Plan + schedule (P2)
+Funded work orders become a 2027 Gantt-style strip by month. There is no "Publish plan" step in P0: funding a repair updates the resident report right away (§7.3a).
 
 ### 7.5 AI accuracy over time (feedback #5, "keeps learning")
 Implement a real, simple calibration loop. Do not claim model retraining.
@@ -464,9 +514,11 @@ See §8. Returns `{ active: bool, headline, severity, expires }`.
 
 **30-second test (resident, phone viewport).** A stranger opens `/`, taps "I live in Chicago", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
 
-**Console test.** Open `/city`, click the reddest block, see photos + a costed work order with a range, click Fund, watch the budget bar move, click Publish, open the linked resident report and see "Your ward funded this".
+**Console test.** Open `/` in one tab, tap "I work for a ward office", sign in with the demo account, click the reddest block, see photos + a drafted work order, click "Fix this", see this year's budget, the AI estimate range and the striped "after this repair" preview, click "Fund $112K", watch the segment go solid and the remaining figure roll down. In a second tab, open the linked resident report and see "Your ward scheduled this repair for May 2027." and a ward reply in the timeline, with no dollar amounts.
 
-**Live AI test.** Upload a real photo taken tonight; fields fill within 8 s or the fallback appears.
+**Two-tab realtime test.** Open `/resident` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "Your ward scheduled this repair" without a refresh.
+
+**Live AI test. Upload a real photo taken tonight; fields fill within 8 s or the fallback appears.
 
 **Voice test.** "Hey Siri, report a road hazard" on a real iPhone creates a marker visible after a console refresh.
 
@@ -478,11 +530,11 @@ See §8. Returns `{ active: bool, headline, severity, expires }`.
 
 **P0 — must work for the demo**
 1. Lovable scaffold, GitHub connect, migrations, seed unit costs + demo rows.
-2. Landing split + two themes + role toggle.
+2. Landing split + two separate platforms (resident "Fix311", staff "Fix311 for Ward Offices" behind `/city/sign-in`).
 3. Resident 3-screen flow with `analyze-photo` live + cached demo tiles + visible AI fill.
 4. Map with markers (§6) using imported real 311 data (§9.3).
 5. Report tracker with before/after + verify buttons.
-6. Console: budget bar, block click → `draft-work-order` → Fund → Publish.
+6. Console: budget bar, block or report click → `draft-work-order` → "Fix this" sheet → Fund → resident report shows the scheduled repair.
 
 **P1 — big wins if time allows**
 7. In-app voice report, then the Siri Shortcut.
