@@ -197,7 +197,7 @@ Highway dedupe radius is 150 m (drivers report from a moving point); street radi
 Light theme with an ink navy header, desktop-first (1440 wide), still usable at 1024.
 
 ### 7.1 Top budget bar
-One horizontal bar, not six cards: `$1.50M menu budget` → filled segments for funded work orders → remaining in green. Hover a segment to see its project. Right side: open reports, petitions, plan status (Draft / Published).
+One horizontal bar, not six cards: `$1.50M menu budget` → `flag-blue` segments for funded work orders → remaining as a light `sky` track (green is reserved for fixed together). Hover a segment to see its project. Right side: open reports, petitions, plan status (Draft / Published).
 
 ### 7.2 Map + block heat layer
 - Same map component as §6 with a block-level choropleth (report density) toggle.

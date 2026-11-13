@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CityRouteImport } from './routes/city'
 import { Route as ResidentRouteImport } from './routes/resident'
+import { Route as StyleguideRouteImport } from './routes/styleguide'
 import { Route as CityIndexRouteImport } from './routes/city.index'
 import { Route as ResidentIndexRouteImport } from './routes/resident.index'
 
@@ -30,6 +31,11 @@ const ResidentRoute = ResidentRouteImport.update({
   path: '/resident',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StyleguideRoute = StyleguideRouteImport.update({
+  id: '/styleguide',
+  path: '/styleguide',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CityIndexRoute = CityIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -45,11 +51,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
+  '/styleguide': typeof StyleguideRoute
   '/city/': typeof CityIndexRoute
   '/resident/': typeof ResidentIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/styleguide': typeof StyleguideRoute
   '/city': typeof CityIndexRoute
   '/resident': typeof ResidentIndexRoute
 }
@@ -58,21 +66,31 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
+  '/styleguide': typeof StyleguideRoute
   '/city/': typeof CityIndexRoute
   '/resident/': typeof ResidentIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/city' | '/resident' | '/city/' | '/resident/'
+  fullPaths:
+    '/' | '/city' | '/resident' | '/styleguide' | '/city/' | '/resident/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/city' | '/resident'
-  id: '__root__' | '/' | '/city' | '/resident' | '/city/' | '/resident/'
+  to: '/' | '/styleguide' | '/city' | '/resident'
+  id:
+    | '__root__'
+    | '/'
+    | '/city'
+    | '/resident'
+    | '/styleguide'
+    | '/city/'
+    | '/resident/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CityRoute: typeof CityRouteWithChildren
   ResidentRoute: typeof ResidentRouteWithChildren
+  StyleguideRoute: typeof StyleguideRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -96,6 +114,13 @@ declare module '@tanstack/react-router' {
       path: '/resident'
       fullPath: '/resident'
       preLoaderRoute: typeof ResidentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/styleguide': {
+      id: '/styleguide'
+      path: '/styleguide'
+      fullPath: '/styleguide'
+      preLoaderRoute: typeof StyleguideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/city/': {
@@ -141,6 +166,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CityRoute: CityRouteWithChildren,
   ResidentRoute: ResidentRouteWithChildren,
+  StyleguideRoute: StyleguideRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

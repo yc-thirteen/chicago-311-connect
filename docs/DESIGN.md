@@ -110,6 +110,8 @@ Rules:
 | Disputed ("City says done, still broken") | `flag-red` | Pulse + "!" badge |
 | Hazard (ice, snow, flooding) | `flag-blue` | **Dashed** ring + "2h left" badge |
 
+Budget bar (city): funded projects are `flag-blue` blocks with 2 px gaps (blue = the City spending); the unfunded rest is a `sky` track. SPEC §7.1 said "remaining in green", but green is reserved for fixed together.
+
 Reported and disputed are red because they are problems. City says done is blue because the City said it. Verified fixed is green because neighbors confirmed it together.
 
 ### shadcn variable mapping (Phase D)
@@ -133,7 +135,7 @@ Reported and disputed are red because they are problems. City says done is blue 
 
 **Public Sans Variable** only (`@fontsource-variable/public-sans`, self-hosted, weights 100–900). No second family, no monospace.
 
-- `font-variant-numeric: tabular-nums` on every number: money, counts, dates, time badges, table cells. Set globally on `.num` and on every data token below.
+- `font-variant-numeric: tabular-nums` on every number (set on `body`; this also keeps NumberFlow digits from jittering): money, counts, dates, time badges, table cells. Set globally on `.num` and on every data token below.
 - Sentence case everywhere: buttons, tabs, headers, tags. No all-caps, no letter-spaced eyebrow labels.
 - Max line length 60 ch on resident, 80 ch on city.
 
