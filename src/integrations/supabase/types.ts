@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_calls: {
+        Row: {
+          cache_creation_input_tokens: number | null
+          cache_read_input_tokens: number | null
+          created_at: string
+          fn: string
+          id: string
+          input_tokens: number | null
+          model: string | null
+          ms: number | null
+          ok: boolean | null
+          output_tokens: number | null
+          report_id: string | null
+        }
+        Insert: {
+          cache_creation_input_tokens?: number | null
+          cache_read_input_tokens?: number | null
+          created_at?: string
+          fn: string
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          output_tokens?: number | null
+          report_id?: string | null
+        }
+        Update: {
+          cache_creation_input_tokens?: number | null
+          cache_read_input_tokens?: number | null
+          created_at?: string
+          fn?: string
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          output_tokens?: number | null
+          report_id?: string | null
+        }
+        Relationships: []
+      }
       assumptions: {
         Row: {
           key: string
@@ -154,10 +196,83 @@ export type Database = {
             foreignKeyName: "petitions_report_id_fkey"
             columns: ["report_id"]
             isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "petitions_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
             referencedRelation: "reports"
             referencedColumns: ["id"]
           },
         ]
+      }
+      places: {
+        Row: {
+          approx: boolean
+          id: string
+          kind: string
+          label: string
+          lat: number
+          lng: number
+          name: string
+          source: string | null
+        }
+        Insert: {
+          approx?: boolean
+          id: string
+          kind: string
+          label: string
+          lat: number
+          lng: number
+          name: string
+          source?: string | null
+        }
+        Update: {
+          approx?: boolean
+          id?: string
+          kind?: string
+          label?: string
+          lat?: number
+          lng?: number
+          name?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
+      priority_weights: {
+        Row: {
+          community: number
+          danger: number
+          hazard: number
+          overdue: number
+          place: number
+          trust: number
+          updated_at: string
+          ward: number
+        }
+        Insert: {
+          community?: number
+          danger?: number
+          hazard?: number
+          overdue?: number
+          place?: number
+          trust?: number
+          updated_at?: string
+          ward: number
+        }
+        Update: {
+          community?: number
+          danger?: number
+          hazard?: number
+          overdue?: number
+          place?: number
+          trust?: number
+          updated_at?: string
+          ward?: number
+        }
+        Relationships: []
       }
       report_events: {
         Row: {
@@ -192,6 +307,13 @@ export type Database = {
             foreignKeyName: "report_events_report_id_fkey"
             columns: ["report_id"]
             isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "report_events_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
             referencedRelation: "reports"
             referencedColumns: ["id"]
           },
@@ -211,15 +333,19 @@ export type Database = {
           demo_key: string | null
           department: string | null
           expires_at: string | null
+          hazard_to: string | null
           id: string
           is_demo: boolean | null
           kind: string | null
           lat: number
           lng: number
           neighbors: number | null
+          on_arterial: boolean
           parent_id: string | null
           photo_url: string | null
           plus_ones: number | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
           segment: Json | null
           severity: number | null
           source: Database["public"]["Enums"]["report_source"]
@@ -242,15 +368,19 @@ export type Database = {
           demo_key?: string | null
           department?: string | null
           expires_at?: string | null
+          hazard_to?: string | null
           id?: string
           is_demo?: boolean | null
           kind?: string | null
           lat: number
           lng: number
           neighbors?: number | null
+          on_arterial?: boolean
           parent_id?: string | null
           photo_url?: string | null
           plus_ones?: number | null
+          priority_brief?: string | null
+          priority_brief_hash?: string | null
           segment?: Json | null
           severity?: number | null
           source: Database["public"]["Enums"]["report_source"]
@@ -273,15 +403,19 @@ export type Database = {
           demo_key?: string | null
           department?: string | null
           expires_at?: string | null
+          hazard_to?: string | null
           id?: string
           is_demo?: boolean | null
           kind?: string | null
           lat?: number
           lng?: number
           neighbors?: number | null
+          on_arterial?: boolean
           parent_id?: string | null
           photo_url?: string | null
           plus_ones?: number | null
+          priority_brief?: string | null
+          priority_brief_hash?: string | null
           segment?: Json | null
           severity?: number | null
           source?: Database["public"]["Enums"]["report_source"]
@@ -298,6 +432,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "cities"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
           },
           {
             foreignKeyName: "reports_parent_id_fkey"
@@ -336,6 +477,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      type_close_times: {
+        Row: {
+          fetched: string | null
+          median_days: number
+          n: number | null
+          source: string
+          sr_type: string
+        }
+        Insert: {
+          fetched?: string | null
+          median_days: number
+          n?: number | null
+          source?: string
+          sr_type: string
+        }
+        Update: {
+          fetched?: string | null
+          median_days?: number
+          n?: number | null
+          source?: string
+          sr_type?: string
+        }
+        Relationships: []
       }
       unit_costs: {
         Row: {
@@ -394,6 +559,13 @@ export type Database = {
             foreignKeyName: "verifications_report_id_fkey"
             columns: ["report_id"]
             isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
             referencedRelation: "reports"
             referencedColumns: ["id"]
           },
@@ -417,6 +589,36 @@ export type Database = {
           plan_status?: string | null
           ward?: number
           year?: number
+        }
+        Relationships: []
+      }
+      weather_alerts: {
+        Row: {
+          expires_at: string
+          headline: string
+          id: string
+          is_demo: boolean | null
+          severity: string | null
+          source: string | null
+          starts_at: string | null
+        }
+        Insert: {
+          expires_at: string
+          headline: string
+          id?: string
+          is_demo?: boolean | null
+          severity?: string | null
+          source?: string | null
+          starts_at?: string | null
+        }
+        Update: {
+          expires_at?: string
+          headline?: string
+          id?: string
+          is_demo?: boolean | null
+          severity?: string | null
+          source?: string | null
+          starts_at?: string | null
         }
         Relationships: []
       }
@@ -487,9 +689,58 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ai_calls_per_report: {
+        Row: {
+          brief_calls: number | null
+          cache_read_input_tokens: number | null
+          calls: number | null
+          failed_calls: number | null
+          input_tokens: number | null
+          intake_calls: number | null
+          output_tokens: number | null
+          report_id: string | null
+        }
+        Relationships: []
+      }
+      report_priority: {
+        Row: {
+          address: string | null
+          alert_active: boolean | null
+          category: string | null
+          components: Json | null
+          days_open: number | null
+          demo_key: string | null
+          hazard_to: string | null
+          lat: number | null
+          lng: number | null
+          near_place: string | null
+          neighbors: number | null
+          points: Json | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
+          reasons: Json | null
+          report_id: string | null
+          score: number | null
+          severity: number | null
+          signatures: number | null
+          sr_type: string | null
+          status: Database["public"]["Enums"]["report_status"] | null
+          still_broken: number | null
+          title: string | null
+          typical_days: number | null
+          urgent: boolean | null
+          urgent_rules: Json | null
+          ward: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      fix311_distance_m: {
+        Args: { lat1: number; lat2: number; lng1: number; lng2: number }
+        Returns: number
+      }
+      fix311_n: { Args: { x: number }; Returns: string }
       nearby_open_reports: {
         Args: {
           p_category: string
@@ -510,15 +761,19 @@ export type Database = {
           demo_key: string | null
           department: string | null
           expires_at: string | null
+          hazard_to: string | null
           id: string
           is_demo: boolean | null
           kind: string | null
           lat: number
           lng: number
           neighbors: number | null
+          on_arterial: boolean
           parent_id: string | null
           photo_url: string | null
           plus_ones: number | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
           segment: Json | null
           severity: number | null
           source: Database["public"]["Enums"]["report_source"]
