@@ -511,24 +511,21 @@ export const ABOUT = {
       aspect: "phone",
     },
     {
-      // Placeholder until the console rebuild is captured.
       caption: "AI priority queue, ranked by an open formula",
       screenshot: "/about/priority-queue.webp",
-      alt: "Government Console AI priority queue: every candidate repair ranked by an urgency score from 0 to 100, with the reasons for each score.",
+      alt: "Government Console AI Priority Queue: repair projects ranked by an urgency score out of 100 with score bars, Urgent tags, and the AI predicted cost of each.",
       aspect: "desktop",
     },
     {
-      // Placeholder until the console rebuild is captured.
       caption: "Predicted cost and time for every repair",
-      screenshot: "/about/block-popup.webp",
-      alt: "Government Console work order popup: the repair's predicted cost range and crew time, marked with an AI chip, and Notify everyone on this report.",
+      screenshot: "/about/work-order.webp",
+      alt: "Government Console work order for S Woodlawn Ave, 58th–59th: AI predicted cost $101K–$123K and crew time, with the three most similar past City repairs.",
       aspect: "desktop",
     },
     {
-      // Placeholder until the console rebuild is captured. Renamed from plan-budget.webp.
       caption: "Repair schedule, public to residents",
       screenshot: "/about/repair-schedule.webp",
-      alt: "Government Console repair schedule: picked projects by month with the total predicted cost and crew time.",
+      alt: "Government Console repair schedule: three urgent projects selected by AI auto-select, with the total predicted cost and crew time, and the selected blocks on the map.",
       aspect: "desktop",
     },
   ] as Feature[],

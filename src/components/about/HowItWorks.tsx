@@ -25,14 +25,16 @@ export function HowItWorks({
       <div className="grid gap-12 xl:grid-cols-[minmax(0,13fr)_minmax(0,11fr)] xl:gap-0">
         <div className="min-w-0 xl:pr-12">
           <h3 className="text-title-2 text-ink">For residents</h3>
-          <div className="mt-6 grid gap-8 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-8">
+          {/* Flex, not a fixed grid column: if the shot fails to load it renders nothing and the
+              points take the full width. */}
+          <div className="mt-6 flex items-start gap-8">
             <Screenshot
               src={residentShot.screenshot}
               alt={residentShot.alt}
               aspect="phone"
-              className="hidden max-w-[160px] self-start sm:block"
+              className="hidden w-[160px] shrink-0 sm:block"
             />
-            <ul className="flex flex-col gap-8">
+            <ul className="flex min-w-0 flex-1 flex-col gap-8">
               {residents.map((p) => (
                 <li key={p.title}>
                   <PointItem point={p} tone="community" headingLevel={4} />
