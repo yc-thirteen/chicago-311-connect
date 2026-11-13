@@ -55,12 +55,13 @@ export function FilterMenu({
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal container={frame ?? undefined}>
         <PopoverPrimitive.Content
+          aria-label="Filter reports"
           align="start"
           sideOffset={6}
           collisionPadding={12}
           className="z-50 w-60 rounded-card bg-popover p-1.5 text-popover-foreground shadow-float outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
-          <div role="group" aria-label="Show report types">
+          <div role="menu" aria-label="Filter reports">
             <button
               type="button"
               role="menuitemcheckbox"
@@ -72,7 +73,7 @@ export function FilterMenu({
               <span className="flex-1">{allLabel}</span>
               {count === 0 ? <Check className="size-4 text-lake" aria-hidden="true" /> : null}
             </button>
-            <div className="my-1 h-px bg-hairline" aria-hidden="true" />
+            <div role="separator" className="my-1 h-px bg-hairline" />
             {options.map((o) => {
               const on = active.includes(o.value);
               return (

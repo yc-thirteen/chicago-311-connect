@@ -41,7 +41,7 @@ export function WardPriorities() {
                 min={0}
                 max={50}
                 step={1}
-                aria-label={`${COMPONENT_META[c].label} weight`}
+                thumbLabel={`${COMPONENT_META[c].label} weight`}
                 onValueChange={([v]) => setWardWeights({ ...weights, [c]: v ?? 0 })}
               />
             </li>

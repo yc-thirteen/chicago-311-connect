@@ -237,8 +237,15 @@ let today: TodayState = EMPTY_TODAY;
 const todayListeners = new Set<() => void>();
 let todayTimer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * Reads the ai_calls_today view (006; counts only, granted to the public). Before 006 is applied
+ * the view doesn't exist and ai_calls itself is not publicly readable, so this asks once, with a
+ * request that can't fail, whether 006 is in, and stays at "–" until it is (QA-D #24).
+ */
 async function refreshToday() {
   try {
+    const { hasAiColumns } = await import("@/lib/drafts");
+    if (!(await hasAiColumns())) return;
     const { supabase } = await import("@/integrations/supabase/client");
     const view = supabase.from("ai_calls_today" as never) as unknown as {
       select: (c: string) => { maybeSingle: () => Promise<{ data: Record<string, number> | null; error: unknown }> };
@@ -265,31 +272,30 @@ async function refreshToday() {
   }
 }
 
+/** Module-level subscribe: a stable identity, so React subscribes once (not on every render). */
+function subscribeToday(l: () => void) {
+  todayListeners.add(l);
+  if (!todayTimer) {
+    void refreshToday();
+    todayTimer = setInterval(() => void refreshToday(), 30_000);
+    window.addEventListener("focus", refreshToday);
+  }
+  return () => {
+    todayListeners.delete(l);
+    if (!todayListeners.size && todayTimer) {
+      clearInterval(todayTimer);
+      todayTimer = null;
+      window.removeEventListener("focus", refreshToday);
+    }
+  };
+}
+
 /**
  * AI calls made today (America/Chicago), for the console footer: { count, label, byFn }.
  * Reads the ai_calls_today view (counts only); refreshes every 30 s and on tab focus. SSR: "–".
  */
 export function useAiCallsToday(): TodayState {
-  return useSyncExternalStore(
-    (l) => {
-      todayListeners.add(l);
-      if (!todayTimer) {
-        void refreshToday();
-        todayTimer = setInterval(() => void refreshToday(), 30_000);
-        window.addEventListener("focus", refreshToday);
-      }
-      return () => {
-        todayListeners.delete(l);
-        if (!todayListeners.size && todayTimer) {
-          clearInterval(todayTimer);
-          todayTimer = null;
-          window.removeEventListener("focus", refreshToday);
-        }
-      };
-    },
-    () => today,
-    () => EMPTY_TODAY,
-  );
+  return useSyncExternalStore(subscribeToday, () => today, () => EMPTY_TODAY);
 }
 
 /** Refresh the counter right after this device made an AI call (instead of waiting 30 s). */

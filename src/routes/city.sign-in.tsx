@@ -26,7 +26,7 @@ function Field({ id, label, value, type = "text" }: { id: string; label: string;
         type={type}
         value={value}
         readOnly
-        className="mt-1 h-10 w-full rounded-input border border-hairline bg-muted/60 px-3 text-body text-ink"
+        className="mt-1 h-11 w-full rounded-input border border-hairline bg-muted/60 px-3 text-body text-ink"
       />
     </div>
   );

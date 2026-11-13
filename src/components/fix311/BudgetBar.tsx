@@ -78,8 +78,8 @@ export function BudgetBar({
     <div
       ref={bar}
       className={cn("flex h-11 w-full items-center gap-0.5 overflow-hidden", compact ? "min-w-0 flex-1" : figure && "mt-3")}
-      role="img"
-      aria-label={`${money(spent)} of ${money(total)} funded across ${projects.length} projects; ${money(remaining)} left`}
+      role="group"
+      aria-label={`Budget bar: ${money(spent)} of ${money(total)} planned across ${projects.length} projects; ${money(remaining)} left`}
     >
       {segments.map(({ p, proposed, pct }) => {
         return (

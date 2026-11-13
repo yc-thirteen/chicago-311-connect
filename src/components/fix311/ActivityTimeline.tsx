@@ -70,6 +70,7 @@ export function ActivityTimeline({
   audience,
   showTitle = true,
   scheduled,
+  neighbors = 8,
   className,
 }: {
   audience: Audience;
@@ -77,8 +78,13 @@ export function ActivityTimeline({
   showTitle?: boolean | undefined;
   /** Set when the ward has funded this block: adds the scheduled reply and repair step. */
   scheduled?: TimelineScheduled | undefined;
+  /** Live count of people on this report (the reporter included), so every screen agrees. */
+  neighbors?: number | undefined;
   className?: string | undefined;
 }) {
+  const n = Math.max(1, Math.round(neighbors));
+  const people = `${n.toLocaleString("en-US")} ${n === 1 ? "neighbor" : "neighbors"}`;
+  const joined = Math.max(0, n - 1);
   const maya = NEIGHBORS[0]!;
   // Staff replies typed in the console: local and Simulated (no AI, no real message sent).
   const [replies, setReplies] = useState<string[]>([]);
@@ -110,7 +116,7 @@ export function ActivityTimeline({
         </Step>
 
         <Step icon={Users} node="bg-marigold text-ink">
-          <p className="text-body-strong text-ink">7 neighbors joined</p>
+          <p className="text-body-strong text-ink">{joined.toLocaleString("en-US")} {joined === 1 ? "neighbor" : "neighbors"} joined</p>
           <p className="text-caption text-steel">Oct 20 to Oct 30</p>
           <div className="mt-2 flex items-center gap-3">
             <NeighborStack people={NEIGHBORS.slice(1, 5)} total={7} size={28} sentence={false} />
@@ -180,7 +186,7 @@ export function ActivityTimeline({
             ) : (
               <>
                 <p className="text-body-strong text-ink">Waiting on the ward office</p>
-                <p className="text-caption text-steel">8 neighbors asked for a lasting fix</p>
+                <p className="text-caption text-steel">{people} asked for a lasting fix</p>
               </>
             )
           ) : (
@@ -190,8 +196,8 @@ export function ActivityTimeline({
               </p>
               <p className="text-caption text-steel">
                 {scheduled
-                  ? `8 neighbors get a photo check after ${scheduled.month}`
-                  : "8 neighbors asked for a lasting fix"}
+                  ? `${people} get a photo check after ${scheduled.month}`
+                  : `${people} asked for a lasting fix`}
               </p>
               {draft === null ? (
                 <div className="mt-2.5 flex gap-2">
@@ -200,7 +206,7 @@ export function ActivityTimeline({
                       setDraft("Thanks for the photos. We're looking at a full fix for this block.")
                     }
                   >
-                    Reply to 8 neighbors
+                    Reply to {people}
                   </Button>
                 </div>
               ) : (
@@ -213,7 +219,7 @@ export function ActivityTimeline({
                   }}
                 >
                   <label htmlFor="ward-reply" className="sr-only">
-                    Reply to 8 neighbors
+                    Reply to {people}
                   </label>
                   <textarea
                     id="ward-reply"

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { X } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WARD_MENU_BUDGET, type Category } from "@/lib/demo-content";
 import { BLOCKS, type Block } from "@/lib/ward";
@@ -13,7 +14,8 @@ import { useReports } from "@/lib/reports-store";
 import { rankReports } from "@/lib/priority";
 import { priorityInputsFor } from "@/lib/priority-seed";
 import { useWardWeights } from "@/lib/ward-weights";
-import { blockOfReport, draftFor, warmDrafts } from "@/lib/drafts";
+import { blockOfReport, draftFor, useDraftsVersion, usePrecomputeDrafts, warmDrafts } from "@/lib/drafts";
+import { WARD } from "@/lib/config";
 import { densityScore, pickFill, type Candidate } from "@/lib/fill-by-priority";
 import { addToPlan, clearPlan, fillByPriority, getPlan, plannedTotal, publishPlan, removeFromPlan, restorePlan, usePlan } from "@/lib/plan-store";
 import { useAiCalls } from "@/lib/ai/client";
@@ -51,13 +53,32 @@ const FILTERS: { key: string; label: string; icon: Category; cats: Category[] }[
   { key: "sanitation", label: "Sanitation", icon: "trash", cats: ["trash", "rodents", "graffiti"] },
 ];
 
-const center = (b: Block) => ({ lng: (b.bbox[0] + b.bbox[2]) / 2, lat: (b.bbox[1] + b.bbox[3]) / 2 });
+/**
+ * Popover anchor: the block's north edge, a little past it, so the popup (placed above when it
+ * fits) leaves the whole block and its markers visible below it (QA-W #4).
+ */
+const northEdge = (b: Block) => ({ lng: (b.bbox[0] + b.bbox[2]) / 2, lat: b.bbox[3] + (b.bbox[3] - b.bbox[1]) * 0.12 });
+
+function useReducedMotionSafe() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduce(mq.matches);
+    const on = () => setReduce(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return reduce;
+}
 
 function Console() {
   const reports = useReports();
   const weights = useWardWeights();
   const plan = usePlan();
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
+  // AI drafts (draft-work-order) replace formula drafts as they arrive; precompute runs once.
+  useDraftsVersion();
+  usePrecomputeDrafts();
   const aiCalls = useAiCalls();
   const mountedAt = useRef(Date.now());
 
@@ -113,19 +134,31 @@ function Console() {
 
   const visibleCats = (filters.length ? FILTERS.filter((f) => filters.includes(f.key)) : FILTERS).flatMap((f) => f.cats);
   const urgentIds = rows.filter((r) => r.urgent).map((r) => r.id);
-  const petitionBlockIds = [...new Set(reports.filter((r) => r.petition && r.petition.signatures > 0).map((r) => blockOfReport(r)?.id).filter((x): x is string => !!x))];
-  const aiCallsWhilePlanning = aiCalls.filter((c) => c.at >= mountedAt.current).length;
+  // A petition block whose report is already flagged urgent shows ONE badge on that marker
+  // (QA-W #3); block flags remain for petitions without an urgent marker.
+  const petitionBlockIds = [
+    ...new Set(
+      reports
+        .filter((r) => r.petition && r.petition.signatures > 0 && !urgentIds.includes(r.id))
+        .map((r) => blockOfReport(r)?.id)
+        .filter((x): x is string => !!x),
+    ),
+  ];
+  // Planning (add, remove, fill, publish) never calls AI; the one-time precompute isn't planning.
+  const aiCallsWhilePlanning = aiCalls.filter((c) => c.at >= mountedAt.current && !c.report_id.startsWith("precompute")).length;
 
   const openBlock = (blockId: string, reportId: string | null = null) => {
     setPop({ blockId, reportId });
     setSelectedReport(reportId);
   };
-  const selectReport = (id: string) => {
+  // From the list: fly to the report (it may be off screen). From the map: it's already in view,
+  // so don't move the map; the popup then opens above the block instead of covering it.
+  const selectReport = (id: string, fly = true) => {
     const r = reports.find((x) => x.id === id);
     if (!r) return;
     const b = blockOfReport(r);
     setSelectedReport(id);
-    setFlyToId(id);
+    if (fly) setFlyToId(id);
     if (b) setPop({ blockId: b.id, reportId: id });
     else setPop(null);
   };
@@ -161,6 +194,8 @@ function Console() {
     const sum = pick.reduce((s, c) => s + c.amount, 0);
     toast(`Added ${pick.length} ${pick.length === 1 ? "repair" : "repairs"} by priority`, {
       description: `${money(sum)}. No AI calls.`,
+      // Fill animates in over ~1.5 s; leave time to undo after it settles.
+      duration: 10_000,
       action: { label: "Undo", onClick: () => restorePlan(snapshot) },
     });
   };
@@ -169,24 +204,32 @@ function Console() {
   const popRow = pop?.reportId ? rowById.get(pop.reportId) : undefined;
   const popReport = pop?.reportId ? reports.find((r) => r.id === pop.reportId) : undefined;
   // Anchor on the block (it's a block popup); a report outside any block anchors on its pin.
-  const anchor = popBlock ? center(popBlock) : popReport ? { lng: popReport.lng, lat: popReport.lat } : null;
+  const anchor = popBlock ? northEdge(popBlock) : popReport ? { lng: popReport.lng, lat: popReport.lat } : null;
   const signaturesFor = (b: Block) =>
     reports.filter((r) => blockOfReport(r)?.id === b.id).reduce((m, r) => Math.max(m, r.petition?.signatures ?? 0), 0);
 
+  // Escape closes the details panel wherever focus is (it covers the plan column).
+  useEffect(() => {
+    if (!details) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDetails(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [details]);
   const detailBlock = details ? BLOCKS.find((b) => b.id === details.blockId) : undefined;
   const detailReport = details?.reportId ? reports.find((r) => r.id === details.reportId) : undefined;
   const detailItem = detailBlock ? plan.items.find((i) => i.blockId === detailBlock.id) : undefined;
 
   return (
     <TooltipProvider delayDuration={100}>
-      <main className="flex h-[calc(100dvh-3.5rem)] min-h-[640px] flex-col">
+      <main className="flex h-[calc(100dvh-3.5rem)] min-h-[640px] flex-col overflow-clip">
+        <h1 className="sr-only">Ward {WARD} console</h1>
         {/* Budget bar: always visible under the navy header (SPEC §7.1) */}
         <div className="shrink-0 border-b border-hairline bg-card px-5 py-1">
           <BudgetBar compact text total={WARD_MENU_BUDGET} projects={projects} preview={preview} />
         </div>
 
-        <div className="flex min-h-0 flex-1">
-          <aside aria-label="Priorities" className="w-[280px] shrink-0 border-r border-hairline bg-card xl:w-[320px]">
+        <div className="relative flex min-h-0 flex-1 overflow-clip">
+          <aside aria-label="Priorities" className="flex min-h-0 w-[280px] shrink-0 flex-col overflow-clip border-r border-hairline bg-card xl:w-[320px]">
             <PriorityList
               rows={rows}
               selectedId={selectedReport}
@@ -195,7 +238,7 @@ function Console() {
             />
           </aside>
 
-          <section aria-label="Ward map" className="flex min-w-0 flex-1 flex-col">
+          <section aria-label="Ward map" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
             {/* Toolbar above the map (not over it): live counts, then the map controls. */}
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-canvas px-3 py-2">
               <MonitorStrip reports={reports} className="mr-auto" />
@@ -210,8 +253,8 @@ function Console() {
                 type="button"
                 aria-pressed={density}
                 onClick={() => setDensity((d) => !d)}
-                title="Reports per block: shade each block by how many reports it has"
-                aria-label="Reports per block"
+                title="Density: shade each block by how many reports it has"
+                aria-label="Density, reports per block"
                 className={cn(
                   "inline-flex h-11 shrink-0 items-center gap-2 rounded-button bg-white px-2.5 text-caption font-semibold ring-1 ring-hairline ring-inset transition-colors hover:bg-sky",
                   density ? "text-ink" : "text-steel",
@@ -222,7 +265,7 @@ function Console() {
                     <span key={c} className="h-3 w-2 first:rounded-l-[2px] last:rounded-r-[2px]" style={{ background: density ? c : "var(--hairline)" }} />
                   ))}
                 </span>
-                Density
+                <span className="hidden xl:inline">Density</span>
               </button>
               <ToggleGroup
                 type="single"
@@ -242,13 +285,15 @@ function Console() {
                 ))}
               </ToggleGroup>
             </div>
-            <div className="relative min-h-0 flex-1">
+            {/* overflow-clip: markers and the popover never draw outside the map, and nothing can
+                scroll the layout when a control inside takes focus (QA-D #1). */}
+            <div className="relative min-h-0 flex-1 overflow-clip">
             <ReportMap
               mode="city"
               className="absolute inset-0"
               categories={visibleCats}
               selectedReportId={selectedReport}
-              onSelectReport={selectReport}
+              onSelectReport={(id) => selectReport(id, false)}
               selectedBlockId={pop?.blockId ?? null}
               onSelectBlock={(id) => (id ? openBlock(id) : (setPop(null), setSelectedReport(null)))}
               onHoverBlock={setHoverBlock}
@@ -289,7 +334,7 @@ function Console() {
             </div>
           </section>
 
-          <aside aria-label="2027 plan" className="w-[300px] shrink-0 border-l border-hairline bg-card xl:w-[340px]">
+          <aside aria-label="2027 plan" className="flex min-h-0 w-[300px] shrink-0 flex-col overflow-clip border-l border-hairline bg-card xl:w-[340px]">
             <PlanCart
               plan={plan}
               selectedBlockId={pop?.blockId ?? null}
@@ -305,10 +350,44 @@ function Console() {
               onClear={() => {
                 const snapshot = getPlan();
                 clearPlan();
-                toast("Plan cleared", { action: { label: "Undo", onClick: () => restorePlan(snapshot) } });
+                toast("Plan cleared", { duration: 10_000, action: { label: "Undo", onClick: () => restorePlan(snapshot) } });
               }}
             />
           </aside>
+        {/* "Report details" / "Cost details": a non-modal panel over the plan column; the map,
+              list and budget bar stay usable. Escape or × closes it (QA-W #8). */}
+          <AnimatePresence>
+            {detailBlock ? (
+              <motion.section
+                key={detailBlock.id + (details?.reportId ?? "")}
+                role="dialog"
+                aria-label={detailReport ? `Report details: ${detailReport.title}` : `Cost details: ${detailBlock.name}`}
+                initial={reduce ? false : { x: 24, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                  className="absolute inset-y-0 right-0 z-40 flex w-[min(460px,100%)] flex-col border-l border-hairline bg-card shadow-float"
+              >
+                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-1 pl-5">
+                  <p className="text-body-strong text-ink">{detailReport ? "Report details" : "Cost details"}</p>
+                  <Button variant="ghost" size="icon" aria-label="Close details" onClick={() => setDetails(null)}>
+                    <X />
+                  </Button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {detailReport ? <ReportPanel marker={detailReport} /> : null}
+                  <WorkOrderPanel
+                    key={detailBlock.id}
+                    block={detailBlock}
+                    item={detailItem}
+                    left={left + (detailItem?.amount ?? 0)}
+                    onAdd={(amount, quantities, variant) => add(detailBlock.id, variant, amount, quantities)}
+                    onRemove={() => removeFromPlan(detailBlock.id)}
+                  />
+                </div>
+              </motion.section>
+            ) : null}
+          </AnimatePresence>
         </div>
 
         <PublishDialog
@@ -322,24 +401,7 @@ function Console() {
           }}
         />
 
-        <Sheet open={!!detailBlock} onOpenChange={(o) => !o && setDetails(null)}>
-          <SheetContent side="right" className="w-[480px] overflow-y-auto p-0 sm:max-w-[480px]">
-            <SheetTitle className="sr-only">{detailBlock?.name ?? "Work order"}</SheetTitle>
-            <SheetDescription className="sr-only">Work order details with line items</SheetDescription>
-            {detailReport ? <ReportPanel marker={detailReport} /> : null}
-            {detailBlock ? (
-              <WorkOrderPanel
-                key={detailBlock.id}
-                block={detailBlock}
-                item={detailItem}
-                left={left + (detailItem?.amount ?? 0)}
-                onAdd={(amount, quantities, variant) => add(detailBlock.id, variant, amount, quantities)}
-                onRemove={() => removeFromPlan(detailBlock.id)}
-                onClose={() => setDetails(null)}
-              />
-            ) : null}
-          </SheetContent>
-        </Sheet>
+
       </main>
     </TooltipProvider>
   );

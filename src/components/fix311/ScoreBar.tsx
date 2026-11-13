@@ -7,11 +7,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
  */
 export const SCORE_COLORS: Record<Component, string> = {
   danger: "#5E4BA8",
-  trust: "#B98AE6",
+  trust: "#B24C8E",
   overdue: "#7A9A2E",
   place: "#0086A0",
-  community: "#E8962E",
-  hazard: "#41B6E6",
+  community: "#C07514",
+  hazard: "#1F7FC4",
 };
 
 /** Thin stacked bar of score components; hover/focus shows each component's points. */
@@ -25,10 +25,10 @@ export function ScoreBar({ points, score }: { points: Record<Component, number>;
           tabIndex={0}
           role="img"
           aria-label={`Score ${score} of 100: ${label || "no points"}`}
-          className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted outline-offset-2"
+          className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted outline-offset-2"
         >
           {parts.map((c) => (
-            <span key={c} className="h-full rounded-full" style={{ width: `${points[c]}%`, background: SCORE_COLORS[c] }} />
+            <span key={c} className="h-full rounded-full ring-1 ring-white" style={{ width: `${points[c]}%`, background: SCORE_COLORS[c] }} />
           ))}
         </span>
       </TooltipTrigger>

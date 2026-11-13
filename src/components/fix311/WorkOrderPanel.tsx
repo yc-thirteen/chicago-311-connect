@@ -6,6 +6,7 @@ import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DemoPhotoKey } from "@/lib/demo-content";
 import { CALIBRATION, CONTINGENCY, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/ward";
+import { useBlockDraft } from "@/lib/drafts";
 import type { PlanItem } from "@/lib/plan-store";
 import { AiChip } from "./AiChip";
 import { HonestyTag } from "./HonestyTag";
@@ -31,9 +32,10 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 /**
- * "See details": the full work-order panel (SPEC §7.3a). The AI drafted the treatment and
- * quantities (editable, AiChip); prices come from the unit cost table; the range comes from
- * calibration. The same "Add to plan" / "Remove from plan" as the popover, with the edited quantities.
+ * "Cost details": the full work-order panel (SPEC §7.3a). Reads the block's saved draft: the AI
+ * draft (treatment + quantities, AiChip) when one exists, else the formula draft (no AiChip).
+ * Prices always come from the unit cost table; the range from calibration. Quantities are
+ * editable; "Add to plan" / "Remove from plan" use the edited quantities.
  */
 export function WorkOrderPanel({
   block,
@@ -49,17 +51,26 @@ export function WorkOrderPanel({
   left: number;
   onAdd: (amount: number, quantities: Record<string, number>, variant: "full" | "patch") => void;
   onRemove: () => void;
-  onClose: () => void;
+  onClose?: (() => void) | undefined;
 }) {
   const funded = item;
+  const draft = useBlockDraft(block.id);
+  const ai = draft?.source === "ai";
+  const treatment = draft?.treatment ?? block.draft.treatment;
+  const baseQty: Partial<Record<UnitKey, number>> = draft
+    ? Object.fromEntries(draft.estimate.lines.map((l) => [l.key, l.qty]))
+    : block.draft.quantities;
   const [qty, setQty] = useState<Partial<Record<UnitKey, number>>>(
-    (funded?.quantities as Partial<Record<UnitKey, number>> | undefined) ?? block.draft.quantities,
+    (funded?.quantities as Partial<Record<UnitKey, number>> | undefined) ?? baseQty,
   );
-  const edited = (Object.keys(qty) as UnitKey[]).some((k) => qty[k] !== block.draft.quantities[k]);
-  const est = estimate(block.draft.treatment, qty);
-  const cal = CALIBRATION[block.draft.treatment];
+  const edited = (Object.keys(qty) as UnitKey[]).some((k) => qty[k] !== baseQty[k]);
+  const est = estimate(treatment, qty);
+  const cal = CALIBRATION[treatment];
   const over = !funded && est.total > left;
-  const patchFits = block.draft.alternative.label.toLowerCase().startsWith("patch") && block.draft.alternative.cost <= left;
+  const patch = draft?.patch ?? (block.draft.alternative.label.toLowerCase().startsWith("patch") ? block.draft.alternative : null);
+  const patchFits = !!patch && patch.cost <= left;
+  const alternative = draft?.patch ?? block.draft.alternative;
+  const rationale = ai && draft ? draft.rationale : block.draft.rationale;
   const photos = PHOTO_STRIP[block.id] ?? [];
 
   return (
@@ -81,9 +92,11 @@ export function WorkOrderPanel({
             </li>
           </ul>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close work order" onClick={onClose}>
-          <X />
-        </Button>
+        {onClose ? (
+          <Button variant="ghost" size="icon" aria-label="Close cost details" onClick={onClose}>
+            <X />
+          </Button>
+        ) : null}
       </div>
 
       <div className="space-y-5 px-5 py-4">
@@ -112,14 +125,16 @@ export function WorkOrderPanel({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-caption text-steel">
-                Drafted from {block.residentPhotos} resident photos and {block.cityReports} City reports
+                {ai
+                  ? `Drafted from ${block.residentPhotos.toLocaleString("en-US")} resident photos + ${block.cityReports.toLocaleString("en-US")} City reports`
+                  : "From the formula: this block's treatment and quantities"}
               </p>
-              <p className="mt-0.5 text-title-2 text-ink">{block.draft.treatmentLabel}</p>
+              <p className="mt-0.5 text-title-2 text-ink">{draft?.treatmentLabel ?? block.draft.treatmentLabel}</p>
             </div>
-            <AiChip edited={edited} />
+            {ai ? <AiChip edited={edited} /> : null}
           </div>
           <ul className="mt-2 space-y-0.5">
-            {block.draft.rationale.map((r) => (
+            {rationale.map((r) => (
               <li key={r} className="flex gap-2 text-body text-ink">
                 <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-lake" />
                 {r}
@@ -155,8 +170,8 @@ export function WorkOrderPanel({
                     value={l.qty}
                     onChange={(e) => setQty((q) => ({ ...q, [l.key]: Math.max(0, Number(e.target.value) || 0) }))}
                     className={cn(
-                      "h-8 w-20 rounded-input border px-2 text-right text-data text-ink disabled:bg-transparent disabled:border-transparent",
-                      qty[l.key] !== block.draft.quantities[l.key] ? "border-lake bg-white" : "border-hairline bg-sky/60",
+                      "h-11 w-20 rounded-input border px-2 text-right text-data text-ink disabled:bg-transparent disabled:border-transparent",
+                      qty[l.key] !== baseQty[l.key] ? "border-lake bg-white" : "border-hairline bg-sky/60",
                     )}
                   />
                   <span className="block text-[11px] text-steel">{l.unit}</span>
@@ -189,15 +204,16 @@ export function WorkOrderPanel({
             {money(est.low)}–{money(est.high)}
           </p>
           <p className="text-body text-ink">
-            Most likely <span className="font-semibold">{money(est.total)}</span>, {block.draft.daysOnSite} {block.draft.daysOnSite === 1 ? "day" : "days"} on site, {block.draft.window} window
+            Most likely <span className="font-semibold">{money(est.total)}</span>, {draft?.daysOnSite ?? block.draft.daysOnSite}{" "}
+            {(draft?.daysOnSite ?? block.draft.daysOnSite) === 1 ? "day" : "days"} on site, {draft?.window ?? block.draft.window} window
           </p>
         </div>
 
         <div className="rounded-card border border-hairline px-3.5 py-3">
           <p className="text-body-strong text-ink">
-            {block.draft.alternative.label} ≈ {money(block.draft.alternative.cost)}
+            {alternative.label} ≈ {money(alternative.cost)}
           </p>
-          <p className="text-caption text-steel">{block.draft.alternative.note}</p>
+          <p className="text-caption text-steel">{alternative.note}</p>
         </div>
       </div>
 
@@ -208,7 +224,7 @@ export function WorkOrderPanel({
               <Check className="size-4 text-lake" strokeWidth={3} aria-hidden="true" />
               In the 2027 plan, {funded.month}
             </p>
-            <Button variant="ghost" size="sm" onClick={onRemove}>
+            <Button variant="ghost" onClick={onRemove}>
               Remove from plan
             </Button>
           </div>
@@ -218,9 +234,9 @@ export function WorkOrderPanel({
               Add to plan
             </Button>
             <p className="text-caption font-semibold text-flag-red">Over by {money(est.total - left)}</p>
-            {patchFits ? (
-              <Button variant="outline" className="w-full" onClick={() => onAdd(block.draft.alternative.cost, { patch: 1 }, "patch")}>
-                Add patch only, {money(block.draft.alternative.cost)}
+            {patchFits && patch ? (
+              <Button variant="outline" className="w-full" onClick={() => onAdd(patch.cost, { patch: 1 }, "patch")}>
+                Add patch only, {money(patch.cost)}
               </Button>
             ) : null}
           </>

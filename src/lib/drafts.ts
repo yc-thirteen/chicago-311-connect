@@ -27,6 +27,8 @@ export type Draft = {
   window: string;
   month: string;
   treatmentLabel: string;
+  /** The treatment priced in `estimate` (lets "See details" re-price edited quantities). */
+  treatment: Treatment;
   /** Drafted from N resident photos + N City reports. */
   residentPhotos: number;
   cityReports: number;
@@ -69,6 +71,7 @@ function compute(b: Block): Draft {
     window: b.draft.window,
     month: b.draft.month,
     treatmentLabel: b.draft.treatmentLabel,
+    treatment: b.draft.treatment,
     residentPhotos: b.residentPhotos,
     cityReports: b.cityReports,
     source: "formula",
@@ -119,6 +122,7 @@ function fromAi(b: Block, r: AiDraftRow): Draft {
     window: r.work_window ?? b.draft.window,
     month: r.scheduled_label ?? b.draft.month,
     treatmentLabel: treatment === "resurface" ? "Resurface the block" : treatment === "patch" ? "Patch only" : "Replace corner ramps",
+    treatment,
     residentPhotos: b.residentPhotos,
     cityReports: b.cityReports,
     source: "ai",
@@ -128,8 +132,30 @@ function fromAi(b: Block, r: AiDraftRow): Draft {
   };
 }
 
+/**
+ * Do the 006 AI columns exist on work_orders? Asked ONCE with `select *` (never a 400), so the
+ * console makes no failing requests before or after 006 is applied (QA-D #24).
+ */
+let aiColumnsProbe: Promise<boolean> | null = null;
+export function hasAiColumns(): Promise<boolean> {
+  if (!aiColumnsProbe) {
+    aiColumnsProbe = (async () => {
+      try {
+        type P = { select(c: string): { limit(n: number): PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }> } };
+        const { data, error } = await (supabase as unknown as { from(n: string): P }).from("work_orders").select("*").limit(1);
+        if (error || !data?.[0]) return false;
+        return "ai_model" in data[0];
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return aiColumnsProbe;
+}
+
 let aiLoaded = false;
 async function loadAiDrafts() {
+  if (!(await hasAiColumns())) return; // 006 not applied yet: formula drafts only
   type Q = {
     select(c: string): { eq(c: string, v: number): { not(c: string, op: string, v: null): PromiseLike<{ data: AiDraftRow[] | null; error: unknown }> } };
   };
@@ -237,8 +263,7 @@ async function saveDraftsRemote(drafts: Draft[]) {
   };
   const t = (supabase as unknown as { from(n: string): T }).from("work_orders");
   try {
-    let { data, error } = await t.select("block_id,status,reports_hash,ai_model").eq("ward", WARD);
-    if (error) ({ data, error } = await t.select("block_id,status,reports_hash").eq("ward", WARD)); // before 006
+    const { data, error } = await t.select((await hasAiColumns()) ? "block_id,status,reports_hash,ai_model" : "block_id,status,reports_hash").eq("ward", WARD);
     if (error) return; // 003_plan.sql not applied yet
     const rows = new Map((data ?? []).map((r) => [r.block_id, r]));
     // Only write drafts that are missing or stale; never touch blocks already in the plan.

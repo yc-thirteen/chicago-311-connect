@@ -83,7 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Fix311" },
       { name: "description", content: "Report and resolve Chicago 311 issues" },
       { name: "author", content: "Lovable" },
@@ -135,6 +135,12 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Toasts sit bottom-center in the ward console (the budget bar they describe is at the top). */
+function RouteToaster() {
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  return <Toaster position={pathname.startsWith("/city") ? "bottom-center" : "top-center"} />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -143,7 +149,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <MotionConfig reducedMotion="user">
         <Outlet />
-        <Toaster position="top-center" />
+        <RouteToaster />
       </MotionConfig>
     </QueryClientProvider>
   );

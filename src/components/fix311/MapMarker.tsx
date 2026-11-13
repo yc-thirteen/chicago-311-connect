@@ -97,7 +97,7 @@ export function MapMarker({
       <button
         type="button"
         onClick={onClick}
-        aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}`}
+        aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}${urgent ? ". Urgent" : ""}${disputed ? ", neighbors dispute the City's fix" : ""}`}
         aria-pressed={selected}
         className={cn(
           "group relative block rounded-full transition-[width,height] duration-[180ms] ease-out",
@@ -150,23 +150,15 @@ export function MapMarker({
           {status === "crew_assigned" ? <Wrench className="size-2.5" strokeWidth={2.5} /> : null}
           {age}
         </span>
-        {disputed ? (
+        {/* One red badge, never a stack: urgent (city) shows the flag, otherwise disputed shows "!". */}
+        {urgent || disputed ? (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -right-1 inline-flex size-[18px] items-center justify-center rounded-full bg-flag-red text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
+            className="absolute -top-1 -right-1 inline-flex size-5 items-center justify-center rounded-full bg-flag-red text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
           >
-            !
+            {urgent ? <Flag className="size-3" strokeWidth={2.75} /> : "!"}
           </span>
         ) : null}
-        {urgent ? (
-          <span
-            aria-hidden="true"
-            className="absolute -top-1.5 -left-1.5 inline-flex size-[20px] items-center justify-center rounded-full bg-flag-red text-white ring-2 ring-white"
-          >
-            <Flag className="size-3" strokeWidth={2.75} />
-          </span>
-        ) : null}
-        <span className="sr-only">{urgent ? "Urgent" : ""}</span>
       </button>
     </motion.span>
   );

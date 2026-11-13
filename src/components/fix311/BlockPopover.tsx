@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Loader2, Users, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { Draft } from "@/lib/drafts";
@@ -13,24 +14,41 @@ import { ReasonChip } from "./ReasonChip";
 import { UrgentFlag } from "./UrgentFlag";
 import type { RankedRow } from "./PriorityList";
 
-/** "Why is this urgent?" — one sentence, saved and reused until the report changes; never automatic. */
-function WhyUrgent({ row }: { row: RankedRow }) {
+/**
+ * "Why is this urgent?" — one sentence, saved and reused until the report changes; never
+ * automatic. The source label sits above the sentence; the sentence is clamped to 2 lines.
+ */
+export function WhyUrgent({ row, compact = false }: { row: RankedRow; compact?: boolean | undefined }) {
   const [state, setState] = useState<{ loading: boolean; result: BriefResult | null }>({ loading: false, result: null });
+  const [more, setMore] = useState(false);
   if (state.result) {
+    const ai = state.result.source !== "fallback";
     return (
-      <p className="flex items-start gap-1.5 rounded-input bg-sky px-2.5 py-2 text-caption text-ink">
-        {state.result.source === "fallback" ? null : <AiChip className="h-4 px-1 text-[10px]" />}
-        <span className="flex-1">{state.result.sentence}</span>
-        {state.result.source === "fallback" ? <span className="shrink-0 text-steel">From the formula</span> : null}
-      </p>
+      <div className="w-full rounded-input bg-sky px-2.5 py-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-steel">
+          {ai ? <AiChip className="h-4 px-1 text-[10px]" /> : null}
+          {ai ? "Why it's urgent" : "Why it's urgent, from the formula"}
+        </p>
+        <p className={cn("mt-0.5 text-caption text-ink", !more && "line-clamp-2")}>{state.result.sentence}</p>
+        {state.result.sentence.length > 90 ? (
+          <button
+            type="button"
+            onClick={() => setMore((m) => !m)}
+            className="-my-2 -ml-2 inline-flex min-h-11 min-w-11 items-center px-2 text-caption font-semibold text-lake"
+          >
+            {more ? "Less" : "More"}
+          </button>
+        ) : null}
+      </div>
     );
   }
   return (
     <Button
       variant="ghost"
-      className="-ml-2.5 h-11 px-2.5 text-caption font-semibold text-lake"
+      className={cn("-ml-2.5 h-11 px-2.5 text-caption font-semibold text-lake", compact && "-my-1.5")}
       disabled={state.loading}
-      onClick={async () => {
+      onClick={async (e) => {
+        e.stopPropagation();
         setState({ loading: true, result: null });
         try {
           const result = await getPriorityBrief(row, { title: row.report.title, address: row.report.address });
@@ -41,7 +59,7 @@ function WhyUrgent({ row }: { row: RankedRow }) {
       }}
     >
       {state.loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-      Why is this urgent?
+      {compact ? "Why urgent?" : "Why is this urgent?"}
     </Button>
   );
 }
@@ -79,6 +97,11 @@ export function BlockPopover({
   const total = draft?.estimate.total ?? 0;
   const over = !item && total > left;
   const patchFits = !!draft?.patch && draft.patch.cost <= left;
+  // Move focus to the heading on open so keyboard and screen-reader users land in the popup.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [block.id]);
   // Escape closes the popup (it is a non-modal floating panel over the map).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -86,7 +109,13 @@ export function BlockPopover({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="relative p-3.5" onMouseEnter={() => onPreview(true)} onMouseLeave={() => onPreview(false)}>
+    <div
+      role="dialog"
+      aria-labelledby={`pop-${block.id}`}
+      className="relative p-3.5"
+      onMouseEnter={() => onPreview(true)}
+      onMouseLeave={() => onPreview(false)}
+    >
       <Button variant="ghost" size="icon" className="absolute top-0.5 right-0.5 size-11 text-steel" aria-label="Close" onClick={onClose}>
         <X />
       </Button>
@@ -106,7 +135,14 @@ export function BlockPopover({
         </div>
       ) : null}
 
-      <h3 className={row ? "text-title-2 text-ink" : "pr-9 text-title-2 text-ink"}>{block.label ?? block.name}</h3>
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        id={`pop-${block.id}`}
+        className={cn("text-title-2 text-ink outline-none", !row && "pr-9")}
+      >
+        {block.label ?? block.name}
+      </h3>
       <p className="mt-1.5 flex items-center gap-1.5 text-caption text-ink">
         <span className="flex shrink-0 -space-x-1">
           {problems.categories.slice(0, 3).map((c) => (
@@ -129,10 +165,12 @@ export function BlockPopover({
       {draft ? (
         <div className="mt-3 rounded-input bg-sky px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-caption text-steel">Estimated repair</p>
-            <span className="flex items-center gap-1">
+            <p className="text-caption whitespace-nowrap text-steel">
+              Estimated repair{draft.source === "ai" ? "" : ", from the formula"}
+            </p>
+            <span className="flex shrink-0 items-center gap-1">
               <HonestyTag kind="simulated" />
-              <AiChip />
+              {draft.source === "ai" ? <AiChip /> : null}
             </span>
           </div>
           <p className="mt-0.5 text-body-strong text-ink">
@@ -141,9 +179,18 @@ export function BlockPopover({
           <p className="text-caption text-steel">
             {draft.daysOnSite} {draft.daysOnSite === 1 ? "day" : "days"} on site, {draft.treatmentLabel.toLowerCase()}
           </p>
-          <p className="mt-0.5 text-[11px] text-steel">
-            Drafted from {draft.residentPhotos} resident photos + {draft.cityReports} City reports
-          </p>
+          {draft.source === "ai" ? (
+            <>
+              {draft.rationale.length ? (
+                <p className="mt-1 line-clamp-2 text-caption text-ink">{draft.rationale.slice(0, 2).join(". ")}.</p>
+              ) : null}
+              <p className="mt-0.5 text-[11px] text-steel">
+                Drafted from {draft.residentPhotos.toLocaleString("en-US")} resident photos + {draft.cityReports.toLocaleString("en-US")} City reports
+              </p>
+            </>
+          ) : (
+            <p className="mt-0.5 text-[11px] text-steel">Unit costs × quantities for this treatment, plus 10%</p>
+          )}
         </div>
       ) : (
         <p className="mt-3 text-caption text-steel">No open reports, so no repair drafted.</p>
@@ -166,7 +213,7 @@ export function BlockPopover({
               </Button>
             )}
             <Button variant="ghost" className="h-11" onClick={onDetails}>
-              See details
+              {row ? "Report details" : "Cost details"}
             </Button>
           </div>
           {over && patchFits && draft.patch ? (

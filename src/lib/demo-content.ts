@@ -156,8 +156,9 @@ export const HYDE_PARK_MARKERS: DemoMarker[] = [
     category: "pothole",
     kind: "road_work",
     status: "crew_assigned",
-    lat: 41.79144,
-    lng: -87.59563,
+    // Kimbark end of the Woodlawn-Kimbark segment, so it never stacks on the hero at 58th.
+    lat: 41.79145,
+    lng: -87.5949,
     age: "2d",
     title: "Road work on E 57th St",
     address: "E 57th St, Woodlawn to Kimbark",

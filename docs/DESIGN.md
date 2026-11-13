@@ -176,14 +176,14 @@ Score bar component colors: a **categorical set**, used only for the six score c
 | Order | Component | Color | Hex |
 |---|---|---|---|
 | 1 | Danger (AI read the photo) | Deep violet | `#5E4BA8` |
-| 2 | Trust (disputed) | Light violet | `#B98AE6` |
+| 2 | Trust (disputed) | Plum | `#B24C8E` |
 | 3 | Overdue | Olive | `#7A9A2E` |
 | 4 | Place (near a school, park, station) | Teal | `#0086A0` |
-| 5 | Community | Marigold (deep) | `#E8962E` |
-| 6 | Hazard (ice, snow) | Flag blue | `#41B6E6` |
+| 5 | Community | Amber (deep) | `#C07514` |
+| 6 | Hazard (ice, snow) | Lake blue (deep) | `#1F7FC4` |
 
-- Thin stacked bar, 6 px, fully rounded ends, 2 px surface gaps between segments, widths proportional to points. Three colors are below 3:1 on white, so the bar always ships with hover/focus tooltips ("Danger 21 pts") and a table view; identity never relies on color alone.
-- **Urgent flag:** a small `flag-red` pill with a white flag glyph and the word "Urgent", `text-caption` semibold. On the map, urgent reports get a red flag badge on the marker's top-left (the "!" disputed badge stays top-right).
+- Thin stacked bar, 6 px, fully rounded ends, 1 px white gaps between segments, widths proportional to points. All six colors are at least 3:1 on white (validator: all checks pass, adjacent CVD ΔE ≥ 8.2), and the bar still ships with hover/focus tooltips ("Danger 21 pts") so identity never relies on color alone.
+- **Urgent flag:** a small `flag-red` pill with a white flag glyph and the word "Urgent", `text-caption` semibold. On the map, a marker shows ONE red badge at its top-right: the flag when urgent (console), otherwise "!" when disputed; both reasons are in its accessible name.
 - **Reason chips:** `bg-muted`, `text-caption`, the reason in `ink` plus its source label in `steel`: "AI read the photo" (danger only, with `AiChip`), "Neighbors", "City of Chicago data", "Map data", "Weather alert". Top 2 per row.
 - **Copy:** caption under the list, exactly "Ranked by a public formula. AI only reads photos." Settings panel title "Ward priorities", tagged "Your ward's settings". Button "Why is this urgent?" (never auto-runs).
 

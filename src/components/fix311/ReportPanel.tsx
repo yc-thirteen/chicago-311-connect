@@ -38,7 +38,7 @@ export function ReportPanel({ marker, onClose }: { marker: DemoMarker; onClose?:
         <div className="rounded-card p-3.5 ring-1 ring-hairline ring-inset">
           <StatusTracker step={STEP[marker.status]} disputed={marker.status === "disputed"} />
         </div>
-        {marker.id === "m1" ? <ActivityTimeline audience="city" showTitle={false} /> : null}
+        {marker.id === "m1" ? <ActivityTimeline audience="city" showTitle={false} neighbors={marker.neighbors} /> : null}
       </div>
     </div>
   );

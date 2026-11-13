@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { Plan, PlanItem } from "@/lib/plan-store";
 import { BLOCKS } from "@/lib/ward";
 import { topCategory } from "@/lib/drafts";
+import { useAiCallsToday } from "@/lib/ai/client";
 import { HonestyTag } from "./HonestyTag";
 
 /** Right column (SPEC §7.4): the 2027 plan works like a shopping cart. */
@@ -31,21 +32,23 @@ export function PlanCart({
   onClear: () => void;
 }) {
   const total = plan.items.reduce((s, i) => s + i.amount, 0);
+  const today = useAiCallsToday();
   const unpublished = plan.items.filter((i) => i.status !== "published").length;
   const allPublished = plan.items.length > 0 && unpublished === 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-title-2 whitespace-nowrap text-ink">
             2027 plan <HonestyTag kind="simulated" />
           </h2>
           <p className="text-caption text-steel">{allPublished ? "Published to residents" : plan.publishedAt ? `${unpublished} not published yet` : "Draft"}</p>
         </div>
-        <Button variant="outline" onClick={onFill} className="h-11 shrink-0 gap-1.5 px-3">
-          <ListPlus className="size-3.5" aria-hidden="true" />
-          Fill by priority
+        <Button variant="outline" onClick={onFill} aria-label="Fill by priority" title="Fill by priority" className="h-11 shrink-0 gap-1.5 px-3">
+          <ListPlus className="size-4" aria-hidden="true" />
+          <span className="hidden xl:inline">Fill by priority</span>
+          <span className="xl:hidden">Fill</span>
         </Button>
       </div>
 
@@ -94,8 +97,13 @@ export function PlanCart({
             Clear plan
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-steel">
-          AI calls while planning: <span className="font-semibold text-ink tabular-nums">{aiCallsWhilePlanning}</span>. Estimates were drafted once and saved.
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-steel">
+          <span>
+            AI calls while planning: <span className="font-semibold text-ink tabular-nums">{aiCallsWhilePlanning.toLocaleString("en-US")}</span>
+          </span>
+          <span title="All AI calls in this ward today: photo reads, safety checks, drafts, briefs">
+            AI calls today: <span className="font-semibold text-ink tabular-nums">{today.label}</span>
+          </span>
         </p>
       </div>
     </div>
