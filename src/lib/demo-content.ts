@@ -23,6 +23,10 @@ export const PHOTOS = {
   tileRats: { src: `/demo/tile-rats.webp${V}`, alt: "A rat next to a garbage cart in an alley", label: "Rats" },
   tileIce: { src: `/demo/tile-ice.webp${V}`, alt: "Ice and slush across a residential intersection", label: "Ice on road" },
   tileGraffiti: { src: `/demo/tile-graffiti.webp${V}`, alt: "Graffiti on a brick alley garage", label: "Graffiti" },
+  roadWork: { src: `/demo/road-work.webp${V}`, alt: "Road crew resurfacing E 57th St", label: "Road work" },
+  potholeEllis: { src: `/demo/pothole-ellis.webp${V}`, alt: "Small pothole near a crosswalk at S Ellis Ave & E 55th St", label: "Pothole" },
+  trashAfter: { src: `/demo/trash-after.webp${V}`, alt: "The same alley with the mattress and bags removed", label: "Alley, cleared" },
+  graffitiAfter: { src: `/demo/graffiti-after.webp${V}`, alt: "The same garage wall with the graffiti painted over", label: "Wall, painted over" },
   landingResident: { src: `/demo/landing-resident.webp${V}`, alt: "A resident's hand photographing a pothole with a phone", label: "Resident photo" },
 } as const;
 export type DemoPhotoKey = keyof typeof PHOTOS;
@@ -120,7 +124,7 @@ export const HYDE_PARK_MARKERS: DemoMarker[] = [
     title: "Pothole near the corner",
     address: "S Ellis Ave & E 55th St",
     neighbors: 2,
-    photo: "tilePothole",
+    photo: "potholeEllis",
     segment: [
       [-87.60128, 41.79518],
       [-87.60135, 41.79321],
@@ -159,6 +163,7 @@ export const HYDE_PARK_MARKERS: DemoMarker[] = [
     address: "E 57th St, Woodlawn to Kimbark",
     until: "Fri",
     neighbors: 0,
+    photo: "roadWork",
     segment: [
       [-87.59643, 41.79143],
       [-87.59483, 41.79145],

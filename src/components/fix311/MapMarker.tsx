@@ -9,9 +9,11 @@ import {
   Trash2,
   TreeDeciduous,
   Wrench,
+  Flag,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import type { Category, ReportStatus } from "@/lib/demo-content";
 
@@ -55,6 +57,8 @@ export function MapMarker({
   age,
   hazard = false,
   selected = false,
+  urgent = false,
+  arriving = false,
   label,
   onClick,
 }: {
@@ -63,68 +67,107 @@ export function MapMarker({
   age: string;
   hazard?: boolean | undefined;
   selected?: boolean | undefined;
+  /** City mode: hard-rule urgent item (SPEC §7.8) gets a red flag badge. */
+  urgent?: boolean | undefined;
+  /** Just arrived from the other platform: drop in with one subtle pulse (motion #15). */
+  arriving?: boolean | undefined;
   label: string;
   onClick?: (() => void) | undefined;
 }) {
   const Icon = CATEGORY_ICON[category];
   const [iconFailed, setIconFailed] = useState(false);
+  const reduce = useReducedMotion();
   const disputed = status === "disputed";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}`}
-      aria-pressed={selected}
-      className={cn(
-        "group relative block rounded-full transition-[width,height] duration-[180ms] ease-out",
-        selected ? "size-14" : "size-11",
-      )}
+    <motion.span
+      className="relative block"
+      initial={arriving && !reduce ? { y: -14, opacity: 0 } : false}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 420, damping: 22 }}
     >
-      {disputed ? (
-        <>
-          <span aria-hidden="true" className="marker-pulse absolute inset-0 rounded-full border-[3px] border-flag-red" />
-          <span aria-hidden="true" className="absolute -inset-[5px] hidden rounded-full border-2 border-flag-red/35 motion-reduce:block" />
-        </>
+      {arriving && !reduce ? (
+        <motion.span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-lake"
+          initial={{ scale: 1, opacity: 0.7 }}
+          animate={{ scale: 1.9, opacity: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
+        />
       ) : null}
-      <span
-        aria-hidden="true"
-        className="marker-gloss absolute inset-0 flex items-center justify-center rounded-full shadow-float"
-      >
-        {iconFailed ? (
-          <Icon className={cn("text-ink", selected ? "size-6" : "size-5")} strokeWidth={2} />
-        ) : (
-          <img
-            src={`/icons/${category}.png`}
-            alt=""
-            draggable={false}
-            onError={() => setIconFailed(true)}
-            className={cn("object-contain transition-[width,height] duration-[180ms]", selected ? "size-9" : "size-7")}
-          />
-        )}
-      </span>
-      <span
-        aria-hidden="true"
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}`}
+        aria-pressed={selected}
         className={cn(
-          "absolute inset-0 rounded-full",
-          selected ? "border-4" : "border-[3px]",
-          hazard ? "border-dashed border-flag-blue" : RING[status],
+          "group relative block rounded-full transition-[width,height] duration-[180ms] ease-out",
+          selected ? "size-14" : "size-11",
         )}
-      />
-      <span
-        aria-hidden="true"
-        className="absolute -right-2 -bottom-1 inline-flex h-[18px] items-center gap-0.5 rounded-full bg-ink px-1.5 text-[10px] leading-none font-semibold whitespace-nowrap text-white ring-2 ring-white"
       >
-        {status === "crew_assigned" ? <Wrench className="size-2.5" strokeWidth={2.5} /> : null}
-        {age}
-      </span>
-      {disputed ? (
+        {disputed ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="marker-pulse absolute inset-0 rounded-full border-[3px] border-flag-red"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -inset-[5px] hidden rounded-full border-2 border-flag-red/35 motion-reduce:block"
+            />
+          </>
+        ) : null}
         <span
           aria-hidden="true"
-          className="absolute -top-1 -right-1 inline-flex size-[18px] items-center justify-center rounded-full bg-flag-red text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
+          className="marker-gloss absolute inset-0 flex items-center justify-center rounded-full shadow-float"
         >
-          !
+          {iconFailed ? (
+            <Icon className={cn("text-ink", selected ? "size-6" : "size-5")} strokeWidth={2} />
+          ) : (
+            <img
+              src={`/icons/${category}.png`}
+              alt=""
+              draggable={false}
+              onError={() => setIconFailed(true)}
+              className={cn(
+                "object-contain transition-[width,height] duration-[180ms]",
+                selected ? "size-9" : "size-7",
+              )}
+            />
+          )}
         </span>
-      ) : null}
-    </button>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-0 rounded-full",
+            selected ? "border-4" : "border-[3px]",
+            hazard ? "border-dashed border-flag-blue" : RING[status],
+          )}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute -right-2 -bottom-1 inline-flex h-[18px] items-center gap-0.5 rounded-full bg-ink px-1.5 text-[10px] leading-none font-semibold whitespace-nowrap text-white ring-2 ring-white"
+        >
+          {status === "crew_assigned" ? <Wrench className="size-2.5" strokeWidth={2.5} /> : null}
+          {age}
+        </span>
+        {disputed ? (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1 -right-1 inline-flex size-[18px] items-center justify-center rounded-full bg-flag-red text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
+          >
+            !
+          </span>
+        ) : null}
+        {urgent ? (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -left-1.5 inline-flex size-[20px] items-center justify-center rounded-full bg-flag-red text-white ring-2 ring-white"
+          >
+            <Flag className="size-3" strokeWidth={2.75} />
+          </span>
+        ) : null}
+        <span className="sr-only">{urgent ? "Urgent" : ""}</span>
+      </button>
+    </motion.span>
   );
 }

@@ -1,76 +1,38 @@
 /**
- * The ward's 2027 plan: which blocks are funded and whether the plan is published.
- * Shared by the console and the resident app through localStorage (same browser in the demo),
- * until the work_orders and ward_budgets tables exist.
+ * Compatibility layer over src/lib/plan-store.ts (the 2027 plan "cart"). Older call sites use
+ * these names; new code should use usePlan / addToPlan / scheduledForMarker directly.
+ *
+ * For residents, a block counts as scheduled only once its plan item is PUBLISHED, so `funded`
+ * here lists published items (residents never see in-progress planning or dollars).
  */
-import { useSyncExternalStore } from "react";
-import { blockForMarker, type Block } from "./ward";
+import { useMemo } from "react";
+import { addToPlan, clearPlan, removeFromPlan, usePlan, type PlanItem } from "./plan-store";
+import { BLOCKS, blockForMarker, type Block } from "./ward";
 
 export type FundedOrder = { blockId: string; amount: number; quantities: Record<string, number> };
 export type WardPlan = { funded: FundedOrder[]; published: boolean };
 
-const KEY = "fix311.wardPlan.v1";
-const EMPTY: WardPlan = { funded: [], published: false };
-let cache: WardPlan | null = null;
-const listeners = new Set<() => void>();
+const toOrder = (i: PlanItem): FundedOrder => ({ blockId: i.blockId, amount: i.amount, quantities: i.quantities });
 
-function read(): WardPlan {
-  if (cache) return cache;
-  try {
-    cache = { ...EMPTY, ...(JSON.parse(window.localStorage.getItem(KEY) ?? "null") ?? {}) } as WardPlan;
-  } catch {
-    cache = EMPTY;
-  }
-  return cache;
-}
-
-function write(next: WardPlan) {
-  cache = next;
-  window.localStorage.setItem(KEY, JSON.stringify(next));
-  listeners.forEach((l) => l());
+export function useWardPlan(): WardPlan {
+  const plan = usePlan();
+  return useMemo(() => {
+    const published = plan.items.filter((i) => i.status === "published");
+    return { funded: published.map(toOrder), published: published.length > 0 };
+  }, [plan]);
 }
 
 export function fundBlock(order: FundedOrder) {
-  const p = read();
-  write({ ...p, funded: [...p.funded.filter((f) => f.blockId !== order.blockId), order] });
+  addToPlan({ ...order, month: BLOCKS.find((b) => b.id === order.blockId)?.draft.month ?? "2027", variant: "full" });
 }
 export function unfundBlock(blockId: string) {
-  const p = read();
-  write({ ...p, funded: p.funded.filter((f) => f.blockId !== blockId) });
-}
-export function setPublished(published: boolean) {
-  write({ ...read(), published });
+  removeFromPlan(blockId);
 }
 export function resetPlan() {
-  write(EMPTY);
+  clearPlan();
 }
 
-export function useWardPlan(): WardPlan {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      // Keep two tabs (console + resident) in sync during the demo.
-      const onStorage = (e: StorageEvent) => {
-        if (e.key === KEY) {
-          cache = null;
-          l();
-        }
-      };
-      window.addEventListener("storage", onStorage);
-      return () => {
-        listeners.delete(l);
-        window.removeEventListener("storage", onStorage);
-      };
-    },
-    read,
-    () => EMPTY,
-  );
-}
-
-/**
- * The funded block a resident report belongs to, if any. Funding alone schedules the repair
- * for residents (no separate publish step). Residents see the month and treatment, never dollars.
- */
+/** The published block a resident report belongs to, if any (status only, never dollars). */
 export function scheduledBlockFor(plan: WardPlan, markerId: string): Block | undefined {
   const block = blockForMarker(markerId);
   return block && plan.funded.some((f) => f.blockId === block.id) ? block : undefined;

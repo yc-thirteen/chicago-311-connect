@@ -5,9 +5,13 @@ import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DEMO_POINT } from "@/lib/config";
-import { NEIGHBORS, YOU } from "@/lib/demo-content";
+import { HYDE_PARK_MARKERS, NEIGHBORS, YOU } from "@/lib/demo-content";
 import { REPORT_CATEGORIES, type ReportCategory } from "@/lib/report-categories";
-import { addMyReport, simulatedSrNumber } from "@/lib/my-reports";
+import { addPlusOne, submitReport, useReports } from "@/lib/reports-store";
+import { recordAiCall } from "@/lib/ai/client";
+import type { AiCallInfo } from "@/lib/ai/models";
+import { findDuplicate, intakeToCategory, readPhoto } from "@/components/fix311/live-intake";
+import { distanceM } from "@/lib/geo";
 import { Viewfinder } from "@/components/fix311/Viewfinder";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { AiFieldReveal } from "@/components/fix311/AiFieldReveal";
@@ -31,27 +35,63 @@ export const Route = createFileRoute("/resident/report")({
 });
 
 type Step = "what" | "review" | "sent";
-type Result = { id: string; sr: string; kind: "new" | "plus_one"; neighbors: number };
+type Result = {
+  id: string;
+  sr: string;
+  kind: "new" | "plus_one";
+  neighbors: number;
+  address: string;
+};
 
-// The pothole tile's duplicate is the S Woodlawn pothole already on the map (demo marker m1).
+// The pothole tile's duplicate is the hero report already on the map (demo marker m1,
+// S Woodlawn Ave & E 58th St). Its address and SR number come from the data.
 const DUPLICATE_PARENT = "m1";
+const HERO = HYDE_PARK_MARKERS.find((m) => m.id === DUPLICATE_PARENT)!;
 const DUPLICATE_SR = "SR26-04417390";
 const ANALYZE_MS = 900; // cached result; the live call (≤ 8 s, SPEC §12) replaces this later
 
 /** Silent location (SPEC §4.1). Uses the phone's position only if it's near the demo area. */
 // Where a brand-new demo report goes when there's no nearby GPS fix: an open spot west of the
 // demo pothole, so the two markers don't stack.
-const DEMO_NEW_SPOT = { lat: 41.7908, lng: -87.6, address: "S Ellis Ave & E 57th St", gps: false };
+const DEMO_NEW_SPOT = {
+  lat: 41.79146,
+  lng: -87.6014,
+  address: "S Ellis Ave & E 57th St",
+  gps: false,
+};
+
+/**
+ * Scroll the flow back to the top. Inside the desktop phone frame the page doesn't scroll, the
+ * frame's screen does, so scroll the nearest scrollable ancestor; fall back to the window.
+ */
+function scrollFlowToTop(from: HTMLElement | null) {
+  let el = from?.parentElement ?? null;
+  while (el) {
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) {
+      el.scrollTo({ top: 0 });
+      return;
+    }
+    el = el.parentElement;
+  }
+  window.scrollTo({ top: 0 });
+}
 
 function useReportLocation() {
-  const [pos, setPos] = useState<{ lat: number; lng: number; address: string; gps: boolean }>(DEMO_NEW_SPOT);
+  const [pos, setPos] = useState<{ lat: number; lng: number; address: string; gps: boolean }>(
+    DEMO_NEW_SPOT,
+  );
   useEffect(() => {
     if (!("geolocation" in navigator)) return;
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const dLat = (p.coords.latitude - DEMO_POINT.lat) * 111_000;
-        const dLng = (p.coords.longitude - DEMO_POINT.lng) * 83_000;
-        if (Math.hypot(dLat, dLng) < 1500) setPos({ lat: p.coords.latitude, lng: p.coords.longitude, address: "Your location", gps: true });
+        if (distanceM({ lat: p.coords.latitude, lng: p.coords.longitude }, DEMO_POINT) < 1500)
+          setPos({
+            lat: p.coords.latitude,
+            lng: p.coords.longitude,
+            address: "Your location",
+            gps: true,
+          });
       },
       () => {},
       { enableHighAccuracy: true, timeout: 5000, maximumAge: 60_000 },
@@ -65,7 +105,14 @@ function Dots({ step }: { step: Step }) {
   return (
     <span className="flex items-center gap-1.5" role="img" aria-label={`Step ${i + 1} of 3`}>
       {[0, 1, 2].map((d) => (
-        <span key={d} className={cn("h-1.5 rounded-full transition-all duration-300", d === i ? "w-5 bg-ink" : "w-1.5 bg-hairline", d < i && "bg-ink/40")} />
+        <span
+          key={d}
+          className={cn(
+            "h-1.5 rounded-full transition-all duration-300",
+            d === i ? "w-5 bg-ink" : "w-1.5 bg-hairline",
+            d < i && "bg-ink/40",
+          )}
+        />
       ))}
     </span>
   );
@@ -77,60 +124,146 @@ function ReportFlow() {
   const [photoUrl, setPhotoUrl] = useState<string | undefined>();
   const [ready, setReady] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  // Live AI read of the resident's own photo (one call per report; tiles and +1s make none).
+  const [reading, setReading] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
+  const [parent, setParent] = useState<{
+    id: string;
+    neighbors: number;
+    address: string;
+    sr: string;
+  } | null>(null);
+  const aiCall = useRef<AiCallInfo | null>(null);
+  // Bumped on every new pick/photo/back so a late AI answer can't pull the user forward again.
+  const run = useRef(0);
+  const reports = useReports();
   const pos = useReportLocation();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const mainRef = useRef<HTMLElement>(null);
 
-  useEffect(() => () => {
-    clearTimeout(timer.current);
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-  }, [photoUrl]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+    },
+    [photoUrl],
+  );
 
   const pick = (c: ReportCategory) => {
+    run.current++;
+    setReading(false);
     setCat(c);
+    // Demo tiles: cached result, instant, no AI call. The pothole tile duplicates the hero (m1).
+    setParent(
+      c.duplicates > 0
+        ? { id: DUPLICATE_PARENT, neighbors: c.duplicates, address: HERO.address, sr: DUPLICATE_SR }
+        : null,
+    );
+    setReadFailed(false);
     setReady(false);
     setStep("review");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setReady(true), ANALYZE_MS);
-    window.scrollTo({ top: 0 });
+    scrollFlowToTop(mainRef.current);
+  };
+
+  /** The resident's own photo: downscale, one analyze-photo call, map to fields; else pick a tile. */
+  const onPhoto = async (file: File) => {
+    const mine = ++run.current;
+    setPhotoUrl(URL.createObjectURL(file));
+    setReadFailed(false);
+    setReading(true);
+    setReady(false);
+    setCat({
+      ...REPORT_CATEGORIES[0]!,
+      key: "pothole",
+      fields: REPORT_CATEGORIES[0]!.fields,
+      duplicates: 0,
+    });
+    setStep("review");
+    scrollFlowToTop(mainRef.current);
+    const live = await readPhoto(file, pos);
+    if (mine !== run.current) return;
+    aiCall.current = live.call;
+    setReading(false);
+    if (!live.ok) {
+      setCat(null);
+      setStep("what");
+      setReadFailed(true);
+      return;
+    }
+    const c = intakeToCategory(live.result, pos.address);
+    const dup = findDuplicate(c.key, pos, reports);
+    setParent(
+      dup
+        ? {
+            id: dup.id,
+            neighbors: dup.neighbors,
+            address: dup.address,
+            sr: dup.srNumber ?? (dup.id === DUPLICATE_PARENT ? DUPLICATE_SR : ""),
+          }
+        : null,
+    );
+    setCat({ ...c, duplicates: dup ? dup.neighbors : 0 });
+    setReady(true);
   };
 
   const submit = () => {
     if (!cat) return;
-    const isPlusOne = cat.duplicates > 0;
-    const id = crypto.randomUUID();
-    const sr = isPlusOne ? DUPLICATE_SR : simulatedSrNumber();
-    const neighbors = isPlusOne ? cat.duplicates + 1 : 0;
-    addMyReport({
-      id,
-      kind: isPlusOne ? "plus_one" : "new",
-      ...(isPlusOne ? { parentId: DUPLICATE_PARENT } : {}),
-      category: cat.key,
-      title: cat.title,
-      address: isPlusOne ? "S Woodlawn Ave & E 58th St" : pos.address,
-      lat: isPlusOne ? DEMO_POINT.lat : pos.lat,
-      lng: isPlusOne ? DEMO_POINT.lng : pos.lng,
-      srNumber: sr,
-      neighbors,
-      createdAt: Date.now(),
-      ...(cat.hazard ? { hazard: true } : {}),
-    });
-    setResult({ id: isPlusOne ? DUPLICATE_PARENT : id, sr, kind: isPlusOne ? "plus_one" : "new", neighbors });
+    if (parent) {
+      // Joining an existing report: a +1, never an AI call (SPEC §12.1).
+      addPlusOne(parent.id);
+      // If the resident's photo was read on the way here, that one call counts toward this report.
+      recordAiCall(parent.id, aiCall.current);
+      setResult({
+        id: parent.id,
+        sr: parent.sr,
+        kind: "plus_one",
+        neighbors: parent.neighbors + 1,
+        address: parent.address,
+      });
+    } else {
+      const r = submitReport({
+        category: cat.key,
+        title: cat.title,
+        address: pos.address,
+        lat: pos.lat,
+        lng: pos.lng,
+        ...(cat.hazard ? { hazard: true } : {}),
+      });
+      recordAiCall(r.id, aiCall.current);
+      setResult({ id: r.id, sr: r.srNumber ?? "", kind: "new", neighbors: 0, address: r.address });
+    }
     setStep("sent");
-    window.scrollTo({ top: 0 });
+    scrollFlowToTop(mainRef.current);
   };
 
   const reset = () => {
+    run.current++;
+    aiCall.current = null;
     setStep("what");
     setCat(null);
+    setParent(null);
+    setReading(false);
+    setReadFailed(false);
     setPhotoUrl(undefined);
     setResult(null);
   };
 
   return (
-    <main className="flex min-h-dvh flex-1 flex-col">
+    <main ref={mainRef} className="flex min-h-dvh flex-1 flex-col md:min-h-full">
       <div className="flex h-14 shrink-0 items-center justify-between px-2">
         {step === "review" ? (
-          <Button variant="ghost" size="icon" aria-label="Back" onClick={() => setStep("what")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Back"
+            onClick={() => {
+              run.current++;
+              setReading(false);
+              setStep("what");
+            }}
+          >
             <ArrowLeft />
           </Button>
         ) : (
@@ -159,12 +292,22 @@ function ReportFlow() {
               {photoUrl ? "What is it?" : "What's wrong?"}
             </h1>
             <Viewfinder
-              className="mt-4 h-[34dvh] min-h-[220px]"
+              className="mt-4 h-[34dvh] min-h-[220px] md:h-[280px]"
               preview={photoUrl}
-              onPhoto={(f) => setPhotoUrl(URL.createObjectURL(f))}
+              onPhoto={(f) => void onPhoto(f)}
             />
+            {readFailed ? (
+              <p
+                role="status"
+                className="mt-4 rounded-card bg-muted px-3.5 py-2.5 text-body-strong text-ink"
+              >
+                Couldn't read the photo. Pick what you see.
+              </p>
+            ) : null}
             <div className="mt-5 flex items-center justify-between gap-2">
-              <p className="text-caption font-semibold text-steel">{photoUrl ? "Pick what you see" : "Or tap one"}</p>
+              <p className="text-caption font-semibold text-steel">
+                {photoUrl ? "Pick what you see" : "Or tap one"}
+              </p>
               <HonestyTag kind="simulated" />
             </div>
             <ul className="mt-2 grid grid-cols-3 gap-2.5">
@@ -174,10 +317,19 @@ function ReportFlow() {
                     type="button"
                     onClick={() => pick(c)}
                     aria-label={c.label}
-                    className={cn("group block w-full rounded-tile text-left", photoUrl && "ring-2 ring-lake/0 hover:ring-lake/40")}
+                    className={cn(
+                      "group block w-full rounded-tile text-left",
+                      photoUrl && "ring-2 ring-lake/0 hover:ring-lake/40",
+                    )}
                   >
-                    <DemoPhoto photo={c.photo} showLabel={false} className="aspect-square w-full rounded-tile" />
-                    <span className="mt-1.5 block text-caption font-semibold text-ink">{c.label}</span>
+                    <DemoPhoto
+                      photo={c.photo}
+                      showLabel={false}
+                      className="aspect-square w-full rounded-tile"
+                    />
+                    <span className="mt-1.5 block text-caption font-semibold text-ink">
+                      {c.label}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -203,14 +355,27 @@ function ReportFlow() {
                 </h1>
                 <HonestyTag kind="simulated" />
               </div>
-              <AiFieldReveal key={cat.key} fields={cat.fields} ready={ready} className="mt-3" />
+              <AiFieldReveal
+                key={`${cat.key}-${photoUrl ?? "tile"}-${reading ? "r" : "d"}`}
+                fields={cat.fields}
+                ready={ready}
+                className="mt-3"
+              />
+              {reading ? <p className="mt-3 text-caption text-steel">Reading your photo…</p> : null}
             </div>
 
             <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] border-t border-hairline bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {cat.duplicates > 0 ? (
                 <div className="mb-3 flex items-center gap-3 rounded-card bg-marigold-tint px-3 py-2.5">
-                  <NeighborStack people={NEIGHBORS.slice(0, cat.duplicates)} total={cat.duplicates} size={28} sentence={false} />
-                  <p className="text-body-strong leading-tight text-balance text-ink">{cat.duplicates} neighbors already reported this</p>
+                  <NeighborStack
+                    people={NEIGHBORS.slice(0, cat.duplicates)}
+                    total={cat.duplicates}
+                    size={28}
+                    sentence={false}
+                  />
+                  <p className="text-body-strong leading-tight text-balance text-ink">
+                    {cat.duplicates} neighbors already reported this
+                  </p>
                 </div>
               ) : null}
               <Button size="lg" onClick={submit} disabled={!ready}>
@@ -243,7 +408,12 @@ function ReportFlow() {
 
             {result.kind === "plus_one" ? (
               <div className="mt-6 flex justify-center">
-                <NeighborStack people={[...NEIGHBORS.slice(0, cat.duplicates), YOU]} total={result.neighbors} size={34} sentence={false} />
+                <NeighborStack
+                  people={[...NEIGHBORS.slice(0, cat.duplicates), YOU]}
+                  total={result.neighbors}
+                  size={34}
+                  sentence={false}
+                />
               </div>
             ) : null}
 

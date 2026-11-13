@@ -11,11 +11,14 @@ export function BeforeAfter({
   before = "potholeBefore",
   after = "potholeAfter",
   disputed = false,
+  afterLabel,
   className,
 }: {
   before?: DemoPhotoKey | undefined;
   after?: DemoPhotoKey | undefined;
   disputed?: boolean | undefined;
+  /** Override the right-hand tag (e.g. "City says done" before neighbors confirm). */
+  afterLabel?: string | undefined;
   className?: string | undefined;
 }) {
   const [pos, setPos] = useState(50);
@@ -31,7 +34,10 @@ export function BeforeAfter({
   return (
     <div
       ref={box}
-      className={cn("relative aspect-[4/3] touch-none overflow-hidden rounded-card select-none", className)}
+      className={cn(
+        "relative aspect-[4/3] touch-none overflow-hidden rounded-card select-none",
+        className,
+      )}
       onPointerDown={(e) => {
         dragging.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -41,9 +47,20 @@ export function BeforeAfter({
       onPointerUp={() => (dragging.current = false)}
       onPointerCancel={() => (dragging.current = false)}
     >
-      <DemoPhoto photo={after} tone="light" showLabel={false} className="absolute inset-0 size-full" draggable={false} />
+      <DemoPhoto
+        photo={after}
+        tone="light"
+        showLabel={false}
+        className="absolute inset-0 size-full"
+        draggable={false}
+      />
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
-        <DemoPhoto photo={before} showLabel={false} className="absolute inset-0 size-full" draggable={false} />
+        <DemoPhoto
+          photo={before}
+          showLabel={false}
+          className="absolute inset-0 size-full"
+          draggable={false}
+        />
       </div>
 
       <span className="absolute bottom-3 left-3 rounded-chip bg-white/95 px-2 py-1 text-caption font-semibold text-ink">
@@ -55,10 +72,14 @@ export function BeforeAfter({
           disputed ? "bg-flag-red text-white" : "bg-white/95 text-ink",
         )}
       >
-        {disputed ? "Still broken" : "Confirmed by neighbors"}
+        {disputed ? "Still broken" : (afterLabel ?? "Confirmed by neighbors")}
       </span>
 
-      <div aria-hidden="true" className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white" style={{ left: `${pos}%` }} />
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white"
+        style={{ left: `${pos}%` }}
+      />
       <div
         role="slider"
         tabIndex={0}
@@ -74,7 +95,14 @@ export function BeforeAfter({
         style={{ left: `${pos}%` }}
       >
         <svg viewBox="0 0 24 24" className="size-5 text-ink" aria-hidden="true">
-          <path d="M9 6l-5 6 5 6M15 6l5 6-5 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M9 6l-5 6 5 6M15 6l5 6-5 6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </div>
     </div>

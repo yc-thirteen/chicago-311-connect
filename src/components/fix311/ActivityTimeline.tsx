@@ -1,4 +1,14 @@
-import { AlertTriangle, Check, CheckCheck, Flag, Landmark, Users, Wrench, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCheck,
+  Flag,
+  Landmark,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NEIGHBORS } from "@/lib/demo-content";
 import { Button } from "@/components/ui/button";
@@ -11,16 +21,37 @@ type Audience = "resident" | "city";
 
 function Node({ icon: Icon, className }: { icon: LucideIcon; className: string }) {
   return (
-    <span className={cn("relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-full", className)} aria-hidden="true">
+    <span
+      className={cn(
+        "relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-full",
+        className,
+      )}
+      aria-hidden="true"
+    >
       <Icon className="size-3.5" strokeWidth={2.5} />
     </span>
   );
 }
 
-function Step({ icon, node, last, children }: { icon: LucideIcon; node: string; last?: boolean; children: React.ReactNode }) {
+function Step({
+  icon,
+  node,
+  last,
+  children,
+}: {
+  icon: LucideIcon;
+  node: string;
+  last?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
-      {!last ? <span aria-hidden="true" className="absolute top-7 bottom-0 left-[13px] w-0.5 bg-hairline" /> : null}
+      {!last ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-7 bottom-0 left-[13px] w-0.5 bg-hairline"
+        />
+      ) : null}
       <Node icon={icon} className={node} />
       <div className="min-w-0 flex-1 pt-0.5">{children}</div>
     </li>
@@ -49,6 +80,9 @@ export function ActivityTimeline({
   className?: string | undefined;
 }) {
   const maya = NEIGHBORS[0]!;
+  // Staff replies typed in the console: local and Simulated (no AI, no real message sent).
+  const [replies, setReplies] = useState<string[]>([]);
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className={className}>
       {showTitle ? (
@@ -67,7 +101,11 @@ export function ActivityTimeline({
               </p>
               <p className="text-caption text-steel">Tue, Oct 20, 7:42 am</p>
             </div>
-            <DemoPhoto photo="potholeBefore" showLabel={false} className="size-14 shrink-0 rounded-tile" />
+            <DemoPhoto
+              photo="potholeBefore"
+              showLabel={false}
+              className="size-14 shrink-0 rounded-tile"
+            />
           </div>
         </Step>
 
@@ -85,7 +123,10 @@ export function ActivityTimeline({
         </Step>
 
         <Step icon={Landmark} node="bg-lake text-white">
-          <CityReply time="Mon, Oct 26" message="Thanks, everyone. CDOT has this on the patch list." />
+          <CityReply
+            time="Mon, Oct 26"
+            message="Thanks, everyone. CDOT has this on the patch list."
+          />
         </Step>
 
         <Step icon={Check} node="bg-flag-blue text-ink">
@@ -108,24 +149,33 @@ export function ActivityTimeline({
             <Step icon={Landmark} node="bg-lake text-white">
               <CityReply
                 time="Today"
-                message={`We funded a full fix for this block. The crew is scheduled for ${scheduled.month}. Thanks for the photos.`}
+                message={`Your ward scheduled this repair for ${scheduled.month}.`}
               />
             </Step>
             <Step icon={Wrench} node="bg-ink text-white">
               <p className="text-body-strong text-ink">{scheduled.treatment} scheduled</p>
               <p className="text-caption text-steel">
-                {scheduled.month}, {scheduled.daysOnSite} {scheduled.daysOnSite === 1 ? "day" : "days"} on site
+                {scheduled.month}, {scheduled.daysOnSite}{" "}
+                {scheduled.daysOnSite === 1 ? "day" : "days"} on site
               </p>
             </Step>
           </>
         ) : null}
+
+        {replies.map((text, i) => (
+          <Step key={i} icon={Landmark} node="bg-lake text-white">
+            <CityReply time="Just now" message={text} />
+          </Step>
+        ))}
 
         <Step icon={CheckCheck} node="bg-white text-steel ring-2 ring-hairline ring-inset" last>
           {audience === "resident" ? (
             scheduled ? (
               <>
                 <p className="text-body-strong text-ink">Neighbors confirm the fix</p>
-                <p className="text-caption text-steel">We'll ask you for a photo after {scheduled.month}</p>
+                <p className="text-caption text-steel">
+                  We'll ask you for a photo after {scheduled.month}
+                </p>
               </>
             ) : (
               <>
@@ -135,13 +185,52 @@ export function ActivityTimeline({
             )
           ) : (
             <>
-              <p className="text-body-strong text-ink">{scheduled ? "Neighbors confirm the fix" : "Waiting on the ward office"}</p>
-              <p className="text-caption text-steel">
-                {scheduled ? `8 neighbors get a photo check after ${scheduled.month}` : "8 neighbors asked for a lasting fix"}
+              <p className="text-body-strong text-ink">
+                {scheduled ? "Neighbors confirm the fix" : "Waiting on the ward office"}
               </p>
-              <div className="mt-2.5 flex gap-2">
-                <Button>Reply to 8 neighbors</Button>
-              </div>
+              <p className="text-caption text-steel">
+                {scheduled
+                  ? `8 neighbors get a photo check after ${scheduled.month}`
+                  : "8 neighbors asked for a lasting fix"}
+              </p>
+              {draft === null ? (
+                <div className="mt-2.5 flex gap-2">
+                  <Button
+                    onClick={() =>
+                      setDraft("Thanks for the photos. We're looking at a full fix for this block.")
+                    }
+                  >
+                    Reply to 8 neighbors
+                  </Button>
+                </div>
+              ) : (
+                <form
+                  className="mt-2.5 space-y-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (draft.trim()) setReplies((r) => [...r, draft.trim()]);
+                    setDraft(null);
+                  }}
+                >
+                  <label htmlFor="ward-reply" className="sr-only">
+                    Reply to 8 neighbors
+                  </label>
+                  <textarea
+                    id="ward-reply"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-input border border-hairline bg-white px-3 py-2 text-body text-ink"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button type="submit">Send reply</Button>
+                    <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+                      Cancel
+                    </Button>
+                    <HonestyTag kind="simulated" className="ml-auto" />
+                  </div>
+                </form>
+              )}
             </>
           )}
         </Step>

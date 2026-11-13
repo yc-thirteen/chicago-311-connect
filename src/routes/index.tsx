@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HYDE_PARK_MARKERS } from "@/lib/demo-content";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { ImpactFlow } from "@/components/fix311/ImpactFlow";
@@ -13,9 +12,17 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Fix311 — Fix your street with your neighbors" },
-      { name: "description", content: "Report a problem with one photo. Neighbors back it up. Your ward office sees it all on one map." },
+      {
+        name: "description",
+        content:
+          "Report a problem with one photo. Neighbors back it up. Your ward office sees it all on one map.",
+      },
       { property: "og:title", content: "Fix311 — Fix your street with your neighbors" },
-      { property: "og:description", content: "Report a problem with one photo. Neighbors back it up. Your ward office sees it all on one map." },
+      {
+        property: "og:description",
+        content:
+          "Report a problem with one photo. Neighbors back it up. Your ward office sees it all on one map.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -41,7 +48,9 @@ function CityChip() {
       <span className="inline-flex h-8 items-center rounded-chip bg-white px-3 text-caption font-semibold text-ink ring-1 ring-hairline ring-inset">
         Chicago
       </span>
-      <span className="inline-flex h-6 items-center rounded-chip bg-sky px-2 text-[11px] font-semibold text-lake">Pilot</span>
+      <span className="inline-flex h-6 items-center rounded-chip bg-sky px-2 text-[11px] font-semibold text-lake">
+        Pilot
+      </span>
     </span>
   );
 }
@@ -62,12 +71,18 @@ function Landing() {
         </div>
 
         <div className="relative px-4 lg:min-h-0 lg:flex-1 lg:px-10">
-          <DemoPhoto photo="landingResident" className="h-[27dvh] min-h-[180px] w-full rounded-card object-[50%_62%] lg:h-full" />
+          <DemoPhoto
+            photo="landingResident"
+            className="h-[27dvh] min-h-[180px] w-full rounded-card object-[50%_62%] lg:h-full"
+          />
           <HonestyTag kind="simulated" className="absolute top-3 right-7 lg:right-13" />
         </div>
 
         <div className="px-4 pt-5 pb-5 lg:px-10 lg:pt-8 lg:pb-10">
-          <h1 id="resident-h" className="max-w-[18ch] text-title-1 text-balance text-ink lg:text-display">
+          <h1
+            id="resident-h"
+            className="max-w-[18ch] text-title-1 text-balance text-ink lg:text-display"
+          >
             Fix your street with your neighbors.
           </h1>
           <ImpactFlow play={play} className="mt-5 max-w-[460px]" />
@@ -83,7 +98,10 @@ function Landing() {
 
       {/* City door: a separate staff product. Light canvas, ink header strip, a preview of the
           console map with markers only. No dollar figures on the landing page (SPEC §3). */}
-      <section aria-labelledby="city-h" className="theme-city flex flex-col px-4 pb-6 lg:min-h-0 lg:px-0 lg:pb-0">
+      <section
+        aria-labelledby="city-h"
+        className="theme-city flex flex-col px-4 pb-6 lg:min-h-0 lg:px-0 lg:pb-0"
+      >
         <div className="overflow-hidden rounded-card ring-1 ring-hairline ring-inset lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:rounded-none lg:ring-0">
           <div className="on-ink flex h-11 shrink-0 items-center gap-2 bg-ink px-4 text-white lg:h-14 lg:px-10">
             <ChicagoStar className="size-4 text-flag-red" />
@@ -92,7 +110,7 @@ function Landing() {
             </span>
           </div>
           <div className="relative hidden lg:block lg:min-h-0 lg:flex-1" inert aria-hidden="true">
-            <ReportMap className="size-full" markers={HYDE_PARK_MARKERS} interactive={false} />
+            <ReportMap mode="city" className="size-full" interactive={false} legend={false} />
           </div>
           <div className="bg-card px-4 py-4 lg:px-10 lg:py-8">
             <h2 id="city-h" className="text-title-2 text-ink lg:text-title-1">

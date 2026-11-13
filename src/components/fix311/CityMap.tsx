@@ -1,19 +1,42 @@
-import { lazy, Suspense, type ComponentProps } from "react";
-import { ClientOnly } from "@tanstack/react-router";
-import { cn } from "@/lib/utils";
+import type { DemoMarker } from "@/lib/demo-content";
+import { ReportMap } from "./ReportMap";
 
-const Inner = lazy(() => import("./CityMapInner"));
-
-/** Ward map with the block density layer. Client-only (maplibre needs the browser). */
-export function CityMap({ className, ...props }: ComponentProps<typeof Inner> & { className?: string }) {
-  const fallback = <div className="size-full animate-pulse bg-[#E9EEF2]" aria-label="Loading map" />;
+/**
+ * Thin compatibility wrapper: the console now uses the shared `<ReportMap mode="city">`.
+ * Kept so older imports keep working; new code should use ReportMap directly.
+ */
+export function CityMap({
+  className,
+  markers,
+  selectedBlock,
+  onSelectBlock,
+  fundedIds,
+  afterPlan,
+  selectedMarker,
+  onSelectMarker,
+}: {
+  className?: string | undefined;
+  markers?: DemoMarker[] | undefined;
+  selectedBlock: string | null;
+  onSelectBlock: (id: string | null) => void;
+  fundedIds: string[];
+  afterPlan: boolean;
+  selectedMarker?: string | null | undefined;
+  onSelectMarker?: ((id: string) => void) | undefined;
+}) {
   return (
-    <div className={cn("relative isolate overflow-hidden", className)}>
-      <ClientOnly fallback={fallback}>
-        <Suspense fallback={fallback}>
-          <Inner {...props} />
-        </Suspense>
-      </ClientOnly>
-    </div>
+    <ReportMap
+      mode="city"
+      className={className}
+      // The old API passed a filtered seed list; read live reports instead and keep its filter.
+      categories={markers ? [...new Set(markers.map((m) => m.category))] : undefined}
+      selectedBlockId={selectedBlock}
+      onSelectBlock={onSelectBlock}
+      planBlockIds={fundedIds}
+      afterPlan={afterPlan}
+      selectedReportId={selectedMarker}
+      onSelectReport={onSelectMarker}
+      flyToId={selectedBlock}
+    />
   );
 }
