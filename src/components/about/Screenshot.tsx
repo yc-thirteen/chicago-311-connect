@@ -1,31 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export type ShotAspect = "phone" | "desktop";
+export type ShotAspect = "phone" | "panel" | "desktop";
 
 /**
- * Resident shots are the 390×844 phone screen (780×1688 WebP at 2x); console shots are 16:10
- * crops at 2x, saved at 1600×1000, so one ratio fits every file in its frame.
+ * Resident shots are the 390×844 phone screen (780×1688 WebP at 2x). Console "panel" shots are
+ * one 440 px side panel cropped to 440×640 (880×1280 WebP at 2x), so they show near their real
+ * size and stay legible in a narrow tile. "desktop" is a full 16:10 console window.
  */
-const RATIO: Record<ShotAspect, string> = { phone: "390 / 844", desktop: "1440 / 900" };
+const RATIO: Record<ShotAspect, string> = { phone: "390 / 844", panel: "440 / 640", desktop: "1440 / 900" };
 
 /**
  * The frame for a shot: the explicit `aspect` from about.ts, else a guess from the path
- * (anything named for the console is a desktop shot).
+ * (console panels and windows are named for what they show).
  */
 export function aspectOf(item: {
   screenshot: string;
   aspect?: ShotAspect | undefined;
 }): ShotAspect {
   if (item.aspect) return item.aspect;
-  return /city|console|schedule|priority|block|work-order/i.test(item.screenshot)
-    ? "desktop"
-    : "phone";
+  if (/schedule|priority|work-order/i.test(item.screenshot)) return "panel";
+  return /city|console|block/i.test(item.screenshot) ? "desktop" : "phone";
 }
 
 /**
  * A real app screenshot in a quiet device frame: phone shots get the ink bezel the resident
- * desktop frame uses; desktop shots get a hairline window. When the file is missing or fails to
+ * desktop frame uses; panel and desktop shots get a hairline window. When the file is missing or fails to
  * load, the whole frame is removed (never a placeholder): the card keeps only its caption.
  */
 export function Screenshot({

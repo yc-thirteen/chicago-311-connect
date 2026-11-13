@@ -27,7 +27,9 @@ export type Figure = {
   note?: string | undefined;
 };
 
-export type ShotAspect = "phone" | "desktop";
+/** phone = 390×844 resident screen; panel = a 440×640 crop of one Government Console side panel;
+ *  desktop = a 16:10 console window. */
+export type ShotAspect = "phone" | "panel" | "desktop";
 export type Feature = { caption: string; screenshot: string; alt: string; aspect?: ShotAspect | undefined };
 
 /** Lucide icon names used by the About page (mapped to components in src/components/about/icons.ts). */
@@ -85,6 +87,8 @@ export type Phase = {
   /** City counts at the start and end of the phase, e.g. "24 → 60". */
   cities: string;
   title: string;
+  /** Named cities of the phase, derived from EXPANSION_CITIES (never hand-typed). */
+  examples?: string | undefined;
   body: string;
   sources?: Source[] | undefined;
 };
@@ -340,6 +344,31 @@ export function fmtUsd(n: number, compact = false) {
 /* Expansion (one list for the Market timeline, the map and the console CitySwitcher)          */
 /* ------------------------------------------------------------------------------------------ */
 
+// Populations: Census Vintage 2024 (SUB-EST2024, POPESTIMATE2024, July 1, 2024), read 2026-11-13.
+// Coordinates: approximate city centers (city halls). Illinois picks are mid-size (50K–200K) and
+// spread across the state so they read on a US map; Aurora (180,710), Naperville (153,124) and
+// Joliet (151,837) also qualify but sit on top of Chicago at country scale.
+export const EXPANSION_CITIES: ExpansionCity[] = [
+  { id: "chicago", name: "Chicago", state: "IL", phase: "y1", population: 2_721_308, lat: 41.8837, lng: -87.6319 },
+  { id: "rockford", name: "Rockford", state: "IL", phase: "y23", population: 147_486, lat: 42.2711, lng: -89.094, group: "illinois" },
+  { id: "peoria", name: "Peoria", state: "IL", phase: "y23", population: 111_696, lat: 40.6936, lng: -89.589, group: "illinois" },
+  { id: "springfield-il", name: "Springfield", state: "IL", phase: "y23", population: 112_949, lat: 39.7817, lng: -89.6501, group: "illinois" },
+  { id: "champaign", name: "Champaign", state: "IL", phase: "y23", population: 91_961, lat: 40.1164, lng: -88.2434, group: "illinois" },
+  { id: "minneapolis", name: "Minneapolis", state: "MN", phase: "y45", population: 428_579, lat: 44.9778, lng: -93.265 },
+  { id: "omaha", name: "Omaha", state: "NE", phase: "y45", population: 489_265, lat: 41.2565, lng: -95.9345 },
+  { id: "pittsburgh", name: "Pittsburgh", state: "PA", phase: "y45", population: 307_668, lat: 40.4406, lng: -79.9959 },
+  { id: "nyc", name: "New York", state: "NY", phase: "y67", population: 8_478_072, lat: 40.7128, lng: -74.006 },
+  { id: "la", name: "Los Angeles", state: "CA", phase: "y67", population: 3_878_704, lat: 34.0537, lng: -118.2428 },
+];
+
+
+/** City names of one phase, in list order, joined for copy: "Minneapolis, Omaha and Pittsburgh". */
+export function phaseCityNames(id: PhaseId, opts: { andPeers?: boolean } = {}): string {
+  const names = EXPANSION_CITIES.filter((c) => c.phase === id).map((c) => c.name);
+  if (opts.andPeers) return `${names.join(", ")} and peers`;
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 export const PHASES: Phase[] = [
   {
     id: "y1",
@@ -359,6 +388,7 @@ export const PHASES: Phase[] = [
     color: "#0E6E9E",
     cities: "24 → 60",
     title: "Illinois and other states",
+    examples: `Starting with ${phaseCityNames("y23")}`,
     body: "Mid-size cities and small towns decide faster, and a $10,000 entry price makes a first contract easy.",
   },
   {
@@ -368,6 +398,7 @@ export const PHASES: Phase[] = [
     color: "#2B8FC6",
     cities: "115 → 204",
     title: "More states, first large cities",
+    examples: `Such as ${phaseCityNames("y45")}`,
     body: "Earlier customers become references. We add cities of 200,000 to 500,000 people.",
   },
   {
@@ -376,29 +407,14 @@ export const PHASES: Phase[] = [
     badge: "Years 6–7",
     color: "#5EAAD8",
     cities: "325 → 514",
-    title: "Los Angeles, New York and peers",
+    // Derived from EXPANSION_CITIES so the order matches the map and the CitySwitcher.
+    title: phaseCityNames("y67", { andPeers: true }),
     body: "The most reports and the longest buying process, so we approach them last, with seven years of results.",
   },
 ];
 
 export const phaseOf = (id: PhaseId) => PHASES.find((p) => p.id === id)!;
 
-// Populations: Census Vintage 2024 (SUB-EST2024, POPESTIMATE2024, July 1, 2024), read 2026-11-13.
-// Coordinates: approximate city centers (city halls). Illinois picks are mid-size (50K–200K) and
-// spread across the state so they read on a US map; Aurora (180,710), Naperville (153,124) and
-// Joliet (151,837) also qualify but sit on top of Chicago at country scale.
-export const EXPANSION_CITIES: ExpansionCity[] = [
-  { id: "chicago", name: "Chicago", state: "IL", phase: "y1", population: 2_721_308, lat: 41.8837, lng: -87.6319 },
-  { id: "rockford", name: "Rockford", state: "IL", phase: "y23", population: 147_486, lat: 42.2711, lng: -89.094, group: "illinois" },
-  { id: "peoria", name: "Peoria", state: "IL", phase: "y23", population: 111_696, lat: 40.6936, lng: -89.589, group: "illinois" },
-  { id: "springfield-il", name: "Springfield", state: "IL", phase: "y23", population: 112_949, lat: 39.7817, lng: -89.6501, group: "illinois" },
-  { id: "champaign", name: "Champaign", state: "IL", phase: "y23", population: 91_961, lat: 40.1164, lng: -88.2434, group: "illinois" },
-  { id: "minneapolis", name: "Minneapolis", state: "MN", phase: "y45", population: 428_579, lat: 44.9778, lng: -93.265 },
-  { id: "omaha", name: "Omaha", state: "NE", phase: "y45", population: 489_265, lat: 41.2565, lng: -95.9345 },
-  { id: "pittsburgh", name: "Pittsburgh", state: "PA", phase: "y45", population: 307_668, lat: 40.4406, lng: -79.9959 },
-  { id: "nyc", name: "New York", state: "NY", phase: "y67", population: 8_478_072, lat: 40.7128, lng: -74.006 },
-  { id: "la", name: "Los Angeles", state: "CA", phase: "y67", population: 3_878_704, lat: 34.0537, lng: -118.2428 },
-];
 
 /* ------------------------------------------------------------------------------------------ */
 /* Page content                                                                                */
@@ -452,17 +468,17 @@ export const ABOUT = {
       {
         icon: "camera",
         title: "One photo files the report",
-        body: "AI recognizes the problem, summarizes it, and fills in and submits the City's form.",
+        body: "AI names the problem and fills in the City's form for you.",
         // Not counted: 311.chicago.gov forms load in a JS app we could not read reliably, so no number.
-        why: "Chicago's current 311 process asks many questions per issue, which makes reporting slow.",
+        why: "Chicago's 311 asks many questions per issue, so reporting is slow.",
         note: "Submission is simulated in this demo.",
         ai: true,
       },
       {
         icon: "mic",
         title: "Voice and GPS for drivers",
-        body: "Describe a hazard hands-free. AI files it with the exact location from your phone.",
-        why: "Someone driving can speak but can't type or tap through a form.",
+        body: "Speak the hazard hands-free. AI adds your exact GPS location.",
+        why: "Drivers can speak, but can't type or tap through a form.",
         ai: true,
       },
     ] as Point[],
@@ -470,7 +486,7 @@ export const ABOUT = {
       {
         icon: "calculator",
         title: "Predicts cost and time",
-        body: "AI predicts the cost and crew time of every repair, and improves with each completed job.",
+        body: "AI predicts each repair's cost and crew time, and learns from every job.",
         why: "The City sees the price before it decides, not after the work.",
         ai: true,
       },
@@ -484,7 +500,7 @@ export const ABOUT = {
       {
         icon: "file-text",
         title: "Writes the yearly City Report",
-        body: "AI drafts a yearly report on what residents reported, what got fixed, and what it cost.",
+        body: "AI drafts the yearly report: what was reported, what got fixed, what it cost.",
         why: "Staff review a draft instead of compiling one from scratch.",
         ai: true,
       },
@@ -513,20 +529,20 @@ export const ABOUT = {
     {
       caption: "AI priority queue, ranked by an open formula",
       screenshot: "/about/priority-queue.webp",
-      alt: "Government Console AI Priority Queue: repair projects ranked by an urgency score out of 100 with score bars, Urgent tags, and the AI predicted cost of each.",
-      aspect: "desktop",
+      alt: "Government Console AI Priority Queue: AI auto-select on, 3 projects selected for $947K and 21 crew days, then the top 3 repair projects with score bars (81, 79, 71), Urgent tags and AI predicted cost ranges.",
+      aspect: "panel",
     },
     {
       caption: "Predicted cost and time for every repair",
       screenshot: "/about/work-order.webp",
-      alt: "Government Console work order for S Woodlawn Ave, 58th–59th: AI predicted cost $101K–$123K and crew time, with the three most similar past City repairs.",
-      aspect: "desktop",
+      alt: "Government Console work order for S Woodlawn Ave, 58th–59th, score 81 of 100, Urgent: AI predicted cost $101K–$123K, most likely $107K, 3 days on site, with the three most similar past City repairs.",
+      aspect: "panel",
     },
     {
       caption: "Repair schedule, public to residents",
       screenshot: "/about/repair-schedule.webp",
-      alt: "Government Console repair schedule: three urgent projects selected by AI auto-select, with the total predicted cost and crew time, and the selected blocks on the map.",
-      aspect: "desktop",
+      alt: "Government Console repair schedule: header totals $947K and 21 crew-days in Draft, 3 projects selected by AI auto-select, and the Publish repair schedule button.",
+      aspect: "panel",
     },
   ] as Feature[],
 
@@ -535,10 +551,10 @@ export const ABOUT = {
       title: "Residents",
       price: "Free, forever",
       points: [
-        { icon: "camera", title: "One photo is enough", body: "AI reads the photo and fills in the report: what it is, where it is, and how serious it looks.", ai: true },
-        { icon: "users", title: "No duplicate reports", body: "If a neighbor already reported it, add your voice with one tap instead of filing again." },
-        { icon: "message", title: "A real conversation", body: "Every report has a thread where neighbors talk to each other and the City replies." },
-        { icon: "badge-check", title: "Proof it was fixed", body: "When the City marks a repair done, nearby neighbors confirm it with a photo." },
+        { icon: "camera", title: "One photo is enough", body: "AI reads the photo and fills in what it is, where, and how serious it looks.", ai: true },
+        { icon: "users", title: "No duplicate reports", body: "Already reported? Add your voice with one tap instead of filing again." },
+        { icon: "message", title: "A real conversation", body: "Every report has a thread for neighbors, with replies from the City." },
+        { icon: "badge-check", title: "Proof it was fixed", body: "When the City marks a repair done, neighbors confirm it with a photo." },
         { icon: "map", title: "A live map", body: "See hazards and repairs around you." },
       ] as Point[],
       whyFree:
@@ -548,13 +564,13 @@ export const ABOUT = {
       title: "City government",
       price: "AI that helps you manage, decide and save",
       points: [
-        { icon: "layers", title: "See everything in one place", body: "Every open issue on one map and one list, duplicates merged. No one sorts the same pothole ten times." },
-        { icon: "list-ordered", title: "Know what to fix first", body: "A priority score from an open formula: reports, danger, waiting time. AI explains why; the City tunes the weights.", ai: true },
-        { icon: "calculator", title: "Know the cost before you decide", body: "AI estimates each repair's cost before work starts, from its type, its size and the City's own past jobs.", ai: true },
+        { icon: "layers", title: "See everything in one place", body: "Every open issue on one map and one list, duplicates merged." },
+        { icon: "list-ordered", title: "Know what to fix first", body: "Open formula: danger, reports, wait time. AI explains each rank; you set weights.", ai: true },
+        { icon: "calculator", title: "Know the cost before you decide", body: "AI estimates each repair's cost before work starts, from past City jobs.", ai: true },
         { icon: "calendar", title: "Plan the repair schedule", body: "Pick projects and see the total predicted cost and crew time update live." },
-        { icon: "repeat", title: "Stop paying for the same repair", body: "Fix311 flags spots that keep coming back, and shows when a full repair costs less than patching forever." },
-        { icon: "megaphone", title: "Keep residents informed", body: "One click replies to everyone who reported an issue. Fewer status calls, more trust." },
-        { icon: "clipboard-check", title: "Check that the work was done", body: "Neighbor confirmation shows which repairs held and which need a second look." },
+        { icon: "repeat", title: "Stop paying for the same repair", body: "Flags spots that keep coming back, and when a full repair beats patching." },
+        { icon: "megaphone", title: "Keep residents informed", body: "One click replies to everyone who reported it. Fewer calls, more trust." },
+        { icon: "clipboard-check", title: "Check that the work was done", body: "Neighbor photos show which repairs held and which need a second look." },
       ] as Point[],
       softwareOnly:
         "We sell software only. Fix311 works on top of the 311 system a city already has: nothing to replace, no custom build, no consultants on site.",

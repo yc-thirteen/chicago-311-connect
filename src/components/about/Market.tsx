@@ -135,6 +135,7 @@ export function Market({
                 <p className="mt-0.5 text-[30px] leading-9 font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink">{p.cities}</p>
                 <p className="text-caption text-steel">{p.cities === "1" ? "city" : "cities"}</p>
                 <p className="mt-2 text-body-strong text-ink">{p.title}</p>
+                {p.examples ? <p className="mt-0.5 text-caption font-semibold text-ink text-pretty">{p.examples}</p> : null}
                 <p className="mt-0.5 text-caption text-steel text-pretty">{p.body}</p>
                 {p.sources?.length ? (
                   <p className="mt-1.5">
@@ -177,7 +178,7 @@ function MarketMath({ market, source }: { market: { lines: MarketLine[]; cities:
       }}
     >
       <PopoverTrigger
-        className="relative inline-flex h-8 items-center gap-1.5 rounded-chip bg-white px-2.5 text-caption font-semibold text-lake ring-1 ring-hairline hover:bg-sky data-[state=open]:bg-sky before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-chip bg-white px-3 text-caption font-semibold text-lake ring-1 ring-hairline hover:bg-sky data-[state=open]:bg-sky"
         onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen()}
         onPointerLeave={(e) => e.pointerType === "mouse" && hoverClose()}
         onClick={(e) => {

@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDot, CircleHelp, CircleX, Contrast } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDot, CircleHelp, CircleX, Contrast } from "lucide-react";
 import type { Cell, CompetitorProfile, CompetitorRow, Point, Source } from "@/content/about";
 import { cn } from "@/lib/utils";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
@@ -175,8 +175,12 @@ export function Competitors({
 
       {sources.length ? (
         <details className="group mt-10 text-caption text-steel">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-ink">
+          <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center gap-1.5 rounded-input pr-2 font-semibold text-ink hover:text-lake [&::-webkit-details-marker]:hidden">
             Sources ({sources.length})
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+            />
           </summary>
           <ul className="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
             {sources.map((s) => (

@@ -4,13 +4,15 @@ import { Screenshot, aspectOf } from "./Screenshot";
 
 /**
  * Real screens, short captions. The two platforms keep their own frames: resident features
- * as phone screens in one row, Government Console features as desktop windows in the next.
+ * as phone screens in one row, Government Console features in the next. Console shots are tight
+ * 440×640 panel crops shown at 75–100% of their real size, so their text stays readable; tiles
+ * cap at 440 px (the panel's real width) and only go three-up where each is ≥ ~340 px wide.
  */
 export function Features({ features }: { features: Feature[] }) {
   // The explicit `aspect` in about.ts wins; aspectOf only guesses from the path when it's missing.
   const items = features.map((f) => ({ ...f, aspect: aspectOf(f) }));
   const phone = items.filter((f) => f.aspect === "phone");
-  const desktop = items.filter((f) => f.aspect === "desktop");
+  const desktop = items.filter((f) => f.aspect !== "phone");
   return (
     <Section
       id="features"
@@ -43,10 +45,10 @@ export function Features({ features }: { features: Feature[] }) {
       {desktop.length ? (
         <div className={phone.length ? "mt-14" : undefined}>
           <h3 className="text-body-strong text-ink">For City government</h3>
-          <ul className="mt-4 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-4 grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
             {desktop.map((f) => (
-              <li key={f.caption + f.screenshot} className="min-w-0">
-                <Screenshot src={f.screenshot} alt={f.alt} aspect="desktop" />
+              <li key={f.caption + f.screenshot} className="mx-auto w-full max-w-[440px] min-w-0">
+                <Screenshot src={f.screenshot} alt={f.alt} aspect={f.aspect} />
                 <p className="mt-3 text-body-strong text-ink text-pretty">{f.caption}</p>
               </li>
             ))}
