@@ -1,5 +1,15 @@
 # Fix311 — Design system
 
+> **Nov 13 update (supersedes conflicting text below).** The staff side is the City of Chicago's
+> **Government Console** ("for City departments and staff"), not a ward office tool: no "ward",
+> "ward office" or "alderperson" in the UI. There is **no fixed budget** (the $1.5M menu budget, budget
+> bar, presets, sliders and over-budget logic are removed). The console ranks every candidate repair in
+> an **AI Priority Queue** (urgency score 0–100), predicts each repair's cost and time from past City
+> repairs, and publishes a **repair schedule**. **Repair costs and timelines are public**: residents see
+> "Scheduled by the City · Apr 2027 · predicted $112K". Sections below still describe the old ward/budget
+> design where not yet rewritten.
+
+
 Read this before any UI work. SPEC §2 is the summary; this file is the rulebook.
 Status: approved 2026-11-12 with team edits. Tokens are implemented in `src/styles.css` (Phase D).
 
@@ -7,23 +17,23 @@ Status: approved 2026-11-12 with team edits. Tokens are implemented in `src/styl
 
 ## 1. Concept
 
-The resident app is a friendly, photo-led "fix my street" app that feels like a food-delivery help flow: one question per screen, big photo, bottom sheet, done. The city console is a calm, dense, map-led command center for ward staff: light canvas, ink navy header, numbers in tables and bars. They are **two separate platforms** from the same city, not two modes of one app:
+The resident app is a friendly, photo-led "fix my street" app that feels like a food-delivery help flow: one question per screen, big photo, bottom sheet, done. The city console is a calm, dense, map-led command center for City staff: light canvas, ink navy header, numbers in tables and bars. They are **two separate platforms** from the same city, not two modes of one app:
 - **Fix311** (residents, `/`): light, photo-led. `/` IS the resident app (no landing split); `/resident` is an alias.
-- **Fix311 for Ward Offices** (staff, `/city`): navy header, staff-only, reached through `/city/sign-in`.
+- **Fix311 Government Console** (staff, `/city`): navy header, staff-only, reached through `/city/sign-in`.
 
-The resident app never links to the console on phones (ward staff use a PC). On desktop the only way in is a small "Ward office? Sign in" text link at the bottom right of the page. There is no role toggle; the demo uses two browser tabs. **Budget dollars never appear on resident surfaces.** Residents see status only: "Your ward scheduled this repair for May 2027."
+The resident app never links to the console on phones (City staff use a PC). On desktop the only way in is a small "Government" nav link text link at the bottom right of the page. There is no role toggle; the demo uses two browser tabs. **Budget dollars never appear on resident surfaces.** Residents see status only: "The City scheduled this repair for May 2027."
 
 **Declutter the map (both platforms).** The map is the hero, so at most 3 elements float over it at once, and every one of them can be collapsed or dismissed. Filter chips collapse into one "Filter" button with a count badge when a filter is on; the legend stays collapsed behind an "i" button; the location chip ("Hyde Park") is small, top left; "Heads up near you" is a bottom sheet that rests as a 64 px peek bar and never covers "Report a problem". On map screens the map stays at least 60% visible.
 
-**Community is the core idea.** A pothole is not one person's complaint; it is neighbors noticing together, the ward answering, and the street getting fixed together. Every screen that shows a report also shows the people around it.
+**Community is the core idea.** A pothole is not one person's complaint; it is neighbors noticing together, the City answering, and the street getting fixed together. Every screen that shows a report also shows the people around it.
 
 What the two apps share, and where they split:
 
 | | Resident (`.theme-resident`) | City console (`.theme-city`) |
 |---|---|---|
-| Form factor | Mobile app (installable PWA). Phones: full-screen, no ward link. Desktop: the app in a 390×844 phone frame as the hero (scales down on short windows), side panel with headline, compact ImpactFlow, QR, Siri caption; "Ward office? Sign in" text link bottom right | Desktop website, full width. 1440×900 primary, usable at 1024; below 1024 a notice bar "The ward console is built for desktop" |
+| Form factor | Mobile app (installable PWA). Phones: full-screen, no Government link. Desktop: the app in a 390×844 phone frame as the hero (scales down on short windows), side panel with headline, compact ImpactFlow, QR, Siri caption; "Government" nav link text link bottom right | Desktop website, full width. 1440×900 primary, usable at 1024; below 1024 a notice bar "The Government Console is built for desktop" |
 | Canvas | `paper` #F7F9FB, photos full-bleed | `canvas` #EEF2F6, white panels with hairlines |
-| Brand | "Fix311" | "Fix311 for Ward Offices" |
+| Brand | "Fix311" | "Fix311 Government Console" |
 | Header | Home: one line, the star + "Snap a street problem. We'll file it with 311."; nothing else above the map. Flow screens draw their own top bars | 56 px ink navy bar (the only dark surface): brand, "Map" nav, account chip + Sign out |
 | Money | Never shown | Budget bar (always visible), block popup estimates, "2027 plan" cart |
 | Base size | 16 px body | 14 px body |
@@ -45,7 +55,7 @@ Resident home, desktop hero (1440×900). The page backdrop carries the two light
 │              │            │     (MR)─(◉◉◉)─(⌂)─(✓)  one report → …   │
 │░░░░░░░░░░░░░░│(Report a p…)│░░  [QR] Open on your phone ░░░░░░░░░░░░░│ ← sky stripe
 │              │▔ 3 road pro…│     Driving? Say "Hey Siri, …"           │
-│              ╰────────────╯                       Ward office? Sign in │
+│              ╰────────────╯                       Government (nav) │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -87,7 +97,7 @@ Resident, report sheet (the AI moment):
 City console:
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ ★ Fix311 for Ward Offices   Map        [Ward 5 office*] Sign out │ ← ink navy
+│ ★ Fix311 Government Console   Map        [City of Chicago · Department staff] Sign out │ ← ink navy
 ├────────────────────────────────────────────────────────────┤
 │ $1.50M budget  ████▓▓▓▒▒▒░░░░░░  $412K planned  $1.09M left    │ ← always visible
 ├────────────┬─────────────────────────────┬─────────────────┤
@@ -99,7 +109,7 @@ City console:
 │ ~320 px    │        └───────────────┘    │ ~360 px         │
 └────────────┴─────────────────────────────┴─────────────────┘
 ```
-*Ward number comes from config (§6). Clicking a block opens the block popup; "Add to plan" puts it in the cart (§6d). Alignment: left-aligned everywhere. Centered text only on the staff sign-in card and the "Sent" check screen.
+*Clicking a block opens the block popup; "Add to plan" puts it in the cart (§6d). Alignment: left-aligned everywhere. Centered text only on the staff sign-in card and the "Sent" check screen.
 
 ---
 
@@ -185,7 +195,7 @@ Score bar component colors: a **categorical set**, used only for the six score c
 - Thin stacked bar, 6 px, fully rounded ends, 1 px white gaps between segments, widths proportional to points. All six colors are at least 3:1 on white (validator: all checks pass, adjacent CVD ΔE ≥ 8.2), and the bar still ships with hover/focus tooltips ("Danger 21 pts") so identity never relies on color alone.
 - **Urgent flag:** a small `flag-red` pill with a white flag glyph and the word "Urgent", `text-caption` semibold. On the map, a marker shows ONE red badge at its top-right: the flag when urgent (console), otherwise "!" when disputed; both reasons are in its accessible name.
 - **Reason chips:** `bg-muted`, `text-caption`, the reason in `ink` plus its source label in `steel`: "AI read the photo" (danger only, with `AiChip`), "Neighbors", "City of Chicago data", "Map data", "Weather alert". Top 2 per row.
-- **Copy:** caption under the list, exactly "Ranked by a public formula. AI only reads photos." Settings panel title "Ward priorities", tagged "Your ward's settings". Button "Why is this urgent?" (never auto-runs).
+- **Copy:** caption under the list, exactly "Ranked by a public formula. AI only reads photos." Settings panel title "Priority weights", tagged "Your settings". Button "Why is this urgent?" (never auto-runs).
 
 ## 3. Type
 
@@ -301,7 +311,7 @@ Boldness goes in four places. Everything else stays quiet.
 
 **c. Neighbors together.** `NeighborStack` (overlapping 32 px avatars with a 2 px white border, newest gets a marigold ring) appears wherever a report appears: "8 neighbors are on this with you." `ActivityTimeline` tells the same story in both apps, and `FixedTogether` closes it with names, not just a status.
 
-**d. The plan is a shopping cart (city).** The budget bar sits under the navy header at all times: "$1.50M budget", "$412K planned", "$1.09M left". Clicking a block on the map opens a popover with its open problems, waiting time, petition (marigold) and the saved estimate with `AiChip` ("$104K–$121K, most likely $112K"). Hovering a block previews its cost as a striped segment on the bar; "Add to plan" turns the stripes solid with a spring and rolls "left" down. "Fill by priority" drops the top-priority blocks that still fit into the "2027 plan" list one by one. "Publish plan" is the checkout: a confirm dialog, then every affected resident report gets a ward reply "Your ward scheduled this repair for May 2027." Estimates are precomputed, so planning makes zero AI calls; residents never see dollars.
+**d. The plan is a shopping cart (city).** The budget bar sits under the navy header at all times: "$1.50M budget", "$412K planned", "$1.09M left". Clicking a block on the map opens a popover with its open problems, waiting time, petition (marigold) and the saved estimate with `AiChip` ("$104K–$121K, most likely $112K"). Hovering a block previews its cost as a striped segment on the bar; "Add to plan" turns the stripes solid with a spring and rolls "left" down. "Fill by priority" drops the top-priority blocks that still fit into the "2027 plan" list one by one. "Publish plan" is the checkout: a confirm dialog, then every affected resident report gets a official reply "The City scheduled this repair for May 2027." Estimates are precomputed, so planning makes zero AI calls; residents never see dollars.
 
 ### Community components
 
@@ -309,13 +319,13 @@ Boldness goes in four places. Everything else stays quiet.
 |---|---|
 | `NeighborStack` | Up to 5 avatars + "+3", and one sentence: "8 neighbors are on this with you". Marigold-tint row |
 | `ActivityTimeline` | Vertical, real sequence: resident report (photo thumb) → neighbors joined (avatars + photo thumbs) → city reply bubble → repair scheduled (date) → verify (button). Node color = status. Used in both apps: resident reads it, city adds to it |
-| `CityReply` | A chat-style bubble from "Ward {WARD} office" (ward from the single config value, see below) with a small ward mark, `ink` text on `white` with a `lake` left edge, time stamp, and a "Simulated" tag |
+| `CityReply` | A chat-style bubble from "City of Chicago" with a small City mark, `ink` text on `white` with a `lake` left edge, time stamp, and a "Simulated" tag |
 | `FixedTogether` | Before/after photos, then three people in a row: who reported (resident avatar), who fixed it (crew), who confirmed it (neighbor avatars). Green check, "Fixed together" in `green-ink` |
-| `ImpactFlow` | One resident → neighbors → ward office → fixed together. A true sequence, so step numbers 1–4 are allowed here. It is the only landing-page animation. It plays beside or behind the two door buttons, which are visible and clickable from the first frame; the animation never covers them, never captures pointer events (`pointer-events: none`), and never delays them |
+| `ImpactFlow` | One resident → neighbors → City government → fixed together. A true sequence, so step numbers 1–4 are allowed here. It is the only landing-page animation. It plays beside or behind the two door buttons, which are visible and clickable from the first frame; the animation never covers them, never captures pointer events (`pointer-events: none`), and never delays them |
 
 Avatars: initials on soft tints (marigold-tint, sky, a light green). No stock or AI-generated faces.
 
-Ward: one config value, `WARD` in `src/lib/config.ts` (default 5, marked placeholder). Every "Ward 5" in the UI reads from it. The 311 import step (SPEC §9.3) sets it from the `ward` field of the records nearest Harper Center.
+No ward numbers in the UI (Nov 13). The pilot area's DB id is `AREA_ID` in `src/lib/config.ts`. The 311 import step (SPEC §9.3) sets it from the `ward` field of the records nearest Harper Center.
 
 ---
 
@@ -346,8 +356,8 @@ Checked the plan against common tells of AI-generated design. Where the first dr
 - Plain verbs, sentence case, no filler. Write for a resident standing on a curb.
 - ≤ 2 lines of body text per card; captions ≤ 8 words.
 - Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Add to plan" → "Remove from plan"; "Fill by priority" (with an "Undo" toast); "Publish plan" → "Plan published" (confirm with "Publish plan" / "Not yet"); "Clear plan"; "See details". Over budget: "Over by $42K", and if it fits, "Add patch only, $2.1K". Budget bar text: "$1.50M budget", "$412K planned", "$1.09M left". "Still broken" / "It's fixed". "Sign in" (staff demo account).
-- Dollars belong to the console only. On resident surfaces, say what happens and when: "Your ward scheduled this repair for May 2027." Never "funded $112K".
-- Name things the way residents do: "City request type", not "sr_type"; "Ward office", not "admin".
+- Dollars belong to the console only. On resident surfaces, say what happens and when: "The City scheduled this repair for May 2027." Never "funded $112K".
+- Name things the way residents do: "City request type", not "sr_type"; "City government", not "admin".
 - Numbers are figures, not words: "8 neighbors", "23 days", and in the console "$1.21M left".
 - Honesty tags, exact wording: "Simulated", "Assumption", "City of Chicago data". Tag every simulated or assumed number, record, or image.
 - Errors say what happened and what to do: "Couldn't read the photo. Pick what you see." Never apologize, never "Oops".

@@ -1,5 +1,5 @@
 /**
- * priority-brief as a TanStack Start server function (SPEC §7.8). Only called when ward staff
+ * priority-brief as a TanStack Start server function (SPEC §7.8). Only called when City staff
  * press "Why is this urgent?" — never on page load. Prefer getPriorityBrief() from
  * src/lib/ai/client.ts, which checks the local cache first so a repeat click makes no request.
  */

@@ -12,7 +12,7 @@ export const SafetyInputSchema = z.object({
 });
 export type SafetyInput = z.input<typeof SafetyInputSchema>;
 
-export const SAFETY_SYSTEM = `You help a Chicago ward office triage 311 reports.
+export const SAFETY_SYSTEM = `You help City of Chicago street repair staff triage 311 reports.
 Answer one question: is this problem a safety risk to people (people walking, on bikes, or in cars)?
 score: a number from 0 to 1. 0 = no risk (cosmetic), 0.5 = could hurt someone soon, 1 = immediate danger.
 reason: under 10 words, plain language, about who could get hurt and how.

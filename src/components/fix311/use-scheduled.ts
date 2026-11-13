@@ -1,10 +1,10 @@
 /**
- * Resident-facing status for a report's block: "Your ward scheduled this repair for May 2027."
- * Only once the ward PUBLISHES its plan (SPEC §7.4). Month and treatment only, never dollars.
+ * Resident-facing status for a report's block: "The City scheduled this repair for May 2027."
+ * Only once the City PUBLISHES its schedule (SPEC §7.4). Month and treatment only, never dollars.
  * Reads the shared plan store, which syncs live across tabs (and via Supabase once applied).
  */
 import { scheduledForMarker, usePlan } from "@/lib/plan-store";
-import { blockForMarker } from "@/lib/ward";
+import { blockForMarker } from "@/lib/blocks";
 
 export type Scheduled = { month: string; treatmentLabel: string; daysOnSite: number };
 

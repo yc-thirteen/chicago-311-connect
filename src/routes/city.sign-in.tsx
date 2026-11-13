@@ -7,8 +7,8 @@ import { HonestyTag } from "@/components/fix311/HonestyTag";
 export const Route = createFileRoute("/city/sign-in")({
   head: () => ({
     meta: [
-      { title: "Sign in — Fix311 for Ward Offices" },
-      { name: "description", content: "Staff sign-in for the Fix311 ward console." },
+      { title: "Sign in — Fix311 Government Console" },
+      { name: "description", content: "Staff sign-in for the Fix311 Government Console." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -51,7 +51,7 @@ function SignIn() {
           </span>
           <HonestyTag kind="simulated" />
         </div>
-        <h1 className="mt-4 text-title-1 text-ink">Sign in to your ward console</h1>
+        <h1 className="mt-4 text-title-1 text-ink">Sign in to the Government Console</h1>
         <p className="mt-1 text-body text-steel">Staff only. Demo account, no real sign-in.</p>
 
         <div className="mt-5 space-y-3">

@@ -83,7 +83,7 @@ export type DemoMarker = {
   kind?: "road_work";
   /** Road work end, e.g. "Fri". */
   until?: string;
-  /** Disputed reports collect neighbor signatures to send to the ward office. */
+  /** Disputed reports collect neighbor signatures to send to the City. */
   petition?: { signatures: number; threshold: number };
   /** Epoch ms. Seeds are relative to module load; feeds "New in last 24h". */
   createdAt?: number;

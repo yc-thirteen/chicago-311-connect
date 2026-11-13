@@ -11,7 +11,7 @@ const COLUMNS: { key: Key; label: string }[] = [
   { key: "files311", label: "Files to the City's 311" },
   { key: "dedupes", label: "Dedupes reports" },
   { key: "neighborsVerify", label: "Neighbors verify “complete”" },
-  { key: "wardBudget", label: "Ward budget planning" },
+  { key: "wardBudget", label: "Repair schedule with predicted cost" },
   { key: "aiPhotoIntake", label: "AI photo intake" },
 ];
 

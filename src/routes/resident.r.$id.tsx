@@ -161,7 +161,7 @@ function Tracker() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-body-strong text-ink">
-                  Your ward scheduled this repair for {scheduled.month}.
+                  The City scheduled this repair for {scheduled.month}.
                 </p>
                 <p className="text-caption text-steel">
                   {scheduled.treatmentLabel}, {scheduled.daysOnSite}{" "}
@@ -173,7 +173,7 @@ function Tracker() {
             {isHero ? null : (
               <CityReply
                 time="Today"
-                message={`Your ward scheduled this repair for ${scheduled.month}.`}
+                message={`The City scheduled this repair for ${scheduled.month}.`}
               />
             )}
           </div>
@@ -257,7 +257,7 @@ function Tracker() {
           >
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="petition-h" className="text-title-2 text-ink">
-                Ask the ward to fix it right
+                Ask the City to fix it right
               </h2>
               <span className="text-data text-ink">
                 {petition.n} of {petition.of}
@@ -273,7 +273,7 @@ function Tracker() {
               className="mt-3 h-2 bg-marigold-tint [&>div]:bg-marigold"
             />
             {petition.n >= petition.of ? (
-              <p className="mt-3 text-body-strong text-green-ink">Sent to your ward office</p>
+              <p className="mt-3 text-body-strong text-green-ink">Sent to the City</p>
             ) : (
               <Button className="mt-3 w-full" disabled={signed} onClick={() => setSigned(true)}>
                 {signed ? "You signed" : "Add my name"}

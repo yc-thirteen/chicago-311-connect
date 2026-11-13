@@ -7,14 +7,14 @@
  */
 import { useMemo } from "react";
 import { addToPlan, clearPlan, removeFromPlan, usePlan, type PlanItem } from "./plan-store";
-import { BLOCKS, blockForMarker, type Block } from "./ward";
+import { BLOCKS, blockForMarker, type Block } from "./blocks";
 
 export type FundedOrder = { blockId: string; amount: number; quantities: Record<string, number> };
-export type WardPlan = { funded: FundedOrder[]; published: boolean };
+export type RepairPlan = { funded: FundedOrder[]; published: boolean };
 
 const toOrder = (i: PlanItem): FundedOrder => ({ blockId: i.blockId, amount: i.amount, quantities: i.quantities });
 
-export function useWardPlan(): WardPlan {
+export function useRepairPlan(): RepairPlan {
   const plan = usePlan();
   return useMemo(() => {
     const published = plan.items.filter((i) => i.status === "published");
@@ -33,7 +33,7 @@ export function resetPlan() {
 }
 
 /** The published block a resident report belongs to, if any (status only, never dollars). */
-export function scheduledBlockFor(plan: WardPlan, markerId: string): Block | undefined {
+export function scheduledBlockFor(plan: RepairPlan, markerId: string): Block | undefined {
   const block = blockForMarker(markerId);
   return block && plan.funded.some((f) => f.blockId === block.id) ? block : undefined;
 }

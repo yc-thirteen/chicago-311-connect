@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DemoPhotoKey } from "@/lib/demo-content";
-import { CALIBRATION, CONTINGENCY, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/ward";
+import { CALIBRATION, CONTINGENCY, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
 import { useBlockDraft } from "@/lib/drafts";
 import type { PlanItem } from "@/lib/plan-store";
 import { AiChip } from "./AiChip";

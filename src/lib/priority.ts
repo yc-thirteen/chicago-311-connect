@@ -1,5 +1,5 @@
 /**
- * Ward priority score (SPEC §7.8). A transparent formula with NO AI calls. Its only AI input is the
+ * Priority score (SPEC §7.8). A transparent formula with NO AI calls. Its only AI input is the
  * danger component: the report's `safetyScore` (0–1, safety-score, read once when the report is
  * created), or, before that exists, `severity` + `hazardTo` read once from the photo at intake.
  * The SQL view `report_priority` (docs/sql/006_ai_features.sql) computes exactly the same numbers.
@@ -28,7 +28,7 @@ export type ReasonSource = "ai_photo" | "city_data" | "neighbors" | "places" | "
 
 export const COMPONENTS: Component[] = ["danger", "trust", "overdue", "place", "community", "hazard"];
 
-/** Ward defaults (priority_weights table). */
+/** Default weights (priority_weights table). */
 export const DEFAULT_WEIGHTS: Weights = { danger: 30, trust: 20, overdue: 20, place: 15, community: 10, hazard: 5 };
 
 export const HAZARD_MULTIPLIER: Record<HazardTo, number> = { pedestrians: 1.3, bikes: 1.2, cars: 1.0 };

@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 
 /**
- * The website's top nav: About / Residents / Ward Offices (orchestrator-owned).
- * Shown on About, around the desktop phone frame and on the ward sign-in page. The resident app
+ * The website's top nav: About / Residents / Government (orchestrator-owned).
+ * Shown on About, around the desktop phone frame and on the Government sign-in page. The resident app
  * on a phone and the signed-in console use their own headers instead.
  */
 const LINKS = [
   { to: "/", label: "About", exact: true },
   { to: "/resident", label: "Residents", exact: false },
-  { to: "/city", label: "Ward Offices", exact: false },
+  { to: "/city", label: "Government", exact: false },
 ] as const;
 
 export function SiteNav({ className }: { className?: string | undefined }) {

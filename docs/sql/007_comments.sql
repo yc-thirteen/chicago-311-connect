@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 007_comments.sql — the conversation under every report (neighbor comments, verifications,
--- "I'm on this too" events, official ward replies) + the hero thread seed + realtime
+-- "I'm on this too" events, official City replies) + the hero thread seed + realtime
 --
 -- HOW TO APPLY: in Lovable chat: "Apply docs/sql/007_comments.sql as a database migration,
 -- exactly as written." Requires 001–006 (reports with demo_key).
@@ -21,14 +21,14 @@
 --     created_at within 5 minutes of now. No UPDATE, no DELETE.
 --   - CHECKs on every row: body ≤ 500 characters, no links (http(s)://, www., bare domains),
 --     at most 2 photos, each a demo photo key or a small JPEG data URL; official rows are
---     exactly the ward replies.
+--     exactly the official replies.
 --   - Flagging goes through flag_comment(), which can only set flagged = true on a
---     non-official row. Official ward replies are inserted by the server function
+--     non-official row. Official official replies are inserted by the server function
 --     src/server-fns/comments.functions.ts with the service role.
 --   - No personal data: first name + last initial only; no device ids, no locations (photos are
 --     re-encoded in the browser, which strips EXIF/GPS).
 --
--- PRODUCTION TO-DO: real staff auth for ward replies; rate limits per device; ai_label on
+-- PRODUCTION TO-DO: real staff auth for official replies; rate limits per device; ai_label on
 -- verification rows is client-supplied (move thread writes for verifications into verify-photo).
 --
 -- Safe to re-run.
@@ -74,7 +74,7 @@ do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'comments_kind_check') then
     alter table public.comments add constraint comments_kind_check
-      check (kind in ('comment', 'verification', 'ward_reply', 'join'));
+      check (kind in ('comment', 'verification', 'official_reply', 'join'));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'comments_body_len') then
     alter table public.comments add constraint comments_body_len check (char_length(body) <= 500);
@@ -105,9 +105,9 @@ begin
     alter table public.comments add constraint comments_photos_check
       check (public.fix311_comment_photos_ok(photo_urls));
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'comments_official_is_ward') then
-    alter table public.comments add constraint comments_official_is_ward
-      check (is_official = (kind = 'ward_reply'));
+  if not exists (select 1 from pg_constraint where conname = 'comments_official_is_reply') then
+    alter table public.comments add constraint comments_official_is_reply
+      check (is_official = (kind = 'official_reply'));
   end if;
 end $$;
 
@@ -138,7 +138,7 @@ create policy "neighbors add demo comments" on public.comments
 revoke update, delete, truncate on public.comments from anon, authenticated;
 grant select, insert on public.comments to anon, authenticated;
 
--- 4. Flag for the ward office to review (the only change the public can make) ---------
+-- 4. Flag for the City to review (the only change the public can make) ---------
 create or replace function public.flag_comment(comment_id uuid)
 returns void
 language sql
@@ -166,11 +166,11 @@ end $$;
 
 -- 6. Seed: the hero thread (S Woodlawn Ave & E 58th St, report demo_key 'm1') ----------
 -- Fictional neighbors, demo photos (public/demo/), Chicago time. Shown with a "Simulated" tag.
--- Ward replies store a generic author; the app renders "Ward <WARD> office" from its config.
+-- Official replies are authored "City of Chicago".
 insert into public.comments
   (report_id, kind, author_display, body, photo_urls, verdict, ai_label, is_official, flagged, is_demo, demo_key, created_at)
 select r.id, s.kind, s.author_display, s.body, s.photo_urls, s.verdict, s.ai_label,
-       s.kind = 'ward_reply', false, true, s.demo_key, s.created_at
+       s.kind = 'official_reply', false, true, s.demo_key, s.created_at
 from public.reports r
 cross join (values
   ('m1-c1', 'comment', 'Dev P.',
@@ -182,7 +182,7 @@ cross join (values
   ('m1-c3', 'comment', 'Grace O.',
    'Worse after last night''s rain. The edge broke off and it''s deeper now.',
    '{}'::text[], null, null, timestamptz '2026-10-24 07:30:00-05'),
-  ('m1-c4', 'ward_reply', 'Ward office',
+  ('m1-c4', 'official_reply', 'City of Chicago',
    'Thanks, everyone. CDOT has this on the patch list. Crew assigned for Oct 28.',
    '{}'::text[], null, null, timestamptz '2026-10-26 10:12:00-05'),
   ('m1-c5', 'join', 'Priya N.',
@@ -194,7 +194,7 @@ cross join (values
   ('m1-c7', 'verification', 'Ana T.',
    'Still there a week after the City closed it.',
    array['demo:tilePothole']::text[], 'still_broken', 'pothole still visible', timestamptz '2026-11-08 17:40:00-06'),
-  ('m1-c8', 'ward_reply', 'Ward office',
+  ('m1-c8', 'official_reply', 'City of Chicago',
    'Sending a crew back. Added to the 2027 resurfacing plan.',
    '{}'::text[], null, null, timestamptz '2026-11-10 11:05:00-06')
 ) as s(demo_key, kind, author_display, body, photo_urls, verdict, ai_label, created_at)

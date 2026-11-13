@@ -1,5 +1,5 @@
 /**
- * The ward's 2027 plan (the console "cart", SPEC §7.4). One source of truth for both platforms:
+ * The City's 2027 plan (the console "cart", SPEC §7.4). One source of truth for both platforms:
  * the console adds/removes/publishes; the resident app reads `scheduledForMarker` (month + treatment,
  * never dollars) once a block's item is published.
  *
@@ -11,8 +11,8 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { WARD } from "./config";
-import { BLOCKS, blockForMarker } from "./ward";
+import { AREA_ID } from "./config";
+import { BLOCKS, blockForMarker } from "./blocks";
 
 export type PlanItem = {
   blockId: string;
@@ -124,7 +124,7 @@ function fromRows(rows: Row[]): Plan {
 }
 
 async function refetch() {
-  const { data, error } = await table("work_orders").select("block_id,status,estimate_total,line_items,sort_order,scheduled_label,variant,published_at").eq("ward", WARD);
+  const { data, error } = await table("work_orders").select("block_id,status,estimate_total,line_items,sort_order,scheduled_label,variant,published_at").eq("ward", AREA_ID);
   if (error) throw error;
   write(fromRows(data ?? []), { broadcast: true });
 }
@@ -151,7 +151,7 @@ async function pushRemote(items: PlanItem[], plan: Plan) {
   if (remoteState !== "live") return;
   const rows = items.map((i) => ({
     block_id: i.blockId,
-    ward: WARD,
+    ward: AREA_ID,
     status: i.status,
     estimate_total: i.amount,
     line_items: i.quantities,
@@ -167,7 +167,7 @@ async function pushRemote(items: PlanItem[], plan: Plan) {
 
 async function demoteRemote(blockIds: string[]) {
   if (remoteState !== "live" || !blockIds.length) return;
-  const { error } = await table("work_orders").update({ status: "draft", published_at: null }).eq("ward", WARD).in("block_id", blockIds);
+  const { error } = await table("work_orders").update({ status: "draft", published_at: null }).eq("ward", AREA_ID).in("block_id", blockIds);
   if (error) console.warn("[plan-store] remote remove failed:", error.message);
 }
 

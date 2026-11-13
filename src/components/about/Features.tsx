@@ -4,7 +4,7 @@ import { Screenshot, aspectOf } from "./Screenshot";
 
 /**
  * Real screens, short captions. The two platforms keep their own frames: resident features
- * as phone screens in one row, ward console features as desktop windows in the next.
+ * as phone screens in one row, Government Console features as desktop windows in the next.
  */
 export function Features({ features }: { features: Feature[] }) {
   // The explicit `aspect` in about.ts wins; aspectOf only guesses from the path when it's missing.
@@ -15,7 +15,7 @@ export function Features({ features }: { features: Feature[] }) {
     <Section
       id="features"
       title="What it does"
-      dek="Residents use it on their phone. Ward offices use it at their desk."
+      dek="Residents use it on their phone. City staff use it at their desk."
     >
       {items.length === 0 ? (
         <p className="text-body text-steel">Screens from the app will appear here.</p>
@@ -42,7 +42,7 @@ export function Features({ features }: { features: Feature[] }) {
       ) : null}
       {desktop.length ? (
         <div className={phone.length ? "mt-14" : undefined}>
-          <h3 className="text-body-strong text-ink">For ward offices</h3>
+          <h3 className="text-body-strong text-ink">For City government</h3>
           <ul className="mt-4 grid gap-x-6 gap-y-8 sm:grid-cols-2">
             {desktop.map((f) => (
               <li key={f.caption + f.screenshot} className="min-w-0">

@@ -1,5 +1,15 @@
 # Fix311 — Technical Build Spec (v2)
 
+> **Nov 13 update (supersedes conflicting text below).** The staff side is the City of Chicago's
+> **Government Console** ("for City departments and staff"), not a ward office tool: no "ward",
+> "ward office" or "alderperson" in the UI. There is **no fixed budget** (the $1.5M menu budget, budget
+> bar, presets, sliders and over-budget logic are removed). The console ranks every candidate repair in
+> an **AI Priority Queue** (urgency score 0–100), predicts each repair's cost and time from past City
+> repairs, and publishes a **repair schedule**. **Repair costs and timelines are public**: residents see
+> "Scheduled by the City · Apr 2027 · predicted $112K". Sections below still describe the old ward/budget
+> design where not yet rewritten.
+
+
 Built from the Claude prototype plus team feedback. Place this file at `docs/SPEC.md` in the Lovable-synced repo and point Claude Code at it.
 
 ---
@@ -10,7 +20,7 @@ Built from the Claude prototype plus team feedback. Place this file at `docs/SPE
 |---|----------|----------------|
 | 1 | Cartoon images look odd, use realistic ones | Replace all illustrations with real or photoreal Chicago images (§11) |
 | 2 | Can't see where AI helps on the Report page | "Watch AI fill your request" field-by-field reveal with reasons + a "311 form vs. Fix311" comparison (§4.3) |
-| 3 | Separate government and resident interfaces | Two separate platforms: "Fix311" for residents and "Fix311 for Ward Offices" for staff, each with its own layout, header and navigation. `/` opens the resident app; ward staff sign in from a desktop text link (§3) |
+| 3 | Separate government and resident interfaces | Two separate platforms: "Fix311" for residents and "Fix311 Government Console" for staff, each with its own layout, header and navigation. `/` opens the resident app; City staff sign in from a desktop text link (§3) |
 | 4 | Map like Citizen | Real street map (CARTO Voyager, light) with glossy circular icon markers, status rings, time badges (§6) |
 | 5 | Financial model in the government console | Budget model, cost + time estimates with ranges, AI calibration chart (§7.3–7.5) |
 | 6 | Report without a photo, for drivers via Siri | In-app voice report + iOS Shortcut that posts to an edge function (§5) |
@@ -33,7 +43,7 @@ Resident web app (/resident)      City console (/city)
  Postgres      Storage        Edge functions
  (tables §9)   (photos)       analyze-photo, parse-voice, voice-report,
                               find-duplicates, draft-work-order,
-                              ward-brief, weather-alerts
+                              petition-brief, weather-alerts
                        │
      External: Anthropic API (vision + text), Chicago Data Portal (SODA),
                api.weather.gov, Nominatim (reverse geocode)
@@ -85,39 +95,39 @@ Visual rules:
 
 ```
 /                     About: overview of the product (hero, how it works, features, AI, financial model,
-                      competitors, team, next steps). Site nav: About / Residents / Ward Offices
+                      competitors, team, next steps). Site nav: About / Residents / Government
 /resident             Resident home: the map + "Report a problem" (the PWA and the QR open here)
 /resident/report      3-step report flow (§4)
 /resident/voice       Hands-free report (§5)
 /resident/r/:id       Report tracker + verify (§4.4)
 /city/sign-in         Staff sign-in (simulated demo account)
-/city                 Ward console (§7), behind /city/sign-in
+/city                 Government Console (§7), behind /city/sign-in
 /city/work-orders     Work orders + 2027 schedule
 /city/savings         Savings + AI accuracy (§7.5–7.6)
 ```
 
-**One website, three sections (Nov 13 update; replaces "`/` is the resident app").** A top nav (About / Residents / Ward Offices) appears on About, around the phone frame on desktop, and on the ward sign-in page. Inside the resident app on a phone and inside the signed-in console, each uses its own header instead. The About hero headline: "Report a street problem in one photo. Follow it with your neighbors until it's fixed." The QR encodes `PUBLIC_APP_URL + "/resident"` (`src/lib/config.ts`).
+**One website, three sections (Nov 13 update; replaces "`/` is the resident app").** A top nav (About / Residents / Government) appears on About, around the phone frame on desktop, and on the ward sign-in page. Inside the resident app on a phone and inside the signed-in console, each uses its own header instead. The About hero headline: "Report a street problem in one photo. Follow it with your neighbors until it's fixed." The QR encodes `PUBLIC_APP_URL + "/resident"` (`src/lib/config.ts`).
 
-**Two separate platforms.** The resident app and the ward console are separate products from the same city, not two modes of one app:
+**Two separate platforms.** The resident app and the Government Console are separate products from the same city, not two modes of one app:
 - Resident: **"Fix311"**. Light, photo-led, mobile-first.
-- Staff: **"Fix311 for Ward Offices"**. Navy header, desktop console. Its own header, navigation and account chip ("Ward 5 office", Sign out).
-- The resident app never links to the console on phones. Ward staff use a PC. On desktop, the only way in is a small text link, "Ward office? Sign in", at the bottom right of the page → `/city/sign-in`. No big door, no map preview. There is no in-app role toggle; for the demo, use two browser tabs.
+- Staff: **"Fix311 Government Console"**. Navy header, desktop console. Its own header, navigation and account chip ("City of Chicago", Sign out).
+- The resident app never links to the console on phones. City staff use a PC. On desktop, the only way in is a small text link, "Government" nav link, at the bottom right of the page → `/city/sign-in`. No big door, no map preview. There is no in-app role toggle; for the demo, use two browser tabs.
 
-**Form factors.** Residents get a **mobile app**; ward offices get a **desktop website**.
+**Form factors.** Residents get a **mobile app**; City governments get a **desktop website**.
 - **Resident = installable PWA.** `public/manifest.webmanifest` (name and short name "Fix311", `display: standalone`, theme color lake `#0E6E9E`, background paper `#F7F9FB`), 192 and 512 px icons with the Chicago six-pointed star, and a 180 px apple-touch-icon.
-  - Phones (< 768 px): the resident app full-screen, no frame, no ward link.
+  - Phones (< 768 px): the resident app full-screen, no frame, no Government link.
   - Desktop (≥ 768 px): the resident app inside a realistic phone frame (390×844 screen, dark bezel, rounded corners), centered as the hero. The whole phone scales down on short windows (e.g. 1024×768) so it never clips. Fixed-position UI (the Report button, bottom bars, sheets) stays inside the frame. To its right, a side panel:
     - Headline: "See a street problem? Snap a photo. We'll get it to 311."
     - Sub-line: "Then follow it with your neighbors until it's fixed."
-    - A compact ImpactFlow: one report → neighbors join → ward acts → fixed together (plays once per session).
+    - A compact ImpactFlow: one report → neighbors join → City acts → fixed together (plays once per session).
     - The QR code ("Open on your phone").
     - A quiet caption: "Driving? Say 'Hey Siri, report a road hazard'. Never tap your phone while driving."
-    - The site nav above the frame (About / Residents / Ward Offices) replaces the old "Ward office? Sign in" link.
+    - The site nav above the frame (About / Residents / Government) replaces the old desktop sign-in link.
 - **Inside the app**, the home screen shows exactly one line above the map: the Chicago star and "Snap a street problem. We'll file it with 311." Nothing else sits above the map. The report flow and the tracker draw their own top bars.
-- **Ward console = desktop website.** Full width, 1440×900 primary, usable at 1024. Below 1024 px a slim notice bar reads "The ward console is built for desktop", and the content stays readable (horizontal scroll is allowed; nothing breaks).
+- **Government Console = desktop website.** Full width, 1440×900 primary, usable at 1024. Below 1024 px a slim notice bar reads "The Government Console is built for desktop", and the content stays readable (horizontal scroll is allowed; nothing breaks).
 - No budget numbers or dollar figures anywhere outside `/city`.
 
-`/city/sign-in`: a simple staff-only sign-in card with a pre-filled demo account ("Ward 5 office"), tagged "Simulated", and one button: "Sign in". No real auth; the session lives in localStorage. It exists to show the console is a separate, staff-only tool. `/city/*` redirects here when not signed in.
+`/city/sign-in`: a simple staff-only sign-in card with a pre-filled demo account ("City of Chicago"), tagged "Simulated", and one button: "Sign in". No real auth; the session lives in localStorage. It exists to show the console is a separate, staff-only tool. `/city/*` redirects here when not signed in.
 
 ---
 
@@ -163,7 +173,7 @@ Each field is tappable to edit (chips, not text inputs where possible).
 - Top: the 4-step tracker with dates.
 - **Before / after card** (from team screenshot): two photos side by side or a drag slider. Left "Reported by a resident", right "Confirmed by neighbors". If the City marked it complete but neighbors dispute, the right photo is the neighbor's "still broken" photo with a red "Still broken" tag.
 - Two big buttons: "Still broken" / "It's fixed". Both open the camera (photo required) and capture geolocation. Reject if the verifier is > 75 m from the report.
-- Petition strip: progress bar "6 of 8 neighbors". At 8, it shows "Sent to your ward office" and appears in the console.
+- Petition strip: progress bar "6 of 8 neighbors". At 8, it shows "Sent to your City government" and appears in the console.
 
 Simple rule for "disputed": City status = complete AND ≥ 3 "still broken" verifications with photos from ≥ 3 distinct devices within 7 days.
 
@@ -201,7 +211,7 @@ Highway dedupe radius is 150 m (drivers report from a moving point); street radi
 
 ## 6. Map (Citizen-style, feedback #4) — shared by both platforms
 
-The map is a **shared feature of both platforms**: same data, same markers, different purpose. Residents use it to see problems near them and avoid damaged roads and road work. Ward offices use it to monitor and manage the ward.
+The map is a **shared feature of both platforms**: same data, same markers, different purpose. Residents use it to see problems near them and avoid damaged roads and road work. City governments use it to monitor and manage the ward.
 
 ### 6.1 One component, two modes
 - One shared `<ReportMap mode="resident" | "city" />`. Both modes read the same `reports` table and draw the same markers, icons, status rings and time badges. Each mode adds its own layers and panels on top.
@@ -236,7 +246,7 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 ### 6.4 Real-time
 - Both maps subscribe to `reports` inserts and updates via Supabase realtime.
 - A new resident report appears on the city map within seconds: the marker drops in with one subtle pulse and "New in last 24h" rolls up.
-- Funding a repair in `/city` updates the resident marker and sheet to "Your ward scheduled this repair".
+- Funding a repair in `/city` updates the resident marker and sheet to "The City scheduled this repair".
 - Until the `reports` table is applied in Lovable, a same-browser cross-tab fallback (BroadcastChannel / `storage` events) keeps the two-tab demo working.
 
 ### 6.5 Seed data
@@ -247,9 +257,9 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 
 ## 7. City console (`/city`)
 
-Light theme with an ink navy header branded "Fix311 for Ward Offices", desktop-first (1440 wide), still usable at 1024. Staff reach it through `/city/sign-in`.
+Light theme with an ink navy header branded "Fix311 Government Console", desktop-first (1440 wide), still usable at 1024. Staff reach it through `/city/sign-in`.
 
-**Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the home screen, the map, the tracker or the timeline. They see status only: "Your ward scheduled this repair for May 2027."
+**Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the home screen, the map, the tracker or the timeline. They see status only: "The City scheduled this repair for May 2027."
 
 ### 7.1 Layout and the budget bar (the plan works like a shopping cart)
 Layout at 1440×900: **left** priority list (~320 px, §7.8), **center** map, **right** "2027 plan" (~360 px). The budget bar is **always visible** directly under the navy header.
@@ -301,7 +311,7 @@ This replaces the earlier "Fix this" funding sheet. Its before/after striped pre
 **Publish (checkout).**
 - A confirm dialog: "Publish 6 repairs, $1.38M, to residents?" with "Publish plan" / "Not yet".
 - On confirm: plan status becomes Published and a toast says "Plan published".
-- Every report in a published block gets a `CityReply` in its resident timeline: "Your ward scheduled this repair for [month] 2027."
+- Every report in a published block gets a `CityReply` in its resident timeline: "The City scheduled this repair for [month] 2027."
 - The resident map marker updates via realtime (§6.4).
 - **Residents never see dollars.** This brings Publish back into P0 and replaces the earlier "on Fund the resident updates" behavior.
 
@@ -330,7 +340,7 @@ Every number is computed from inputs the judge can see. An "Assumptions" drawer 
 Show four big figures with tiny bar comparisons ("Before Fix311 / With Fix311"). Sliders in the drawer let you change assumptions live, which also answers "how did you get that number?"
 
 ### 7.7 Petitions + AI brief
-Petitions that hit 8 signatures appear as a list with a red flag on the map. Clicking one calls `ward-brief` and shows a 3-sentence summary, the photos, and a recommended action, with `AiChip`.
+Petitions that hit 8 signatures appear as a list with a red flag on the map. Clicking one calls `petition-brief` and shows a 3-sentence summary, the photos, and a recommended action, with `AiChip`.
 
 ---
 
@@ -350,7 +360,7 @@ Petitions that hit 8 signatures appear as a list with a red flag on the map. Cli
 | `community` | log(1 + distinct neighbors + signatures), capped | Neighbors |
 | `hazard` | 1 for ice or snow while a weather alert is active | National Weather Service |
 
-Weights live in `priority_weights` (one row per ward). Defaults: danger 30, trust 20, overdue 20, place 15, community 10, hazard 5.
+Weights live in `priority_weights` (one row per area). Defaults: danger 30, trust 20, overdue 20, place 15, community 10, hazard 5.
 
 **Urgent flags** (hard rules, independent of the score). A report is urgent if any of these is true:
 - severity 5 AND `hazard_to = pedestrians`
@@ -366,7 +376,7 @@ Weights live in `priority_weights` (one row per ward). Defaults: danger 30, trus
 - Only the danger chip carries `AiChip` ("AI read the photo"). Every other reason chip is labeled by its source.
 - Urgent reports get a red flag on the map.
 - "Why is this urgent?" calls `priority-brief` (§12.8): one sentence, saved to the report, reused until the report changes. Never generated automatically.
-- "Ward priorities" settings: weight sliders that re-sort the list live with no AI calls, tagged "Your ward's settings".
+- "Priority weights" settings: weight sliders that re-sort the list live with no AI calls, tagged "Your settings".
 - Caption under the list: "Ranked by a public formula. AI only reads photos."
 
 ## 8. Real-time hazards (ice, snow)
@@ -498,9 +508,9 @@ One-time Node script `scripts/import-311.ts`, run locally by Claude Code, writes
 - Query: records within ~1.5 km of Harper Center, last 120 days, request types mapped to our categories (`$where=within_circle(location, 41.7886, -87.5955, 1500) AND created_date > '2026-07-15'`, `$limit=5000`).
 - Insert as `source = 'imported_311'`, keep `city_sr_number`, map City status to ours.
 - Also fill `request_types` from `?$select=distinct sr_type`.
-- Set the ward: read `ward` from the imported records nearest Harper Center (most common value among the 20 closest) and write it to `WARD` in `src/lib/config.ts` (default 5, placeholder until this runs).
+- Set the ward: read `ward` from the imported records nearest Harper Center (most common value among the 20 closest) and write it to `AREA_ID` in `src/lib/config.ts` (default 5, placeholder until this runs).
 - Then layer simulated neighbor activity on top (verifications, +1s, petitions) with `is_demo = true`.
-- Compute ward-level stats in the console from this real data (open counts, average days open by type) and label them "City of Chicago data".
+- Compute area-level stats in the console from this real data (open counts, average days open by type) and label them "City of Chicago data".
 
 Do the import ahead of time. The demo never depends on the portal being up.
 
@@ -587,7 +597,7 @@ Input `{ lat, lng, category }` → calls `nearby_open_reports` → returns up to
 ### 12.5 `draft-work-order`
 Input `{ block_id }`. Gathers the block's open reports, AI summaries and up to 6 photos. Model returns `{ treatment, quantities: {item: qty}, rationale[3], alternative }`. Server multiplies by `unit_costs`, adds contingency, applies `calibration_factor` and range (§7.5), and stores a draft `work_orders` row.
 
-### 12.6 `ward-brief`
+### 12.6 `petition-brief`
 Input `{ petition_id }` → 3-sentence brief + recommended action, JSON.
 
 ### 12.7 `weather-alerts`
@@ -602,11 +612,11 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 
 **30-second test (resident, phone viewport).** A stranger opens `/` (it is the resident home; no door to tap), taps "Report a problem", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
 
-**First-screen test.** On a phone, `/` shows the one line "Snap a street problem. We'll file it with 311.", the map (≥ 60% visible), the collapsed "Heads up" peek bar and the Report button, with ≤ 3 floating elements over the map and no ward link. On desktop, the same app sits in the phone frame with the side panel and the "Ward office? Sign in" text link.
+**First-screen test.** On a phone, `/` shows the one line "Snap a street problem. We'll file it with 311.", the map (≥ 60% visible), the collapsed "Heads up" peek bar and the Report button, with ≤ 3 floating elements over the map and no Government link. On desktop, the same app sits in the phone frame with the side panel and the "Government" nav link text link.
 
-**Console test.** On desktop, open `/` in one tab, click "Ward office? Sign in", sign in with the demo account. Click the reddest block: the popup opens instantly with open problems, waiting time, the petition and the saved estimate ("$104K–$121K, most likely $112K", `AiChip`). Hover it and see the striped preview on the budget bar; click "Add to plan" and watch the segment go solid and "left" roll down. Try "Fill by priority", then "Undo". Click "Publish plan", confirm "Publish plan". In a second tab, open the resident report and see "Your ward scheduled this repair for May 2027." as a ward reply in the timeline, with no dollar amounts. The AI call log shows 0 calls during planning.
+**Console test.** On desktop, open `/` in one tab, click "Government" nav link, sign in with the demo account. Click the reddest block: the popup opens instantly with open problems, waiting time, the petition and the saved estimate ("$104K–$121K, most likely $112K", `AiChip`). Hover it and see the striped preview on the budget bar; click "Add to plan" and watch the segment go solid and "left" roll down. Try "Fill by priority", then "Undo". Click "Publish plan", confirm "Publish plan". In a second tab, open the resident report and see "The City scheduled this repair for May 2027." as a official reply in the timeline, with no dollar amounts. The AI call log shows 0 calls during planning.
 
-**Two-tab realtime test.** Open `/` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "Your ward scheduled this repair" without a refresh.
+**Two-tab realtime test.** Open `/` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "The City scheduled this repair" without a refresh.
 
 **Live AI test. Upload a real photo taken tonight; fields fill within 8 s or the fallback appears.
 
@@ -620,14 +630,14 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 
 **P0 — must work for the demo**
 1. Lovable scaffold, GitHub connect, migrations, seed unit costs + demo rows.
-2. `/` is the resident home + two separate platforms (resident "Fix311", staff "Fix311 for Ward Offices" behind `/city/sign-in`, linked only from the desktop "Ward office? Sign in" text link).
+2. `/` is the resident home + two separate platforms (resident "Fix311", staff "Fix311 Government Console" behind `/city/sign-in`, linked only from the desktop "Government" nav link text link).
 3. Resident 3-screen flow with `analyze-photo` live + cached demo tiles + visible AI fill.
 4. Map with markers (§6) using imported real 311 data (§9.3).
 5. Report tracker with before/after + verify buttons.
 6. Console: always-visible budget bar, block popup with the precomputed estimate → "Add to plan" (striped preview → solid) → "Fill by priority" → "Publish plan" → resident reports show the scheduled repair.
 
 **P0.5 — right after the P0 console**
-- Priority ranking (§7.8): intake adds `severity` + `hazard_to`, `report_priority` view + `src/lib/priority.ts` with tests, the priority list with score bars and reason chips, urgent flags on the map. Then the "Ward priorities" weight sliders. `priority-brief` last.
+- Priority ranking (§7.8): intake adds `severity` + `hazard_to`, `report_priority` view + `src/lib/priority.ts` with tests, the priority list with score bars and reason chips, urgent flags on the map. Then the "Priority weights" weight sliders. `priority-brief` last.
 
 **P1 — big wins if time allows**
 7. In-app voice report, then the Siri Shortcut.
@@ -638,7 +648,7 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 
 **P2 — polish**
 12. City switcher + expansion preview.
-13. Petitions → `ward-brief`.
+13. Petitions → `petition-brief`.
 14. Gantt schedule.
 
 ---

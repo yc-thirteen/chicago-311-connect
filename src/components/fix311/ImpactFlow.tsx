@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { NEIGHBORS } from "@/lib/demo-content";
 import { Avatar } from "./NeighborStack";
 
-const STEPS = ["One report", "Neighbors join", "Ward acts", "Fixed together"];
+const STEPS = ["One report", "Neighbors join", "City acts", "Fixed together"];
 
 /**
  * The resident home's one orchestrated moment (desktop hero panel) (DESIGN §5 #1). A real sequence, so step numbers

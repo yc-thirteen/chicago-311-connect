@@ -1,5 +1,5 @@
 /**
- * Ward console data: demo blocks, unit costs, and the estimate math (SPEC §7.3–7.5).
+ * Government Console data: demo blocks, unit costs, and the estimate math (SPEC §7.3–7.5).
  * The AI picks the treatment and quantities; prices always come from UNIT_COSTS, never the model.
  * Everything here is Simulated / Assumption until the 311 import and unit_costs table exist.
  */
@@ -194,7 +194,7 @@ export const BLOCKS: Block[] = [
     },
   },
   // Larger corridor blocks without a seeded marker (Simulated). They make the $1.50M menu budget a
-  // real constraint in the console: everything together costs more than the ward can fund.
+  // real constraint in the console: everything together costs more than can be funded at once.
   {
     id: "b-55th-ellis-woodlawn",
     name: "E 55th St, Ellis to Woodlawn",
@@ -257,7 +257,7 @@ export const BLOCKS: Block[] = [
       treatment: "resurface",
       treatmentLabel: "Resurface 2 blocks of 53rd St",
       quantities: { overlay: 6_000, markings: 3, ada: 6 },
-      rationale: ["Busiest retail street in the ward", "12 reports across 2 blocks", "6 corners need ADA ramps"],
+      rationale: ["Busiest retail street in the area", "12 reports across 2 blocks", "6 corners need ADA ramps"],
       alternative: { label: "Patch only", cost: 6_300, note: "Buys one season" },
       daysOnSite: 6,
       window: "Apr–Oct",

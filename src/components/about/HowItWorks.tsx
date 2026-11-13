@@ -11,7 +11,7 @@ export function HowItWorks({ steps }: { steps: Step[] }) {
     <Section
       id="how"
       title="How it works"
-      dek="One photo in. Neighbors join. The ward plans the fix. Neighbors confirm it."
+      dek="One photo in. Neighbors join. The City plans the fix. Neighbors confirm it."
     >
       {steps.length ? (
         <ol className="relative grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">

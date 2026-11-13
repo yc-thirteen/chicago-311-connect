@@ -3,7 +3,7 @@
  * computed the first time it's needed and reused until that block's reports change (keyed by a
  * hash of its reports + quantities). The popover and the "See details" panel read the saved draft,
  * so they open instantly, and planning makes 0 AI calls: prices come from the unit cost table
- * (src/lib/ward.ts), never from a model. The draft-work-order AI step (treatment + quantities) is
+ * (src/lib/blocks.ts), never from a model. The draft-work-order AI step (treatment + quantities) is
  * starts from the seeded `block.draft` (the formula draft); the draft-work-order AI step
  * (src/lib/ai/draft-work-order.server.ts, Sonnet) runs ONCE per block on the server, ahead of time
  * (usePrecomputeDrafts on first console load), and saves its draft to work_orders. draftFor() then
@@ -13,9 +13,9 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { WARD } from "./config";
+import { AREA_ID } from "./config";
 import type { Category, DemoMarker } from "./demo-content";
-import { BLOCKS, TREATMENTS, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./ward";
+import { BLOCKS, TREATMENTS, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./blocks";
 
 export type Draft = {
   blockId: string;
@@ -163,7 +163,7 @@ async function loadAiDrafts() {
     const t = (supabase as unknown as { from(n: string): Q }).from("work_orders");
     const { data, error } = await t
       .select("block_id,ai_model,ai_treatment,line_items,ai_rationale,ai_alternative,days_on_site,work_window,scheduled_label,drafted_at")
-      .eq("ward", WARD)
+      .eq("ward", AREA_ID)
       .not("ai_model", "is", null);
     if (error || !data) return;
     aiDrafts.clear();
@@ -263,7 +263,7 @@ async function saveDraftsRemote(drafts: Draft[]) {
   };
   const t = (supabase as unknown as { from(n: string): T }).from("work_orders");
   try {
-    const { data, error } = await t.select((await hasAiColumns()) ? "block_id,status,reports_hash,ai_model" : "block_id,status,reports_hash").eq("ward", WARD);
+    const { data, error } = await t.select((await hasAiColumns()) ? "block_id,status,reports_hash,ai_model" : "block_id,status,reports_hash").eq("ward", AREA_ID);
     if (error) return; // 003_plan.sql not applied yet
     const rows = new Map((data ?? []).map((r) => [r.block_id, r]));
     // Only write drafts that are missing or stale; never touch blocks already in the plan.
@@ -276,7 +276,7 @@ async function saveDraftsRemote(drafts: Draft[]) {
     await t.upsert(
       todo.map((d) => ({
         block_id: d.blockId,
-        ward: WARD,
+        ward: AREA_ID,
         status: "draft",
         treatment: d.treatmentLabel,
         line_items: Object.fromEntries(d.estimate.lines.map((l) => [l.key, l.qty])),

@@ -40,7 +40,7 @@ const { runDraftWorkOrder } = await import("./draft-work-order.server");
 const { runSafetyScore } = await import("./safety-score.server");
 const { runVerifyPhoto } = await import("./verify-photo.server");
 const { DRAFT_MODEL, SAFETY_MODEL, VERIFY_MODEL } = await import("./models");
-const { estimate } = await import("@/lib/ward");
+const { estimate } = await import("@/lib/blocks");
 
 function mockModel(json: unknown, usage: Row = { input_tokens: 900, output_tokens: 120, cache_read_input_tokens: 600 }) {
   const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {

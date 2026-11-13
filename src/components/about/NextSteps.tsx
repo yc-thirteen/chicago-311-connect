@@ -15,7 +15,7 @@ export function NextSteps({
     <Section
       id="next"
       title="Next steps"
-      dek="Pilot in one Chicago ward, then cities with open 311 data."
+      dek="Pilot in Hyde Park, Chicago, then cities with open 311 data."
     >
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
         <ExpansionMapSlot cities={cities} />

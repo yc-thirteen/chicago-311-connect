@@ -10,7 +10,7 @@ export type FilterOption = { value: string; label: string; icon?: string | undef
  * One "Filter" button that replaces a row of chips over the map (DESIGN: ≤ 3 floating
  * elements). A count badge shows how many filters are on; "All" clears them.
  * `value` = the selected option values; an empty array means "All".
- * Shared by the resident map (inside the phone frame) and the ward console.
+ * Shared by the resident map (inside the phone frame) and the Government Console.
  */
 export function FilterMenu({
   options,

@@ -12,7 +12,7 @@ import { useScheduledForMarker } from "./use-scheduled";
 
 /**
  * Console view of one resident report, shown above its block's work order in "See details":
- * status, neighbors, and the report's conversation, where ward staff post official replies.
+ * status, neighbors, and the report's conversation, where City staff post official replies.
  */
 export function ReportPanel({ marker, onClose }: { marker: DemoMarker; onClose?: (() => void) | undefined }) {
   const thread = useThread(marker.id);

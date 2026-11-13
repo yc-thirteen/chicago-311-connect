@@ -135,7 +135,7 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Toasts sit bottom-center in the ward console (the budget bar they describe is at the top). */
+/** Toasts sit bottom-center in the Government Console (the budget bar they describe is at the top). */
 function RouteToaster() {
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   return <Toaster position={pathname.startsWith("/city") ? "bottom-center" : "top-center"} />;

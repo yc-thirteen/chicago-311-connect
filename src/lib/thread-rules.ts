@@ -1,5 +1,5 @@
 /**
- * Pure rules for the report conversation thread, shared by the browser store, the ward-reply
+ * Pure rules for the report conversation thread, shared by the browser store, the official-reply
  * server function and the tests. The same limits are enforced again in the database
  * (docs/sql/007_comments.sql CHECK constraints), so the browser check is only for a clear message.
  */

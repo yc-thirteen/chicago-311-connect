@@ -2,9 +2,9 @@ import type { ExpansionCity } from "@/content/about";
 import { cn } from "@/lib/utils";
 import { SourceLink } from "./primitives";
 
-/** One line under the city name: what the status means. Plain words, no ward numbers. */
+/** One line under the city name: what the status means. Plain words. */
 const STATUS_LINE: Record<ExpansionCity["status"], string> = {
-  Pilot: "Live now: one ward in Hyde Park.",
+  Pilot: "Live now: the Hyde Park pilot.",
   Next: "Coming next: same app, their open 311 data.",
 };
 

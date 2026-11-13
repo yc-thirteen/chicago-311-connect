@@ -9,7 +9,7 @@ const Inner = lazy(() => import("./ReportMapInner"));
 
 /**
  * The shared Citizen-style map for BOTH platforms (SPEC §6): `mode="resident"` on the resident
- * home, `mode="city"` in the ward console. Client-only (maplibre needs the browser).
+ * home, `mode="city"` in the Government Console. Client-only (maplibre needs the browser).
  */
 export function ReportMap({
   className,

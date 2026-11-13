@@ -20,7 +20,7 @@ import { Flag } from "lucide-react";
 import { BASEMAP_STYLE, DEMO_POINT } from "@/lib/config";
 import type { Category, DemoMarker } from "@/lib/demo-content";
 import { useLastInsertedId, useReports } from "@/lib/reports-store";
-import { BLOCKS, totalReports } from "@/lib/ward";
+import { BLOCKS, totalReports } from "@/lib/blocks";
 import { MapMarker } from "./MapMarker";
 import { MapLegend } from "./MapLegend";
 

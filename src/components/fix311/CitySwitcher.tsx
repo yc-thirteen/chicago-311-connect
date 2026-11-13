@@ -31,7 +31,7 @@ function Badge({ status, onInk = false }: { status: ExpansionCity["status"]; onI
 /**
  * Console city switcher (SPEC §10) for the ink header: a "Chicago" chip with a separate "Pilot"
  * badge. New York City and San Francisco are listed with a "Next" badge and disabled.
- * City names only; no ward numbers.
+ * City names only.
  */
 export function CitySwitcher({
   cities = ABOUT.nextSteps.cities,

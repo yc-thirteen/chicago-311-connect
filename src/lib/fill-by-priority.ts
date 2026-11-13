@@ -6,8 +6,8 @@
  * urgent first. Blocks with no ranked report fall back to a density score from their report count
  * and wait times: 35 × min(1, reports/20) + 25 × min(1, avg days/30) + 10 × min(1, oldest/60).
  */
-import type { Block } from "./ward";
-import { totalReports } from "./ward";
+import type { Block } from "./blocks";
+import { totalReports } from "./blocks";
 
 export type Candidate = { blockId: string; amount: number; urgent: boolean; score: number };
 

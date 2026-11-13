@@ -5,7 +5,7 @@ import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { Draft } from "@/lib/drafts";
 import { openProblems } from "@/lib/drafts";
-import type { Block } from "@/lib/ward";
+import type { Block } from "@/lib/blocks";
 import type { PlanItem } from "@/lib/plan-store";
 import { getPriorityBrief, type BriefResult } from "@/lib/ai/client";
 import { AiChip } from "./AiChip";

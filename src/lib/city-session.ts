@@ -1,14 +1,13 @@
 /**
- * Simulated staff session for the ward console (SPEC §3). No real auth: a flag in localStorage.
+ * Simulated staff session for the Government Console (SPEC §3). No real auth: a flag in localStorage.
  * Browser-only: read through useCitySession(), which returns "unknown" during SSR and before
  * hydration, so layouts can wait instead of flashing the console or the redirect.
  */
 import { useSyncExternalStore } from "react";
-import { WARD } from "./config";
 
 export const DEMO_ACCOUNT = {
-  name: `Ward ${WARD} office`,
-  email: `ward${WARD}.office@demo.fix311`,
+  name: "City of Chicago · Department staff",
+  email: "staff@demo.fix311",
 } as const;
 
 const KEY = "fix311.citySession.v1";

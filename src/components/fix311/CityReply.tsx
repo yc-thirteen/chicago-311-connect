@@ -1,14 +1,13 @@
 import { motion } from "motion/react";
 import { Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { WARD } from "@/lib/config";
 import { HonestyTag } from "./HonestyTag";
 
-/** A ward staff message to the neighbors on a report. Always tagged "Simulated" in the demo. */
+/** A City staff message to the neighbors on a report. Always tagged "Simulated" in the demo. */
 export function CityReply({
   message,
   time,
-  author = "Ward office staff",
+  author = "City of Chicago staff",
   className,
 }: {
   message: string;
@@ -28,7 +27,7 @@ export function CityReply({
           <Landmark className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-body-strong leading-tight whitespace-nowrap text-ink">Ward {WARD} office</span>
+          <span className="block text-body-strong leading-tight whitespace-nowrap text-ink">City of Chicago</span>
           <span className="block text-caption whitespace-nowrap text-steel">{time}</span>
         </span>
         <HonestyTag kind="simulated" />

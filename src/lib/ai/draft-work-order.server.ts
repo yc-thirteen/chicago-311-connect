@@ -7,8 +7,8 @@
  * (+10% contingency, × calibration). Blocks already in the plan or published are never redrafted.
  */
 import { HYDE_PARK_MARKERS, PHOTOS, type DemoPhotoKey } from "@/lib/demo-content";
-import { WARD } from "@/lib/config";
-import { BLOCKS, TREATMENT_LABEL, UNIT_KEYS, estimate, totalReports, type Block, type UnitCostTable, type UnitKey } from "@/lib/ward";
+import { AREA_ID } from "@/lib/config";
+import { BLOCKS, TREATMENT_LABEL, UNIT_KEYS, estimate, totalReports, type Block, type UnitCostTable, type UnitKey } from "@/lib/blocks";
 import { callClaude, parseJsonText } from "./anthropic.server";
 import { adminTable } from "./db.server";
 import { imageBlocks } from "./images.server";
@@ -125,7 +125,7 @@ async function loadUnitCosts(): Promise<UnitCostTable | undefined> {
 async function loadWorkOrders(): Promise<Map<string, WorkOrderRow>> {
   const t = await adminTable("work_orders");
   if (!t) return new Map();
-  const { data, error } = await t.select<WorkOrderRow[]>("block_id,status,ai_model,ai_reports_hash").eq("ward", WARD);
+  const { data, error } = await t.select<WorkOrderRow[]>("block_id,status,ai_model,ai_reports_hash").eq("ward", AREA_ID);
   return error || !data ? new Map() : new Map(data.map((r) => [r.block_id, r]));
 }
 
@@ -198,7 +198,7 @@ export async function runDraftWorkOrder(
     await t.upsert(
       {
         block_id: block.id,
-        ward: WARD,
+        ward: AREA_ID,
         status: "draft",
         treatment: priced.treatmentLabel,
         line_items: priced.quantities,

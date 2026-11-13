@@ -3,7 +3,7 @@
  * researched, cited content (researched 2026-11-13; sources as comments AND in source/sources).
  * Subagent D renders it. Keep the exported names and types stable; optional fields added:
  *   Figure.note, hero.problemSource, ai.perReportNote (see the report back to the orchestrator).
- * Locale: every number is written en-US. No ward number appears here (WARD lives in src/lib/config.ts).
+ * Locale: every number is written en-US. No ward numbers or ward copy here.
  */
 
 export type Tag = "Assumption" | "Simulated" | "City of Chicago data" | "Unverified" | "Source";
@@ -134,7 +134,7 @@ const MENU_OBM: Source = {
 };
 
 const TEAM_ESTIMATE = { label: "Team estimate" } as const;
-const APP_UNIT_COSTS = { label: "Fix311 unit costs (prototype assumption, src/lib/ward.ts)" } as const;
+const APP_UNIT_COSTS = { label: "Fix311 unit costs (prototype assumption, src/lib/blocks.ts)" } as const;
 
 // NYC Open Data split the old "311 Service Requests from 2010 to Present" into two datasets:
 // "311 Service Requests from 2020 to Present" (erm2-nwe9, same URL as before; rows updated
@@ -166,7 +166,7 @@ const SF_311: Source = {
 // 3. Repeat patching avoided = 5 blocks × (4 patches × $2,100 − $96,250 ÷ 15 yr) = $9,917  → "$9.9K"
 //    $96,250 = (2,000 sq yd × $42 + $3,500 markings) × 1.10 contingency, the app's unit costs.
 // 4. Budget aimed at need: "Fill by priority" (src/lib/fill-by-priority.ts, density score, no AI)
-//    over the 12 seeded demo blocks (src/lib/ward.ts, Simulated) with $1.5M fills $1,436,085, of
+//    over the 12 seeded demo blocks (src/lib/blocks.ts, Simulated) with $1.5M fills $1,436,085, of
 //    which $940,236 (65%) goes to the top quarter of blocks by report count (3 of 12). An even
 //    split would put 25% there.
 
@@ -191,7 +191,7 @@ export const ABOUT = {
       {
         // OIG audit, Feb 2026: ward staff and survey respondents called 311 a "black hole".
         value: "“Black hole”",
-        label: "How residents and ward staff describe 311",
+        label: "How residents and staff describe 311",
         tag: "Source",
         source: OIG_AUDIT,
         note: "Inspector General audit, Feb 2026: 311 doesn't clearly show the process, request statuses or timeframes.",
@@ -206,7 +206,7 @@ export const ABOUT = {
       },
     ] as Figure[],
     ctaResident: "Try the resident app",
-    ctaWard: "Open the ward console",
+    ctaGov: "Open the Government Console",
   },
 
   howItWorks: [
@@ -232,10 +232,10 @@ export const ABOUT = {
       aspect: "phone",
     },
     {
-      title: "The ward plans the fix",
+      title: "The City plans the fix",
       caption: "Ranked, budgeted, scheduled, and residents see it",
       screenshot: "/about/plan-budget.webp",
-      alt: "Ward console 2027 plan beside the budget bar showing planned and remaining dollars.",
+      alt: "Government Console repair schedule with predicted costs and crew time.",
       aspect: "desktop",
     },
   ] as Step[],
@@ -248,9 +248,9 @@ export const ABOUT = {
       aspect: "phone",
     },
     {
-      caption: "Neighbors add +1s; the ward sees one block",
+      caption: "Neighbors add +1s; the City sees one block",
       screenshot: "/about/block-popup.webp",
-      alt: "Ward console block popup: open problems by type, days waiting, neighbors signed, and the saved repair estimate with an AI chip.",
+      alt: "Government Console block popup: open problems by type, days waiting, neighbors signed, and the saved repair estimate with an AI chip.",
       aspect: "desktop",
     },
     {
@@ -260,19 +260,19 @@ export const ABOUT = {
       aspect: "phone",
     },
     {
-      caption: "Ward priority list ranked by a public formula",
-      screenshot: "/about/ward-priority.webp",
-      alt: "Ward console priority list: urgent flags, score bars split into six factors, and reason chips such as Open 23 days (usually 7).",
+      caption: "AI priority queue ranked by a public formula",
+      screenshot: "/about/priority-queue.webp",
+      alt: "Government Console priority list: urgent flags, score bars split into six factors, and reason chips such as Open 23 days (usually 7).",
       aspect: "desktop",
     },
     {
-      caption: "Plan repairs against the ward's yearly budget",
+      caption: "Repair schedule with predicted cost and time",
       screenshot: "/about/plan-budget.webp",
-      alt: "Ward console 2027 plan with the budget bar, Fill by priority, and Publish plan.",
+      alt: "Government Console repair schedule with predicted cost and time.",
       aspect: "desktop",
     },
     {
-      caption: "One thread: neighbors, verifications, ward replies",
+      caption: "One thread: neighbors, verifications, City replies",
       screenshot: "/about/neighbors-thread.webp",
       alt: "Report thread: neighbor comments, an official reply that a crew is assigned, City marked it complete, then a neighbor's Still broken check with an AI chip.",
       aspect: "phone",
@@ -283,7 +283,7 @@ export const ABOUT = {
     // Every call below goes through the Lovable AI gateway (src/lib/ai/anthropic.server.ts), has an
     // 8 s timeout (30 s for precomputed drafts), a non-AI fallback, no retries, and is logged per
     // attempt to ai_calls (src/lib/ai/log.server.ts). Model slugs from src/lib/ai/models.ts and
-    // src/lib/voice/models.ts. SPEC §12 also lists ward-brief and parse-voice; ward-brief is NOT
+    // src/lib/voice/models.ts. SPEC §12 also lists petition-brief and parse-voice; petition-brief is NOT
     // implemented, and parse-voice is implemented as the voice classify step below.
     touchpoints: [
       {
@@ -327,7 +327,7 @@ export const ABOUT = {
         // src/server-fns/priority-brief.functions.ts → src/lib/ai/priority-brief.server.ts; called from
         // src/components/fix311/BlockPopover.tsx via getPriorityBrief().
         name: "Why is this urgent? (priority-brief)",
-        what: "Turns the formula's reasons into one plain sentence for ward staff.",
+        what: "Turns the formula's reasons into one plain sentence for City staff.",
         when: "Only when staff click Why is this urgent?",
         model: "anthropic/claude-haiku-4-5",
         note: "1 call on the first click, then reused until the report's priority inputs change.",
@@ -385,7 +385,7 @@ export const ABOUT = {
         value: "65% vs. 25%",
         formula: "Share of planned dollars on the top quarter of blocks by reports: Fill by priority vs. an even split",
         tag: "Assumption",
-        source: { label: "Simulated demo blocks with a $1.5M budget (src/lib/ward.ts)", url: undefined },
+        source: { label: "Simulated demo blocks with a $1.5M budget (src/lib/blocks.ts)", url: undefined },
       },
     ] as FinanceFigure[],
     assumptions: [
@@ -429,7 +429,7 @@ export const ABOUT = {
       "Files to the City's 311",
       "Dedupes reports",
       "Neighbors verify “complete”",
-      "Ward budget planning",
+      "Repair schedule with predicted cost",
       "AI photo intake",
     ],
     rows: [
@@ -577,14 +577,14 @@ export const ABOUT = {
     roadmap: [
       {
         when: "Now",
-        title: "Chicago pilot: Hyde Park, one ward",
+        title: "Chicago pilot: Hyde Park",
         detail: "Real City 311 data on the map. Submission is simulated until the City issues an intake key.",
         sources: [CHICAGO_311_DATA],
       },
       {
         when: "Next",
-        title: "All 50 Chicago wards",
-        detail: "Same data and app, one console per ward office, each with its own menu budget.",
+        title: "All of Chicago",
+        detail: "Same data and app, citywide, for every City department that repairs streets.",
         sources: [CHICAGO_311_DATA, MENU_CBS],
       },
       {

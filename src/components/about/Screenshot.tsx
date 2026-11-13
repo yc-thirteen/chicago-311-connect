@@ -19,7 +19,7 @@ export function aspectOf(item: {
   aspect?: ShotAspect | undefined;
 }): ShotAspect {
   if (item.aspect) return item.aspect;
-  return /city|ward|console|plan|budget|priority|block/i.test(item.screenshot)
+  return /city|console|plan|budget|priority|block/i.test(item.screenshot)
     ? "desktop"
     : "phone";
 }

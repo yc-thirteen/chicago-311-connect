@@ -2,7 +2,7 @@
  * draft-work-order contract (SPEC §7.3b, §12.5). The model picks the treatment and quantities for
  * one block from up to 6 resident photos and the block's report notes. Prices are NEVER set by the
  * model: priceDraft() multiplies quantities by the unit_costs table, adds 10% contingency and the
- * calibration factor (src/lib/ward.ts estimate()). Shared by server and tests; no secrets.
+ * calibration factor (src/lib/blocks.ts estimate()). Shared by server and tests; no secrets.
  */
 import { z } from "zod";
 import {
@@ -16,14 +16,14 @@ import {
   type Treatment,
   type UnitCostTable,
   type UnitKey,
-} from "@/lib/ward";
+} from "@/lib/blocks";
 
 export const DraftInputSchema = z.object({
   block_id: z.string().min(1).max(64),
 });
 export type DraftInput = z.input<typeof DraftInputSchema>;
 
-export const DRAFT_SYSTEM = `You draft repair work orders for a Chicago ward office's annual "menu" budget.
+export const DRAFT_SYSTEM = `You draft repair work orders for the City of Chicago's street repair program.
 You get up to 6 resident photos of one city block and the block's report notes.
 Pick the treatment that fixes the problem for at least a few seasons, and the quantities for each item in the unit list.
 Rules:
@@ -33,9 +33,9 @@ Rules:
   markings is 1 if the block needs new pavement markings after the work, else 0;
   ada is the number of corner curb ramps to replace (0 to 4);
   patch is 1 if potholes are patched as a stopgap, else 0.
-- Never output prices or dollar amounts. The ward prices the work from its own unit cost table.
+- Never output prices or dollar amounts. The City prices the work from its own unit cost table.
 - rationale: exactly 3 lines, each under 10 words, plain language, from what the photos and notes show.
-- alternative: the cheaper option the ward could pick instead (usually "patch"), with its quantities and a note under 10 words on the tradeoff.
+- alternative: the cheaper option the City could pick instead (usually "patch"), with its quantities and a note under 10 words on the tradeoff.
 - days_on_site: whole days a crew needs on the block.
 - Use only what the photos and notes show. Do not invent counts or dates.
 Return only JSON matching the schema.`;
@@ -157,7 +157,7 @@ export function blockNotes(block: Block, reports: BlockReportNote[]): string {
         `${i + 1}. ${r.category}, ${r.status}${r.title ? `, "${r.title}"` : ""}${r.crew_note ? `, crew note: ${r.crew_note}` : ""}${r.neighbors > 1 ? `, ${r.neighbors} neighbors` : ""}`,
     );
   return [
-    `Block: ${block.name}, Chicago Ward 5.`,
+    `Block: ${block.name}, Chicago (Hyde Park).`,
     `Open reports by type in the last 120 days: ${counts || "none"}.`,
     `Average wait: ${block.avgDaysWaiting} days. Resident photos: ${block.residentPhotos}. City reports: ${block.cityReports}.`,
     lines.length ? `Open reports on this block:\n${lines.join("\n")}` : "No individual report notes.",

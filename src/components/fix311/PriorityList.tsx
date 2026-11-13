@@ -4,7 +4,7 @@ import type { Report } from "@/lib/reports-store";
 import { ScoreBar } from "./ScoreBar";
 import { ReasonChip } from "./ReasonChip";
 import { UrgentFlag } from "./UrgentFlag";
-import { WardPriorities } from "./WardPriorities";
+import { PriorityWeights } from "./PriorityWeights";
 import { LiveDot } from "./MonitorStrip";
 import { WhyUrgent } from "./BlockPopover";
 
@@ -33,7 +33,7 @@ export function PriorityList({
             <LiveDot />
           </p>
         </div>
-        <WardPriorities />
+        <PriorityWeights />
       </div>
       <ol className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain" onMouseLeave={() => onHover(null)}>
         {rows.map((r, i) => (

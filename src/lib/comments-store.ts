@@ -1,11 +1,11 @@
 /**
- * Report conversation thread (neighbor comments, verifications, +1s, ward replies).
+ * Report conversation thread (neighbor comments, verifications, +1s, official replies).
  *
  * Sources, merged per report and sorted by time:
  *   1. Seeds   the hero thread in src/lib/thread-seed.ts (Simulated; always present)
  *   2. Local   messages made in this browser that are not (yet) in the database. Persisted in
  *              localStorage and shared with other tabs through BroadcastChannel + storage events,
- *              so the two-tab demo (resident tab + ward tab) works before the SQL is applied.
+ *              so the two-tab demo (resident tab + Government tab) works before the SQL is applied.
  *   3. Remote  rows of public.comments (docs/sql/007_comments.sql), live via Supabase realtime.
  *              Seeded rows carry the same demo_key as (1) and replace them.
  * DB_FEATURES.comments ("auto" | "mock" | "db") in src/lib/config.ts picks the mode.
@@ -22,7 +22,7 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { DB_FEATURES, WARD } from "./config";
+import { DB_FEATURES } from "./config";
 import { PHOTOS, type DemoPhotoKey } from "./demo-content";
 import { SEED_MESSAGES } from "./thread-seed";
 import {
@@ -55,14 +55,14 @@ export type VerificationEvent = {
 
 export type JoinEvent = { reportId: string; neighborsNow: number };
 
-export type ThreadKind = "comment" | "verification" | "ward_reply" | "join";
+export type ThreadKind = "comment" | "verification" | "official_reply" | "join";
 
 export type ThreadMessage = {
   id: string;
   /** App report id: "m1"-style demo key for seeded reports, otherwise the report uuid. */
   reportId: string;
   kind: ThreadKind;
-  /** First name + last initial, "A neighbor", or the ward office. */
+  /** First name + last initial, "A neighbor", or the City. */
   author: string;
   body: string;
   /** "demo:<DemoPhotoKey>" or a downscaled "data:image/jpeg;base64,…". */
@@ -93,7 +93,7 @@ const SEEDS: ThreadMessage[] = SEED_MESSAGES.map((s) => ({
   photos: s.photos.map((p) => `demo:${p}`),
   verdict: s.verdict ?? null,
   aiLabel: s.aiLabel ?? null,
-  official: s.kind === "ward_reply",
+  official: s.kind === "official_reply",
   flagged: false,
   createdAt: Date.parse(s.at),
   source: "seed",
@@ -528,18 +528,18 @@ export async function postComment(input: { reportId: string; body: string; photo
 const AI_TIMEOUT_MS = 8000;
 
 /**
- * An official reply from the ward console. Saved by a server function with the service role
+ * An official reply from the Government Console. Saved by a server function with the service role
  * (the public can't insert official rows). Without the table or the service key, the reply stays
- * in this browser (and its other tabs), tagged Simulated like every ward reply in the demo.
+ * in this browser (and its other tabs), tagged Simulated like every official reply in the demo.
  */
-export async function postWardReply(input: { reportId: string; body: string }): Promise<PostResult> {
+export async function postOfficialReply(input: { reportId: string; body: string }): Promise<PostResult> {
   ensureStarted();
   const err = validateCommentBody(input.body);
   if (err) return { ok: false, error: err };
   const body = input.body.trim();
   if (remoteState === "live") {
     try {
-      const { postWardReply: serverPost } = await import("@/server-fns/comments.functions");
+      const { postOfficialReply: serverPost } = await import("@/server-fns/comments.functions");
       const res = await Promise.race([
         serverPost({ data: { report_id: input.reportId, body } }),
         new Promise<null>((r) => setTimeout(() => r(null), AI_TIMEOUT_MS)),
@@ -555,11 +555,11 @@ export async function postWardReply(input: { reportId: string; body: string }): 
       // Fall through to the local copy.
     }
   }
-  addLocal(newMessage({ reportId: input.reportId, kind: "ward_reply", author: `Ward ${WARD} office`, body, official: true }));
+  addLocal(newMessage({ reportId: input.reportId, kind: "official_reply", author: "City of Chicago", body, official: true }));
   return { ok: true, saved: false };
 }
 
-/** Flag a neighbor's message for the ward office to review. Never un-flags. */
+/** Flag a neighbor's message for the City to review. Never un-flags. */
 export async function flagComment(id: string): Promise<void> {
   ensureStarted();
   const l = readLocal();

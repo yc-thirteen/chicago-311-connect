@@ -3,10 +3,9 @@ import { toast } from "sonner";
 import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { WARD } from "@/lib/config";
 import {
   postComment,
-  postWardReply,
+  postOfficialReply,
   setDisplayName,
   useDisplayName,
 } from "@/lib/comments-store";
@@ -217,7 +216,7 @@ export function ResidentComposer({ reportId, empty = false }: { reportId: string
   );
 }
 
-/** Ward console composer: official replies only (residents never get this one). */
+/** Government Console composer: official replies only (residents never get this one). */
 export function OfficialComposer({ reportId, people }: { reportId: string; people: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -233,7 +232,7 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
       return;
     }
     setBusy(true);
-    const res = await postWardReply({ reportId, body: text });
+    const res = await postOfficialReply({ reportId, body: text });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -255,7 +254,7 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
           <HonestyTag kind="simulated" />
         </span>
       </div>
-      <p className="text-caption text-steel">Posts as Ward {WARD} office. Everyone on this report sees it.</p>
+      <p className="text-caption text-steel">Posts as City of Chicago. Everyone on this report sees it.</p>
       <textarea
         id={`${id}-t`}
         value={text}

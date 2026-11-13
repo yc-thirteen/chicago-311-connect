@@ -128,7 +128,7 @@ describe("mock mode (no comments table): local store and cross-tab sync", () => 
   it("serves the hero seed thread", () => {
     const t = getThread("m1");
     expect(t.length).toBeGreaterThanOrEqual(6);
-    expect(t.filter((m) => m.kind === "ward_reply").length).toBe(2);
+    expect(t.filter((m) => m.kind === "official_reply").length).toBe(2);
     expect(t.every((m, i) => i === 0 || t[i - 1]!.createdAt <= m.createdAt)).toBe(true);
   });
 

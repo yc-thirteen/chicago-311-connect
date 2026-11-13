@@ -9,13 +9,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WARD_MENU_BUDGET, type Category } from "@/lib/demo-content";
-import { BLOCKS, type Block } from "@/lib/ward";
+import { BLOCKS, type Block } from "@/lib/blocks";
 import { useReports } from "@/lib/reports-store";
 import { rankReports } from "@/lib/priority";
 import { priorityInputsFor } from "@/lib/priority-seed";
-import { useWardWeights } from "@/lib/ward-weights";
+import { usePriorityWeights } from "@/lib/priority-weights";
 import { blockOfReport, draftFor, useDraftsVersion, usePrecomputeDrafts, warmDrafts } from "@/lib/drafts";
-import { WARD } from "@/lib/config";
 import { blockPriority, pickFill, type Candidate } from "@/lib/fill-by-priority";
 import { addToPlan, clearPlan, fillByPriority, getPlan, plannedTotal, publishPlan, removeFromPlan, restorePlan, usePlan } from "@/lib/plan-store";
 import { useAiCalls } from "@/lib/ai/client";
@@ -33,9 +32,9 @@ import { FilterMenu } from "@/components/fix311/FilterMenu";
 export const Route = createFileRoute("/city/")({
   head: () => ({
     meta: [
-      { title: "Ward console — Fix311 for Ward Offices" },
+      { title: "Government Console — Fix311 Government Console" },
       { name: "description", content: "Rank what to fix, plan the year's repairs within budget, and publish the plan to residents." },
-      { property: "og:title", content: "Ward console — Fix311 for Ward Offices" },
+      { property: "og:title", content: "Government Console — Fix311 Government Console" },
       { property: "og:description", content: "Rank what to fix, plan the year's repairs within budget, and publish the plan to residents." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -73,7 +72,7 @@ function useReducedMotionSafe() {
 
 function Console() {
   const reports = useReports();
-  const weights = useWardWeights();
+  const weights = usePriorityWeights();
   const plan = usePlan();
   const reduce = useReducedMotionSafe();
   // AI drafts (draft-work-order) replace formula drafts as they arrive; precompute runs once.
@@ -221,7 +220,7 @@ function Console() {
   return (
     <TooltipProvider delayDuration={100}>
       <main className="flex h-[calc(100dvh-3.5rem)] min-h-[640px] flex-col overflow-clip">
-        <h1 className="sr-only">Ward {WARD} console</h1>
+        <h1 className="sr-only">Every repair, priced and prioritized by AI.</h1>
         {/* Budget bar: always visible under the navy header (SPEC §7.1) */}
         <div className="shrink-0 border-b border-hairline bg-card px-5 py-1">
           <BudgetBar compact text total={WARD_MENU_BUDGET} projects={projects} preview={preview} />
@@ -237,7 +236,7 @@ function Console() {
             />
           </aside>
 
-          <section aria-label="Ward map" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
+          <section aria-label="City map" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
             {/* Toolbar above the map (not over it): live counts, then the map controls. */}
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-canvas px-3 py-2">
               <MonitorStrip reports={reports} className="mr-auto" />

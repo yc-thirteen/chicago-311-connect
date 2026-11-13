@@ -1,16 +1,15 @@
 /**
- * Server-only: insert an official ward reply with the service role (bypasses RLS).
+ * Server-only: insert an official official reply with the service role (bypasses RLS).
  * Returns { ok: false } instead of throwing when the table, the report or the env is missing,
  * so the console keeps the reply locally and the demo never hangs.
  */
-import { WARD } from "./config";
 import { adminTable, isUuid } from "./ai/db.server";
 import { validateCommentBody } from "./thread-rules";
 
-export type WardReplyRow = {
+export type OfficialReplyRow = {
   id: string;
   report_id: string;
-  kind: "ward_reply";
+  kind: "official_reply";
   author_display: string;
   body: string;
   photo_urls: string[];
@@ -23,9 +22,9 @@ export type WardReplyRow = {
   created_at: string;
 };
 
-export type WardReplyResult = { ok: true; row: WardReplyRow } | { ok: false; reason: string; row: null };
+export type OfficialReplyResult = { ok: true; row: OfficialReplyRow } | { ok: false; reason: string; row: null };
 
-export async function insertWardReply(input: { report_id: string; body: string }): Promise<WardReplyResult> {
+export async function insertOfficialReply(input: { report_id: string; body: string }): Promise<OfficialReplyResult> {
   const err = validateCommentBody(input.body);
   if (err) return { ok: false, reason: "invalid", row: null };
   const [reports, comments] = await Promise.all([adminTable("reports"), adminTable("comments")]);
@@ -40,15 +39,15 @@ export async function insertWardReply(input: { report_id: string; body: string }
     const { data, error } = await comments
       .insert({
         report_id: reportUuid,
-        kind: "ward_reply",
-        author_display: `Ward ${WARD} office`,
+        kind: "official_reply",
+        author_display: "City of Chicago",
         body: input.body.trim(),
         photo_urls: [],
         is_official: true,
         flagged: false,
         is_demo: true,
       })
-      .select<WardReplyRow[]>("*");
+      .select<OfficialReplyRow[]>("*");
     const row = data?.[0];
     if (error || !row) return { ok: false, reason: error?.message ?? "insert_failed", row: null };
     return { ok: true, row };

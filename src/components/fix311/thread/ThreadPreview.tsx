@@ -1,17 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, MessageCircle } from "lucide-react";
-import { WARD } from "@/lib/config";
 import { useThread } from "@/lib/comments-store";
 import { neighborsFromJoinBody } from "@/lib/thread-rules";
 import type { ThreadMessage } from "@/lib/comments-store";
 
 function line(m: ThreadMessage): { who: string; text: string } {
-  if (m.kind === "ward_reply") return { who: `Ward ${WARD} office`, text: m.body };
+  if (m.kind === "official_reply") return { who: "City of Chicago", text: m.body };
   if (m.kind === "join") {
     const n = neighborsFromJoinBody(m.body);
     return { who: m.author, text: n !== null ? `joined, ${n.toLocaleString("en-US")} neighbors now` : "joined" };
   }
-  if (m.flagged && !m.mine) return { who: m.author, text: "Hidden while the ward office reviews it." };
+  if (m.flagged && !m.mine) return { who: m.author, text: "Hidden while the City reviews it." };
   if (m.kind === "verification") {
     const v = m.verdict === "fixed" ? "says it's fixed" : "says it's still broken";
     return { who: m.author, text: m.body ? `${v}: ${m.body}` : v };
@@ -37,7 +36,7 @@ export function ThreadPreview({ reportId }: { reportId: string }) {
       <MessageCircle className="size-5 shrink-0 text-lake" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-body-strong leading-tight text-ink">
-          {count ? `${count.toLocaleString("en-US")} ${count === 1 ? "message" : "messages"} from neighbors and the ward` : "Start the conversation"}
+          {count ? `${count.toLocaleString("en-US")} ${count === 1 ? "message" : "messages"} from neighbors and the City` : "Start the conversation"}
         </span>
         {last ? (
           <span className="mt-0.5 block truncate text-caption text-steel">

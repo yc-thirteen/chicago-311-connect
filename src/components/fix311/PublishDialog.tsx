@@ -32,7 +32,7 @@ export function PublishDialog({
             Publish {count.toLocaleString("en-US")} {count === 1 ? "repair" : "repairs"}, {money(total)}, to residents?
           </AlertDialogTitle>
           <AlertDialogDescription className="text-body text-steel">
-            Every report on these blocks gets a reply from the ward with the month of the repair. Residents see the month, never the cost.
+            Every report on these blocks gets a reply from the City with the month of the repair. Residents see the month, never the cost.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

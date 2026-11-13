@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { toast } from "sonner";
 import { AlertTriangle, BadgeCheck, CameraOff, CheckCheck, Ellipsis, Flag, Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { WARD } from "@/lib/config";
 import { NEIGHBORS, type Category, type DemoPhotoKey, type Neighbor } from "@/lib/demo-content";
 import { flagComment, type ThreadMessage } from "@/lib/comments-store";
 import { formatThreadTime, neighborsFromJoinBody } from "@/lib/thread-rules";
@@ -129,7 +128,7 @@ function ReportMenu({ m }: { m: ThreadMessage }) {
           className="min-h-11 gap-2 text-body"
           onSelect={() => {
             void flagComment(m.id);
-            toast("Reported", { description: "The ward office will review it." });
+            toast("Reported", { description: "The City will review it." });
           }}
         >
           <Flag className="size-4" aria-hidden="true" />
@@ -141,7 +140,7 @@ function ReportMenu({ m }: { m: ThreadMessage }) {
 }
 
 function Hidden() {
-  return <p className="mt-1 text-caption text-steel">Hidden while the ward office reviews it.</p>;
+  return <p className="mt-1 text-caption text-steel">Hidden while the City reviews it.</p>;
 }
 
 /** A neighbor's comment or verification. */
@@ -194,8 +193,8 @@ function NeighborMessage({ m, audience, category, now }: { m: ThreadMessage; aud
   );
 }
 
-/** Official reply from the ward office: lake left edge, "Official" tag, Simulated in the demo. */
-function WardMessage({ m, now }: { m: ThreadMessage; now: number }) {
+/** Official reply from the City: lake left edge, "Official" tag, Simulated in the demo. */
+function OfficialMessage({ m, now }: { m: ThreadMessage; now: number }) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
@@ -209,7 +208,7 @@ function WardMessage({ m, now }: { m: ThreadMessage; now: number }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="text-body-strong leading-tight whitespace-nowrap text-ink">Ward {WARD} office</span>
+            <span className="text-body-strong leading-tight whitespace-nowrap text-ink">City of Chicago</span>
             <OfficialTag />
             <HonestyTag kind="simulated" />
           </span>
@@ -248,7 +247,7 @@ export function ThreadItem({
   category?: Category | undefined;
   now: number;
 }) {
-  if (m.kind === "ward_reply") return <WardMessage m={m} now={now} />;
+  if (m.kind === "official_reply") return <OfficialMessage m={m} now={now} />;
   if (m.kind === "join") return <JoinRow m={m} audience={audience} now={now} />;
   return <NeighborMessage m={m} audience={audience} category={category} now={now} />;
 }

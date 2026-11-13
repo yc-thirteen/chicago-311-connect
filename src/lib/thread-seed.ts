@@ -4,7 +4,7 @@
  *
  * Dates follow the hero story used everywhere (resident.r.$id.tsx DATES, StatusTracker):
  * reported Tue Oct 20 → crew assigned Oct 26 → City marked it complete Mon Nov 2 →
- * neighbors dispute it (Nov 3 to Nov 9) → the ward answers. Times are Chicago time
+ * neighbors dispute it (Nov 3 to Nov 9) → the City answers. Times are Chicago time
  * (CDT until Nov 1, CST after). The same rows are inserted by docs/sql/007_comments.sql
  * with the same demo_key, so once the table exists the database copy replaces these.
  *
@@ -13,7 +13,7 @@
  */
 import type { DemoPhotoKey } from "./demo-content";
 
-export type SeedKind = "comment" | "verification" | "ward_reply" | "join";
+export type SeedKind = "comment" | "verification" | "official_reply" | "join";
 
 export type SeedMessage = {
   demoKey: string;
@@ -73,8 +73,8 @@ export const SEED_MESSAGES: SeedMessage[] = [
   {
     demoKey: "m1-c4",
     reportId: HERO_ID,
-    kind: "ward_reply",
-    author: "Ward office",
+    kind: "official_reply",
+    author: "City of Chicago",
     body: "Thanks, everyone. CDOT has this on the patch list. Crew assigned for Oct 28.",
     photos: [],
     at: "2026-10-26T10:12:00-05:00",
@@ -113,8 +113,8 @@ export const SEED_MESSAGES: SeedMessage[] = [
   {
     demoKey: "m1-c8",
     reportId: HERO_ID,
-    kind: "ward_reply",
-    author: "Ward office",
+    kind: "official_reply",
+    author: "City of Chicago",
     body: "Sending a crew back. Added to the 2027 resurfacing plan.",
     photos: [],
     at: "2026-11-10T11:05:00-06:00",

@@ -6,13 +6,13 @@ import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Plan, PlanItem } from "@/lib/plan-store";
-import { BLOCKS } from "@/lib/ward";
+import { BLOCKS } from "@/lib/blocks";
 import { blockOfReport, topCategory } from "@/lib/drafts";
 import { useAiCallsToday } from "@/lib/ai/client";
 import { useReports } from "@/lib/reports-store";
 import { rankReports } from "@/lib/priority";
 import { priorityInputsFor } from "@/lib/priority-seed";
-import { useWardWeights } from "@/lib/ward-weights";
+import { usePriorityWeights } from "@/lib/priority-weights";
 import { blockPriority, priorityTier, sortPlanItems, type BlockPriority, type PlanSort, type PriorityTier } from "@/lib/fill-by-priority";
 import { HonestyTag } from "./HonestyTag";
 import { PriorityDot, PriorityLegend } from "./PriorityDot";
@@ -23,7 +23,7 @@ import { PriorityDot, PriorityLegend } from "./PriorityDot";
  */
 function useBlockPriorities(): Map<string, BlockPriority> {
   const reports = useReports();
-  const weights = useWardWeights();
+  const weights = usePriorityWeights();
   return useMemo(() => {
     const byId = new Map(reports.map((r) => [r.id, r]));
     const ranked = rankReports(priorityInputsFor(reports), weights);
@@ -154,7 +154,7 @@ export function PlanCart({
           <span>
             AI calls while planning: <span className="font-semibold text-ink tabular-nums">{aiCallsWhilePlanning.toLocaleString("en-US")}</span>
           </span>
-          <span title="All AI calls in this ward today: photo reads, safety checks, drafts, briefs">
+          <span title="All AI calls today: photo reads, safety checks, drafts, briefs">
             AI calls today: <span className="font-semibold text-ink tabular-nums">{today.label}</span>
           </span>
         </p>

@@ -29,7 +29,7 @@ export function AboutPage({ content = ABOUT }: { content?: typeof ABOUT }) {
           problemSource={(c.hero as { problemSource?: Source | undefined }).problemSource}
           figures={c.hero.figures}
           ctaResident={c.hero.ctaResident}
-          ctaWard={c.hero.ctaWard}
+          ctaGov={c.hero.ctaGov}
         />
         <HowItWorks steps={c.howItWorks} />
         <Features features={c.features} />

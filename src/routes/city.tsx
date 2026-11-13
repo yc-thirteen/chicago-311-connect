@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { LogOut, Monitor } from "lucide-react";
-import { WARD } from "@/lib/config";
 import { signOut, useCitySession } from "@/lib/city-session";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 import { SiteNav } from "@/components/site/SiteNav";
+import { CitySwitcher } from "@/components/fix311/CitySwitcher";
 
 export const Route = createFileRoute("/city")({
   component: Layout,
@@ -14,12 +14,13 @@ function Brand() {
   return (
     <span className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em] whitespace-nowrap">
       <ChicagoStar className="size-4.5 text-flag-red" />
-      Fix311 <span className="font-semibold text-white/70">for Ward Offices</span>
+      Fix311 Government Console
+      <span className="font-normal text-[14px] text-white/70">· for City departments and staff</span>
     </span>
   );
 }
 
-// "Fix311 for Ward Offices": a separate, staff-only platform. Desktop-first (1440×900), usable
+// "Fix311 Government Console": a separate, staff-only platform. Desktop-first (1440×900), usable
 // at 1024. The ink header is the only dark surface. No link to the resident app (SPEC §3).
 function Layout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -56,11 +57,12 @@ function Layout() {
                   Map
                 </Link>
               </nav>
+              {session === "signed-in" ? <CitySwitcher /> : null}
               {session === "signed-in" ? (
                 <div className="ml-auto flex items-center gap-2">
                   <span className="inline-flex h-8 items-center gap-2 rounded-button bg-ink-2 px-3 text-body-strong">
                     <span aria-hidden="true" className="size-2 rounded-full bg-flag-blue" />
-                    Ward {WARD} office
+                    City of Chicago · Department staff
                   </span>
                   <button
                     type="button"
@@ -83,7 +85,7 @@ function Layout() {
       {onSignIn ? null : (
         <p className="flex items-center gap-2 border-b border-hairline bg-sky px-5 py-2 text-caption font-semibold text-ink lg:hidden" role="note">
           <Monitor className="size-4 text-lake" aria-hidden="true" />
-          The ward console is built for desktop
+          The Government Console is built for desktop
         </p>
       )}
       {showConsole ? (

@@ -4,10 +4,10 @@ import { AboutPage } from "@/components/about/AboutPage";
 
 const TITLE = "Fix311 — Report a street problem in one photo";
 const DESCRIPTION =
-  "Report a street problem in one photo. Follow it with your neighbors until it's fixed. Ward offices get a priority list and a budget plan.";
+  "Report a street problem in one photo. Follow it with your neighbors until it's fixed. City staff get an AI priority queue with predicted repair costs and timelines.";
 
 // "/" = About: the overview of the whole product. The resident app lives at /resident and the
-// ward console at /city (behind the simulated sign-in).
+// Government Console at /city (behind the simulated sign-in).
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [

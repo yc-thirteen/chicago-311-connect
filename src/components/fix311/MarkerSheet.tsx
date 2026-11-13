@@ -177,7 +177,7 @@ export function MarkerSheet({
 
             {scheduled ? (
               <p className="mt-3 rounded-card bg-sky px-3.5 py-2.5 text-body-strong text-ink">
-                Your ward scheduled this repair for {scheduled.month}
+                The City scheduled this repair for {scheduled.month}
               </p>
             ) : null}
 

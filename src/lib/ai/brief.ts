@@ -25,8 +25,8 @@ export const PriorityBriefInputSchema = z.object({
 });
 export type PriorityBriefInput = z.input<typeof PriorityBriefInputSchema>;
 
-export const BRIEF_SYSTEM = `You help a Chicago ward office decide what to fix first.
-Write ONE plain-language sentence, at most 30 words, that tells ward staff why this report is at the top of their list.
+export const BRIEF_SYSTEM = `You help City of Chicago street repair staff decide what to fix first.
+Write ONE plain-language sentence, at most 30 words, that tells City staff why this report is at the top of their list.
 Use only the facts given. Do not invent numbers, names, or dates. Do not mention the score. No lists, no quotes.
 Return only JSON matching the schema.`;
 

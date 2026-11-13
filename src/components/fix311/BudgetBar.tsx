@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { HonestyTag } from "./HonestyTag";
 
 /**
- * One bar for the ward's menu budget (SPEC §7.1). Funded projects are flag-blue blocks
+ * One bar for the City's menu budget (SPEC §7.1). Funded projects are flag-blue blocks
  * (blue = the City is spending), separated by 2 px gaps; the unfunded rest is a sky track.
  * Funding a project grows its block from the edge of the free space and rolls the remaining figure.
  * `preview` draws a not-yet-funded project as a hatched block; once it's funded (moves into

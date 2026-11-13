@@ -87,7 +87,7 @@ type Item = {
 };
 
 function nodeFor(m: ThreadMessage): Pick<Item, "icon" | "node" | "small"> {
-  if (m.kind === "ward_reply") return { icon: Landmark, node: "bg-lake text-white" };
+  if (m.kind === "official_reply") return { icon: Landmark, node: "bg-lake text-white" };
   if (m.kind === "join") return { icon: Users, node: "bg-marigold-tint text-marigold-ink", small: true };
   if (m.kind === "verification")
     return m.verdict === "fixed"
@@ -101,7 +101,7 @@ const HERO_FALLBACK = HYDE_PARK_MARKERS.find((m) => m.id === HERO_ID)!;
 /**
  * A report's story and its conversation, told the same way in both apps: status milestones
  * (reported, City marked it complete, disputed, scheduled) and the thread (neighbor comments
- * with photos, "Still broken" / "It's fixed" checks with the AI chip, +1s, official ward replies)
+ * with photos, "Still broken" / "It's fixed" checks with the AI chip, +1s, official City replies)
  * in one vertical timeline, oldest first. Residents get the neighbor composer; the console gets
  * the official one. No dollar amounts: residents see status only.
  */
@@ -120,7 +120,7 @@ export function ActivityTimeline({
   reportId?: string | undefined;
   /** Hide the card title when the page already names the report. */
   showTitle?: boolean | undefined;
-  /** Set when the ward has funded this block: adds the scheduled reply and repair step. */
+  /** Set when the City has scheduled this block: adds the scheduled reply and repair step. */
   scheduled?: TimelineScheduled | undefined;
   /** Live count of people on this report (the reporter included), so every screen agrees. */
   neighbors?: number | undefined;
@@ -257,9 +257,9 @@ export function ActivityTimeline({
             m={{
               id: "scheduled-reply",
               reportId,
-              kind: "ward_reply",
-              author: "Ward office",
-              body: `Your ward scheduled this repair for ${scheduled.month}.`,
+              kind: "official_reply",
+              author: "City of Chicago",
+              body: `The City scheduled this repair for ${scheduled.month}.`,
               photos: [],
               verdict: null,
               aiLabel: null,
@@ -298,13 +298,13 @@ export function ActivityTimeline({
 
   // Last step: what happens next.
   const fixed = status === "verified_fixed";
-  const waitingOnWard = status === "disputed";
+  const waitingOnCity = status === "disputed";
   const finalTitle = fixed
     ? "Fixed together"
     : scheduled
       ? "Neighbors confirm the fix"
-      : waitingOnWard
-        ? "Waiting on the ward office"
+      : waitingOnCity
+        ? "Waiting on the City"
         : hazard
           ? "Neighbors confirm it's cleared"
           : status === "city_complete"
@@ -316,7 +316,7 @@ export function ActivityTimeline({
       ? audience === "resident"
         ? `We'll ask you for a photo after ${scheduled.month}`
         : `${people} get a photo check after ${scheduled.month}`
-      : waitingOnWard
+      : waitingOnCity
         ? `${people} asked for a lasting fix`
         : status === "city_complete"
           ? "A photo from the spot settles it"
@@ -331,7 +331,7 @@ export function ActivityTimeline({
         </div>
       ) : simulated ? (
         <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-caption text-steel">Neighbors and the ward office</p>
+          <p className="text-caption text-steel">Neighbors and the City</p>
           <HonestyTag kind="simulated" />
         </div>
       ) : null}

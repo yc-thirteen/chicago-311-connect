@@ -1,5 +1,5 @@
 /**
- * The ward's priority weights ("Ward priorities", tagged "Your ward's settings"). Persisted on
+ * The City's priority weights ("Priority weights", tagged "Your settings"). Persisted on
  * this device until the priority_weights table (docs/sql/002_priority.sql) is applied.
  * Changing them re-sorts the list live: pure math, no AI calls.
  */
@@ -20,13 +20,13 @@ function read(): Weights {
   return cache;
 }
 
-export function setWardWeights(w: Weights) {
+export function setPriorityWeights(w: Weights) {
   cache = w;
   window.localStorage.setItem(KEY, JSON.stringify(w));
   listeners.forEach((l) => l());
 }
 
-export function useWardWeights(): Weights {
+export function usePriorityWeights(): Weights {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);

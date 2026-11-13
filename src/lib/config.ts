@@ -3,12 +3,11 @@
  */
 
 /**
- * Ward shown everywhere in the UI ("Ward 5 office", console header).
- * PLACEHOLDER: Hyde Park is split between wards. The 311 import step (SPEC §9.3) replaces this
- * with the most common `ward` among the imported records nearest Harper Center.
+ * The pilot area's id in the database. Never shown in the UI (the console is the City of
+ * Chicago's Government Console). It fills the `ward` column of work_orders, which the applied
+ * schema (docs/sql/001–003) uses to partition plan rows; that column name is legacy.
  */
-export const WARD = 5;
-export const WARD_IS_PLACEHOLDER = true;
+export const AREA_ID = 5;
 
 /** Demo point: Charles M. Harper Center, 5807 S Woodlawn Ave (verified with OpenStreetMap / Nominatim). */
 export const DEMO_POINT = { lat: 41.78893, lng: -87.59553 } as const;

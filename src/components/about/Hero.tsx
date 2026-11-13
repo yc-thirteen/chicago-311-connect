@@ -24,14 +24,14 @@ export function Hero({
   problemSource,
   figures,
   ctaResident,
-  ctaWard,
+  ctaGov,
 }: {
   headline: string;
   problem: string;
   problemSource?: Source | undefined;
   figures: Figure[];
   ctaResident: string;
-  ctaWard: string;
+  ctaGov: string;
 }) {
   return (
     <section aria-labelledby="about-title" className="relative overflow-x-clip">
@@ -63,7 +63,7 @@ export function Hero({
               {ctaResident}
             </Link>
             <Link to="/city" className={buttonVariants({ variant: "outline", size: "default" })}>
-              {ctaWard}
+              {ctaGov}
             </Link>
           </div>
         </div>

@@ -117,7 +117,7 @@ export function VerifyConfirmSheet({
                   {title}
                 </h2>
                 <p id={descId} className="mt-0.5 text-body text-steel">
-                  Add a photo so neighbors and your ward can see
+                  Add a photo so neighbors and the City can see
                 </p>
               </div>
               <button
