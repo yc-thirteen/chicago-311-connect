@@ -21,7 +21,10 @@ export const JEV_MODEL = "typesafe/jev-1.13" as const;
 /** The safety score ("Jev"): one Jev score question per new report. */
 export const SAFETY_MODEL = JEV_MODEL;
 /** "Still broken" photo check: compares the neighbor's photo with the original (vision). */
-export const VERIFY_MODEL = "anthropic/claude-haiku-4-5";
+export const VERIFY_MODEL = "anthropic/claude-sonnet-5";
+export const INTAKE_RETRY_MODEL = DRAFT_MODEL;
+export const INTAKE_MIN_CONFIDENCE = 0.6;
+export const DUPLICATE_MODEL = JEV_MODEL;
 
 /** Every AI call has an 8-second budget, then a cached fallback (CLAUDE.md). */
 export const AI_TIMEOUT_MS = 8_000;
@@ -29,7 +32,7 @@ export const AI_TIMEOUT_MS = 8_000;
  * Draft work orders are precomputed (first console load, or when a block's reports change), never
  * on a click, so they get a longer budget. Clicking a block always reads the saved draft.
  */
-export const DRAFT_TIMEOUT_MS = 30_000;
+export const DRAFT_TIMEOUT_MS = AI_TIMEOUT_MS;
 
 /**
  * City Report yearly summary (Government Console → City Report). Same Sonnet as the drafts; written
@@ -38,6 +41,7 @@ export const DRAFT_TIMEOUT_MS = 30_000;
 export const CITY_REPORT_MODEL = DRAFT_MODEL;
 
 export type AiFunctionName =
+  | "duplicate-check"
   | "analyze-photo"
   | "priority-brief"
   | "draft-work-order"
