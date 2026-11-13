@@ -21,6 +21,7 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 - The local app talks to the SAME database as the published app. Use rows with `is_demo = true` for testing.
 
 ## Product rules
+- Locale: force "en-US" for every number and date format (`toLocaleString("en-US")`, `Intl.NumberFormat("en-US")`, NumberFlow `locales="en-US"`, date-fns `en-US`). Never rely on the browser's default locale.
 - The ward number is one config value, `WARD` in `src/lib/config.ts`. Never hardcode a ward elsewhere.
 - Two separate platforms, not two modes of one app: `/resident/*` is "Fix311" (light, mobile-first) and `/city/*` is "Fix311 for Ward Offices" (light, desktop console with an ink navy header only, behind `/city/sign-in`). Separate layouts, headers and navigation. No dark themes. Landing `/` splits them.
 - No in-app role toggle: neither header links to the other platform. The demo uses two browser tabs.

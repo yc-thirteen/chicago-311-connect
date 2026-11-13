@@ -40,17 +40,18 @@ export function ImpactFlow({ play = true, className }: { play?: boolean | undefi
           >
             {i === 0 ? <Avatar person={NEIGHBORS[0]!} size={48} /> : null}
             {i === 1 ? (
-              <span className="flex">
+              // Three 30 px avatars overlapping 6 px (78 px total): every initial stays fully visible.
+              <span className="flex items-center justify-center">
                 {NEIGHBORS.slice(1, 4).map((p, j) => (
                   <motion.span
                     key={p.id}
-                    style={{ marginLeft: j ? -8 : 0, zIndex: 3 - j }}
+                    style={{ marginLeft: j ? -6 : 0, zIndex: 3 - j }}
                     className="relative"
                     initial={still ? { scale: 1 } : { scale: 0 }}
                     animate={{ scale: 1 }}
                     transition={still ? { duration: 0 } : { delay: 0.6 + j * 0.08, type: "spring", stiffness: 500, damping: 22 }}
                   >
-                    <Avatar person={p} size={34} ring={j === 2} />
+                    <Avatar person={p} size={30} ring={j === 2} />
                   </motion.span>
                 ))}
               </span>

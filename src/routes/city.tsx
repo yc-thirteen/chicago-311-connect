@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, Monitor } from "lucide-react";
 import { WARD } from "@/lib/config";
 import { signOut, useCitySession } from "@/lib/city-session";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
@@ -76,7 +76,27 @@ function Layout() {
           )}
         </div>
       </header>
-      {showConsole ? <Outlet /> : <div className="h-[calc(100dvh-3.5rem)]" aria-busy="true" />}
+      {onSignIn ? null : (
+        <p className="flex items-center gap-2 border-b border-hairline bg-sky px-5 py-2 text-caption font-semibold text-ink lg:hidden" role="note">
+          <Monitor className="size-4 text-lake" aria-hidden="true" />
+          The ward console is built for desktop
+        </p>
+      )}
+      {showConsole ? (
+        // Desktop website: 1440×900 primary, usable at 1024. Narrower windows scroll sideways
+        // instead of squeezing the console (SPEC §3, "Form factors").
+        onSignIn ? (
+          <Outlet />
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[1024px]">
+              <Outlet />
+            </div>
+          </div>
+        )
+      ) : (
+        <div className="h-[calc(100dvh-3.5rem)]" aria-busy="true" />
+      )}
     </div>
   );
 }

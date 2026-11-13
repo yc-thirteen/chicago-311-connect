@@ -101,6 +101,13 @@ Visual rules:
 - Staff: **"Fix311 for Ward Offices"**. Navy header, desktop console. Its own header, navigation and account chip ("Ward 5 office", Sign out).
 - Neither header links to the other platform. There is no in-app role toggle. For the demo, use two browser tabs.
 
+**Form factors.** Residents get a **mobile app**; ward offices get a **desktop website**.
+- **Resident = installable PWA.** `public/manifest.webmanifest` (name and short name "Fix311", `display: standalone`, `start_url: /resident`, theme color lake `#0E6E9E`, background paper `#F7F9FB`), 192 and 512 px icons with the Chicago six-pointed star, and a 180 px apple-touch-icon.
+  - Phones (< 768 px): `/resident` renders full-screen with no frame.
+  - Desktop (≥ 768 px): `/resident` renders inside a realistic phone frame (390×844 viewport, dark bezel, rounded corners) centered on the page. A side panel to the right reads "Fix311 for residents", "Mobile app. Install it from your browser.", a QR code to the published `/resident` URL ("Open on your phone"), and "Driving? Say 'Hey Siri, report a road hazard'." Fixed-position UI (the Report button, bottom bars, sheets) stays inside the frame.
+- **Ward console = desktop website.** Full width, 1440×900 primary, usable at 1024. Below 1024 px a slim notice bar reads "The ward console is built for desktop", and the content stays readable (horizontal scroll is allowed; nothing breaks).
+- Landing door labels: "Mobile app" under the resident door, "Web console" under the ward office door.
+
 Landing `/`: full-bleed split screen, two doors side by side. **No budget numbers or dollar figures on the landing page.**
 - Left door (light): real photo of a resident photographing a pothole. Button: "I live in Chicago" → `/resident`.
 - Right door (light, ink navy header strip reading "Fix311 for Ward Offices"): a preview of the console map with markers only, no dollars. Line: "See every report on your ward's map." Button: "I work for a ward office" → `/city/sign-in`.
@@ -165,6 +172,7 @@ Simple rule for "disputed": City status = complete AND ≥ 3 "still broken" veri
 - Capture `geolocation` with `heading` and `speed`.
 - Send transcript + coords to `parse-voice`. Speak the result back with `speechSynthesis`: "Logged a pothole, right lane, near 55th and Lake Park. Sending in 3 seconds. Say cancel to stop."
 - Auto-submit after a 3-second countdown. No taps required after the first one.
+- Screen copy (safety): "Driving? Use Siri. Never tap your phone while driving."
 
 ### 5.2 Siri via iOS Shortcut (real, demoable on stage)
 Build a Shortcut named **"Report a road hazard"** (the name is the Siri phrase):
@@ -212,7 +220,7 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 - Same map + a block density layer toggle, red flags on blocks with a petition, and the "Now / After plan" toggle.
 - **Left priority list:** disputed first, then petitions, then oldest open. Row click → `flyTo` + right panel.
 - **Live monitoring strip** above the map: "New in last 24h", "Disputed", "Hazards now" (NumberFlow figures).
-- **Right panel:** report or block details, then "Fix this" and the funding sheet (§7.3a).
+- **Right column:** the "2027 plan" cart (§7.4). Clicking a block or marker opens the block popup (§7.3); "See details" opens the full work-order panel (§7.3a).
 
 ### 6.4 Real-time
 - Both maps subscribe to `reports` inserts and updates via Supabase realtime.
@@ -232,39 +240,63 @@ Light theme with an ink navy header branded "Fix311 for Ward Offices", desktop-f
 
 **Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the landing page, the map, the tracker or the timeline. They see status only: "Your ward scheduled this repair for May 2027."
 
-### 7.1 Top budget bar
-One horizontal bar, not six cards: `$1.50M menu budget` → `flag-blue` segments for funded work orders → remaining as a light `sky` track (green is reserved for fixed together). Hover a segment to see its project. Right side: open reports, petitions, funded blocks.
+### 7.1 Layout and the budget bar (the plan works like a shopping cart)
+Layout at 1440×900: **left** priority list (~320 px, §7.8), **center** map, **right** "2027 plan" (~360 px). The budget bar is **always visible** directly under the navy header.
+
+Budget bar: one horizontal bar, not six cards. Text (en-US): "$1.50M budget", "$412K planned", "$1.09M left". `flag-blue` solid segments for blocks in the plan; the unplanned rest is a light `sky` track (green is reserved for fixed together). Hover a segment to see its block.
+- Hovering a block **not** in the plan (on the map, popup or list) previews its cost as a **striped** segment on the bar.
+- "Add to plan" turns the striped segment solid with a spring, and "left" rolls down (NumberFlow).
+- The bar never exceeds 100%.
 
 ### 7.2 Map + block heat layer
 - The shared map in city mode (§6.3) with a block-level choropleth (report density) toggle, red flags on petition blocks, the priority list and the live monitoring strip.
 - Filters as icon chips: Road, Streetlights, Trees, Sidewalks, Hazards.
 - "Now / After plan" toggle recolors funded blocks.
 
-### 7.3 Work order panel (click a block)
-- Header: block name, report counts by type, avg days waiting, residents (if available).
+### 7.3 Block popup (click a block or marker)
+A popover anchored on the map, never a page change:
+- Block name, e.g. "S Woodlawn Ave, 57th–58th".
+- Open problems with category icons: "9 open: 6 road, 2 lights, 1 sidewalk".
+- Waiting: "Oldest 23 days, average 14".
+- Petition, in marigold: "8 neighbors signed".
+- Estimated repair with `AiChip`: "$104K–$121K, most likely $112K", "3 days on site".
+- Buttons: **"Add to plan"** (primary) and **"See details"**. If the block is already in the plan, the primary becomes **"Remove from plan"**.
+- Over budget: "Add to plan" is disabled and the popup shows "Over by $42K". If the patch-only alternative fits, offer **"Add patch only, $2.1K"**.
+
+### 7.3a See details (full work-order panel)
+"See details" opens the full work-order panel. It keeps everything the earlier "Fix this" sheet had:
+- Header: block name, report counts by type, average days waiting, residents (if available).
 - Photo strip of resident photos for this block.
 - `AiChip` "Drafted from 6 resident photos + 19 City reports".
 - Line items table (quantity × unit cost = total). **The AI picks the treatment and quantities; prices come from the `unit_costs` table, never from the model.**
-- Estimate shown as a range: "$104K–$121K (most likely $112K)". Time: "3 days on site, Apr–Oct window".
+- Estimate as a range: "$104K–$121K (most likely $112K)". Time: "3 days on site, Apr–Oct window".
 - Alternative row: "Patch only ≈ $2.1K, likely to fail within a season."
-- Primary button: **"Fix this"** (opens the fix-and-fund sheet, §7.3a). Secondary: "Ask CDOT to patch now".
+- The same "Add to plan" / "Remove from plan" button, plus "Ask CDOT to patch now".
 
-### 7.3a The fix-and-fund sheet (city signature moment)
-Every report panel and block panel in `/city` has a primary button **"Fix this"**. It opens a sheet showing, in this order:
-1. **This year's budget:** $1.50M menu budget, already committed, left now.
-2. **AI estimate for this repair** (from `draft-work-order`): cost range + most likely figure, days on site, work window, with `AiChip` and "Drafted from N resident photos + N City reports".
-3. **After this repair:** a budget bar with the new segment previewed as a striped fill, plus "left after this" as a big number (NumberFlow).
+This replaces the earlier "Fix this" funding sheet. Its before/after striped preview now lives on the always-visible budget bar (§7.1).
 
-The patch-only alternative stays as a secondary line inside the sheet ("Patch only ≈ $2.1K. Likely to fail within a season.").
+### 7.3b Estimates are precomputed, not generated on click
+- `draft-work-order` runs **once** for every block with open reports (at seed time, or the first time the block is opened) and saves the result in `work_orders` with status `'draft'`.
+- It re-runs only when that block's reports change.
+- The popup and the panel read the saved draft, so they open instantly.
+- Every AI call is logged in `ai_calls`, so we can say "0 AI calls while planning".
 
-Buttons: **"Fund $112K"** (always the real estimate) and **"Not now"**.
+### 7.4 The 2027 plan (cart) and Publish (checkout)
+**Plan list (right column).**
+- "Add to plan" moves the block into the "2027 plan" list. Each row: block name, top category icon, cost, and a small remove button.
+- **"Fill by priority"** at the top of the list greedily adds the highest-priority blocks (`report_priority`, §7.8) that still fit the budget. They animate in one by one (150 ms stagger). No AI calls. An "Undo" toast reverts the whole fill.
+- Footer: total, item count, **"Publish plan"** (primary), **"Clear plan"** (secondary).
 
-On Fund:
-- The striped segment becomes solid, the remaining number rolls down, and a toast says "Funded".
-- The resident side of that report updates to "Your ward scheduled this repair for May 2027." plus a `CityReply` in its timeline. No dollar amounts on the resident side.
+**Publish (checkout).**
+- A confirm dialog: "Publish 6 repairs, $1.38M, to residents?" with "Publish plan" / "Not yet".
+- On confirm: plan status becomes Published and a toast says "Plan published".
+- Every report in a published block gets a `CityReply` in its resident timeline: "Your ward scheduled this repair for [month] 2027."
+- The resident map marker updates via realtime (§6.4).
+- **Residents never see dollars.** This brings Publish back into P0 and replaces the earlier "on Fund the resident updates" behavior.
 
-### 7.4 Plan + schedule (P2)
-Funded work orders become a 2027 Gantt-style strip by month. There is no "Publish plan" step in P0: funding a repair updates the resident report right away (§7.3a).
+**Data.** Plan membership lives in the database: `work_orders.status` is `'draft' | 'in_plan' | 'published'`, plus `sort_order` for the plan list. Schema changes go in `docs/sql/003_plan.sql` for the user to apply in Lovable.
+
+**Schedule (P2).** Published work orders become a 2027 Gantt-style strip by month.
 
 ### 7.5 AI accuracy over time (feedback #5, "keeps learning")
 Implement a real, simple calibration loop. Do not claim model retraining.
@@ -290,6 +322,41 @@ Show four big figures with tiny bar comparisons ("Before Fix311 / With Fix311").
 Petitions that hit 8 signatures appear as a list with a red flag on the map. Clicking one calls `ward-brief` and shows a 3-sentence summary, the photos, and a recommended action, with `AiChip`.
 
 ---
+
+### 7.8 Priority ranking (AI-assisted, formula-ranked)
+**Principle: AI reads each photo once, at intake. Ranking is a transparent formula with no AI calls.**
+
+**Intake (§12.1).** `analyze-photo` adds `severity` (1–5) and `hazard_to` (`cars` | `bikes` | `pedestrians`). A +1 on an existing report makes **no** AI call. Every AI call is logged in `ai_calls` with its function name, so we can state the exact number of AI calls per report.
+
+**Score (0–100)** is a weighted sum of six components, each normalized to 0–1:
+
+| Component | Formula | Source label |
+|---|---|---|
+| `danger` | severity × hazard multiplier (pedestrians 1.3, bikes 1.2, cars 1.0), normalized | AI read the photo (the only `AiChip`) |
+| `trust` | 1 if disputed (City said done, neighbors say no), else 0 | Neighbors |
+| `overdue` | days_open ÷ typical_days_for_type, capped at 3× (typical = median days to close per `sr_type`) | City of Chicago data |
+| `place` | 1 if within 150 m of a sensitive place in the seeded `places` table (real Hyde Park schools, parks, CTA/Metra stations; "Simulated" if coordinates are approximate) | Map data |
+| `community` | log(1 + distinct neighbors + signatures), capped | Neighbors |
+| `hazard` | 1 for ice or snow while a weather alert is active | National Weather Service |
+
+Weights live in `priority_weights` (one row per ward). Defaults: danger 30, trust 20, overdue 20, place 15, community 10, hazard 5.
+
+**Urgent flags** (hard rules, independent of the score). A report is urgent if any of these is true:
+- severity 5 AND `hazard_to = pedestrians`
+- ≥ 3 distinct "still broken" verifications on a City-complete report
+- ice or snow on an arterial during an active NWS alert
+- days_open > 2× typical for its type
+
+**Implementation.** SQL view `report_priority` (`docs/sql/002_priority.sql`) returns `score`, each component's points, `urgent`, and `reasons` (jsonb, ordered by contribution) in plain language: "City said fixed, 3 neighbors say no", "Open 23 days (usually 7)", "Near Bret Harte school", "8 neighbors on this". It is mirrored in `src/lib/priority.ts` with unit tests, so the console can re-sort live.
+
+**Console UI.**
+- The left priority list is sorted urgent first, then by score.
+- Each row: category icon, address, a red "Urgent" flag when urgent, a thin stacked bar of the six score components in their colors (hover shows the points per component), and the top 2 reasons as chips.
+- Only the danger chip carries `AiChip` ("AI read the photo"). Every other reason chip is labeled by its source.
+- Urgent reports get a red flag on the map.
+- "Why is this urgent?" calls `priority-brief` (§12.8): one sentence, saved to the report, reused until the report changes. Never generated automatically.
+- "Ward priorities" settings: weight sliders that re-sort the list live with no AI calls, tagged "Your ward's settings".
+- Caption under the list: "Ranked by a public formula. AI only reads photos."
 
 ## 8. Real-time hazards (ice, snow)
 
@@ -387,7 +454,8 @@ create table work_orders (
   treatment text, line_items jsonb,
   estimate_total numeric, estimate_low numeric, estimate_high numeric,
   days_on_site int, work_window text, crew text,
-  status text default 'draft',       -- draft, funded, scheduled, done
+  status text default 'draft',       -- draft | in_plan | published (then scheduled, done); see §7.4 and docs/sql/003_plan.sql
+  sort_order int,                    -- position in the "2027 plan" list
   scheduled_month date,
   actual_total numeric, completed_at timestamptz,
   is_demo boolean default false
@@ -480,6 +548,7 @@ Output schema:
   "department": "CDOT",
   "severity": 4,
   "severity_reason": "Deep, in curb lane, bike hazard",
+  "hazard_to": "bikes",
   "size": { "width_in": 24, "depth_in": 4 } ,
   "reasons": { "category": "Dark depression, broken edges", "size": "Compared to curb height" },
   "title": "Pothole in curb lane",
@@ -489,6 +558,11 @@ Output schema:
 }
 ```
 If `confidence < 0.6` or `is_city_issue = false`, the UI asks the user to pick the category from tiles.
+
+- `severity` (1–5) and `hazard_to` (`cars` | `bikes` | `pedestrians`) feed the priority score (§7.8). This is the only AI read of a report; ranking never calls the model again.
+- A +1 on an existing report makes **no** AI call.
+- Model: the Haiku-tier Claude model (check docs.claude.com for the current model string), with prompt caching on the system prompt + the request-type list.
+- Every AI call writes a row to `ai_calls` (function name, report id, model, latency, cached or not), so the exact number of AI calls per report can be stated.
 
 ### 12.2 `parse-voice`
 Input: `{ text, lat, lng, heading, speed }`. Reverse geocode with Nominatim (send a `User-Agent`, ≤ 1 req/s). Apply §5.3 routing. Output: the same schema minus size, plus `spoken` (a one-sentence confirmation).
@@ -508,13 +582,16 @@ Input `{ petition_id }` → 3-sentence brief + recommended action, JSON.
 ### 12.7 `weather-alerts`
 See §8. Returns `{ active: bool, headline, severity, expires }`.
 
+### 12.8 `priority-brief`
+Input `{ report_id }` → one plain-language sentence explaining why the report is ranked where it is, built from the `report_priority` reasons. Called only when staff click "Why is this urgent?". Saved on the report and reused until the report changes. Logged in `ai_calls`.
+
 ---
 
 ## 13. Acceptance tests
 
 **30-second test (resident, phone viewport).** A stranger opens `/`, taps "I live in Chicago", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
 
-**Console test.** Open `/` in one tab, tap "I work for a ward office", sign in with the demo account, click the reddest block, see photos + a drafted work order, click "Fix this", see this year's budget, the AI estimate range and the striped "after this repair" preview, click "Fund $112K", watch the segment go solid and the remaining figure roll down. In a second tab, open the linked resident report and see "Your ward scheduled this repair for May 2027." and a ward reply in the timeline, with no dollar amounts.
+**Console test.** Open `/` in one tab, tap "I work for a ward office", sign in with the demo account. Click the reddest block: the popup opens instantly with open problems, waiting time, the petition and the saved estimate ("$104K–$121K, most likely $112K", `AiChip`). Hover it and see the striped preview on the budget bar; click "Add to plan" and watch the segment go solid and "left" roll down. Try "Fill by priority", then "Undo". Click "Publish plan", confirm "Publish plan". In a second tab, open the resident report and see "Your ward scheduled this repair for May 2027." as a ward reply in the timeline, with no dollar amounts. The AI call log shows 0 calls during planning.
 
 **Two-tab realtime test.** Open `/resident` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "Your ward scheduled this repair" without a refresh.
 
@@ -534,7 +611,10 @@ See §8. Returns `{ active: bool, headline, severity, expires }`.
 3. Resident 3-screen flow with `analyze-photo` live + cached demo tiles + visible AI fill.
 4. Map with markers (§6) using imported real 311 data (§9.3).
 5. Report tracker with before/after + verify buttons.
-6. Console: budget bar, block or report click → `draft-work-order` → "Fix this" sheet → Fund → resident report shows the scheduled repair.
+6. Console: always-visible budget bar, block popup with the precomputed estimate → "Add to plan" (striped preview → solid) → "Fill by priority" → "Publish plan" → resident reports show the scheduled repair.
+
+**P0.5 — right after the P0 console**
+- Priority ranking (§7.8): intake adds `severity` + `hazard_to`, `report_priority` view + `src/lib/priority.ts` with tests, the priority list with score bars and reason chips, urgent flags on the map. Then the "Ward priorities" weight sliders. `priority-brief` last.
 
 **P1 — big wins if time allows**
 7. In-app voice report, then the Siri Shortcut.

@@ -1,0 +1,16 @@
+{
+  "name": "Fix311",
+  "short_name": "Fix311",
+  "description": "Report a street problem with one photo. Your neighbors and your ward see it on one map.",
+  "start_url": "/resident",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0E6E9E",
+  "background_color": "#F7F9FB",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

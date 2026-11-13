@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HYDE_PARK_MARKERS } from "@/lib/demo-content";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
@@ -73,6 +74,10 @@ function Landing() {
           <Button asChild size="lg" className="mt-6 lg:w-auto lg:min-w-72">
             <Link to="/resident">I live in Chicago</Link>
           </Button>
+          <p className="mt-2 flex items-center gap-1.5 text-caption font-semibold text-steel lg:pl-2">
+            <Smartphone className="size-3.5" aria-hidden="true" />
+            Mobile app
+          </p>
         </div>
       </section>
 
@@ -93,9 +98,15 @@ function Landing() {
             <h2 id="city-h" className="text-title-2 text-ink lg:text-title-1">
               See every report on your ward's map.
             </h2>
-            <Button asChild variant="ink" className="mt-3 lg:mt-5">
-              <Link to="/city/sign-in">I work for a ward office</Link>
-            </Button>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-5">
+              <Button asChild variant="ink">
+                <Link to="/city/sign-in">I work for a ward office</Link>
+              </Button>
+              <p className="flex items-center gap-1.5 text-caption font-semibold text-steel">
+                <Monitor className="size-3.5" aria-hidden="true" />
+                Web console
+              </p>
+            </div>
           </div>
         </div>
       </section>

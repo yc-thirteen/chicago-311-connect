@@ -19,11 +19,11 @@ What the two apps share, and where they split:
 
 | | Resident (`.theme-resident`) | City console (`.theme-city`) |
 |---|---|---|
-| Viewport | Mobile-first, 390×844 | Desktop-first, 1440×900 (usable at 1024) |
+| Form factor | Mobile app (installable PWA). Phones: full-screen. Desktop: inside a 390×844 phone frame with a side panel (QR, install, Siri) | Desktop website, full width. 1440×900 primary, usable at 1024; below 1024 a notice bar "The ward console is built for desktop" |
 | Canvas | `paper` #F7F9FB, photos full-bleed | `canvas` #EEF2F6, white panels with hairlines |
 | Brand | "Fix311" | "Fix311 for Ward Offices" |
 | Header | Light; none on flow screens, photo or map is the top | 56 px ink navy bar (the only dark surface): brand, "Map" nav, account chip + Sign out |
-| Money | Never shown | Budget bar, estimates, "Fix this" sheet |
+| Money | Never shown | Budget bar (always visible), block popup estimates, "2027 plan" cart |
 | Base size | 16 px body | 14 px body |
 | Shape | Soft: 28 px sheets, pill buttons | Tight: 10 px panels, 8 px buttons |
 | Hero | One photo or the map | The map, ~60% of the width |
@@ -57,17 +57,17 @@ City console:
 ┌────────────────────────────────────────────────────────────┐
 │ ★ Fix311 for Ward Offices   Map        [Ward 5 office*] Sign out │ ← ink navy
 ├────────────────────────────────────────────────────────────┤
-│ $1.50M ███████▓▓▓▓░░░░░░░░  $1.21M left   43 open  2 petitions │
-├──────────────────────────────────────┬─────────────────────┤
-│                                      │ E 57th St, 1100 blk │
-│              map (Voyager)           │ [photo strip]       │
-│        ● ●   ◉   ●                   │ ★AI drafted from …  │
-│                                      │ line items table    │
-│                                      │ $104K–$121K         │
-│                                      │ [Fix this]          │
-└──────────────────────────────────────┴─────────────────────┘
+│ $1.50M budget  ████▓▓▓▒▒▒░░░░░░  $412K planned  $1.09M left    │ ← always visible
+├────────────┬─────────────────────────────┬─────────────────┤
+│ Priority   │          map (Voyager)      │ 2027 plan       │
+│ ▸ Urgent … │   ● ●  ┌───────────────┐    │ [Fill by prio.] │
+│ ▸ S Ellis  │        │ S Woodlawn …  │    │ S Woodlawn $112K│
+│ ▸ …        │   ◉    │ 9 open  ★AI   │    │ E 57th   $412K  │
+│            │        │ [Add to plan] │    │ Total · Publish │
+│ ~320 px    │        └───────────────┘    │ ~360 px         │
+└────────────┴─────────────────────────────┴─────────────────┘
 ```
-*Ward number comes from config (§6). "Fix this" opens the fix-and-fund sheet (§6d). Alignment: left-aligned everywhere. Centered text only on the landing doors, the staff sign-in card and the "Sent" check screen.
+*Ward number comes from config (§6). Clicking a block opens the block popup; "Add to plan" puts it in the cart (§6d). Alignment: left-aligned everywhere. Centered text only on the landing doors, the staff sign-in card and the "Sent" check screen.
 
 ---
 
@@ -136,6 +136,24 @@ Reported and disputed are red because they are problems. City says done is blue 
 | `--chart-1…5` | flag-blue, marigold, fixed-green, flag-red, steel (marigold only for neighbor series) | same |
 
 ---
+
+### Priority ranking (console)
+
+Score bar component colors: a **categorical set**, used only for the six score components (SPEC §7.8) and never for status. Validated with the dataviz palette checker in this order (adjacent pairs pass normal-vision and CVD separation). Red is not in the set; red stays for problems and the Urgent flag.
+
+| Order | Component | Color | Hex |
+|---|---|---|---|
+| 1 | Danger (AI read the photo) | Deep violet | `#5E4BA8` |
+| 2 | Trust (disputed) | Light violet | `#B98AE6` |
+| 3 | Overdue | Olive | `#7A9A2E` |
+| 4 | Place (near a school, park, station) | Teal | `#0086A0` |
+| 5 | Community | Marigold (deep) | `#E8962E` |
+| 6 | Hazard (ice, snow) | Flag blue | `#41B6E6` |
+
+- Thin stacked bar, 6 px, fully rounded ends, 2 px surface gaps between segments, widths proportional to points. Three colors are below 3:1 on white, so the bar always ships with hover/focus tooltips ("Danger 21 pts") and a table view; identity never relies on color alone.
+- **Urgent flag:** a small `flag-red` pill with a white flag glyph and the word "Urgent", `text-caption` semibold. On the map, urgent reports get a red flag badge on the marker's top-left (the "!" disputed badge stays top-right).
+- **Reason chips:** `bg-muted`, `text-caption`, the reason in `ink` plus its source label in `steel`: "AI read the photo" (danger only, with `AiChip`), "Neighbors", "City of Chicago data", "Map data", "Weather alert". Top 2 per row.
+- **Copy:** caption under the list, exactly "Ranked by a public formula. AI only reads photos." Settings panel title "Ward priorities", tagged "Your ward's settings". Button "Why is this urgent?" (never auto-runs).
 
 ## 3. Type
 
@@ -214,7 +232,10 @@ Everything except the landing `ImpactFlow` answers a user action.
 | 2 | `AiFieldReveal`: each field resolves from a skeleton to its value, then its reason line fades in | `analyze-photo` returns (user tapped a tile or took a photo) | 250 ms stagger; value 320 ms ease-out (opacity + 4 px y); reason +120 ms, 200 ms |
 | 3 | Bottom sheet open / close | Tap marker, finish photo | vaul default spring (~500 ms) |
 | 4 | `StatusTracker` advance: line fills to next node, node fills and scales 1 → 1.12 → 1 | Status changes | Line 600 ms ease-in-out; node 220 ms |
-| 5 | `BudgetBar` preview → fund: in the "Fix this" sheet the new segment shows as a striped `flag-blue` preview; on Fund the stripes turn solid and the remaining number rolls down | Open "Fix this", then click "Fund $112K" | Preview grows with a spring (stiffness 170, damping 26, ~700 ms); stripes → solid 200 ms; NumberFlow ~900 ms |
+| 5 | `BudgetBar` hover preview: a block not in the plan shows its cost as a striped `flag-blue` segment on the always-visible bar | Hover a block (map, popup, list) | 150 ms fade in; no layout jump |
+| 5a | Add to plan: the striped segment turns solid with a spring and "left" rolls down | Click "Add to plan" | Spring (stiffness 170, damping 26, ~700 ms); stripes → solid 200 ms; NumberFlow ~900 ms |
+| 5b | Fill by priority: blocks animate into the plan list and onto the bar one by one | Click "Fill by priority" | 150 ms stagger per block; same spring as 5a; reduced motion: all at once |
+| 5c | Publish: confirm dialog, then a "Plan published" toast | Confirm "Publish plan" | Dialog 200 ms; sonner default toast |
 | 6 | Add my +1: your avatar slides into `NeighborStack`, count rolls 4 → 5 | Tap "Add my +1" | 300 ms spring; NumberFlow 600 ms |
 | 7 | Map `flyTo` selected report | Select marker or list row | 1200 ms, curve 1.4 |
 | 8 | Selected marker grows 44 → 56 px, ring 3 → 4 px | Select marker | 180 ms ease-out |
@@ -247,7 +268,7 @@ Boldness goes in four places. Everything else stays quiet.
 
 **c. Neighbors together.** `NeighborStack` (overlapping 32 px avatars with a 2 px white border, newest gets a marigold ring) appears wherever a report appears: "8 neighbors are on this with you." `ActivityTimeline` tells the same story in both apps, and `FixedTogether` closes it with names, not just a status.
 
-**d. Fix and fund (city).** Every report and block panel in the console has one primary button, "Fix this". It opens a sheet that reads top to bottom like a decision: this year's budget (menu, committed, left now) → the AI estimate (range, most likely, days on site, work window, `AiChip`, "Drafted from N resident photos + N City reports") → after this repair (the budget bar with the new segment as a striped `flag-blue` preview, and "left after this" as a big NumberFlow figure). The patch-only alternative is one quiet secondary line. "Fund $112K" turns the stripes solid, rolls the remaining figure down, and toasts "Funded"; "Not now" closes. On the resident side the same report changes to "Your ward scheduled this repair for May 2027." with a `CityReply` in its timeline, no dollars.
+**d. The plan is a shopping cart (city).** The budget bar sits under the navy header at all times: "$1.50M budget", "$412K planned", "$1.09M left". Clicking a block on the map opens a popover with its open problems, waiting time, petition (marigold) and the saved estimate with `AiChip` ("$104K–$121K, most likely $112K"). Hovering a block previews its cost as a striped segment on the bar; "Add to plan" turns the stripes solid with a spring and rolls "left" down. "Fill by priority" drops the top-priority blocks that still fit into the "2027 plan" list one by one. "Publish plan" is the checkout: a confirm dialog, then every affected resident report gets a ward reply "Your ward scheduled this repair for May 2027." Estimates are precomputed, so planning makes zero AI calls; residents never see dollars.
 
 ### Community components
 
@@ -291,7 +312,7 @@ Checked the plan against common tells of AI-generated design. Where the first dr
 
 - Plain verbs, sentence case, no filler. Write for a resident standing on a curb.
 - ≤ 2 lines of body text per card; captions ≤ 8 words.
-- Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Fix this" opens the fix-and-fund sheet; "Fund $112K" (always the real estimate) → "Funded"; "Not now" closes it. "Still broken" / "It's fixed". "Sign in" (staff demo account).
+- Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Add to plan" → "Remove from plan"; "Fill by priority" (with an "Undo" toast); "Publish plan" → "Plan published" (confirm with "Publish plan" / "Not yet"); "Clear plan"; "See details". Over budget: "Over by $42K", and if it fits, "Add patch only, $2.1K". Budget bar text: "$1.50M budget", "$412K planned", "$1.09M left". "Still broken" / "It's fixed". "Sign in" (staff demo account).
 - Dollars belong to the console only. On resident surfaces, say what happens and when: "Your ward scheduled this repair for May 2027." Never "funded $112K".
 - Name things the way residents do: "City request type", not "sr_type"; "Ward office", not "admin".
 - Numbers are figures, not words: "8 neighbors", "23 days", and in the console "$1.21M left".
