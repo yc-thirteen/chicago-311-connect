@@ -5,4 +5,4 @@
 - [x] Run real calls and regression tests; report results.
 
 - [x] Correct and decode-test the resident QR against the confirmed publishing address.
-- [ ] Request publishing of the latest navigation plus restored AI/slogan changes.
+- [x] Request publishing of the latest navigation plus restored AI/slogan changes.
