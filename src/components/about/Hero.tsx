@@ -39,6 +39,10 @@ export function Hero({
         )}
       >
         <div className="max-w-[720px]">
+          <div className="mb-6">
+            <p className="flex items-center gap-2 text-title-2 font-bold text-ink"><ChicagoStar className="size-5 text-flag-red" />Fix311</p>
+            <p className="mt-1 text-caption text-steel">One photo. One shared report. Real accountability.</p>
+          </div>
           <h1
             id="about-title"
             className="text-[40px] leading-[44px] font-extrabold tracking-[-0.03em] text-ink text-balance sm:text-[52px] sm:leading-[56px] lg:text-[60px] lg:leading-[64px] lg:tracking-[-0.035em]"

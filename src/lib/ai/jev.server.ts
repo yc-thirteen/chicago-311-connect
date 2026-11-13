@@ -51,8 +51,6 @@ export type JevResult<T> =
 class JevTimeout extends Error {}
 
 export async function callJev<T>(req: JevRequest<T>): Promise<JevResult<T>> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return { ok: false, error: "LOVABLE_API_KEY is not set", call: null };
 
   const started = Date.now();
   const controller = new AbortController();
@@ -80,7 +78,7 @@ export async function callJev<T>(req: JevRequest<T>): Promise<JevResult<T>> {
       querySystemOne(
         { model: JEV_MODEL, questions: req.questions, state: req.state },
         // No retries: a retry could not finish inside the 8 s budget anyway; the fallback is instant.
-        { apiKey, signal: controller.signal, maxRetries: 0 },
+        { signal: controller.signal, maxRetries: 0 },
       ),
       timeout,
     ]);
@@ -162,14 +160,14 @@ export function readScoreAs(
   )
     return null;
   const dist = levelDistribution(a["probabilities"], a["legend"], criteria);
-  if (dist) return clamp01(dist.reduce((sum, p, i) => sum + p * values[i]!, 0));
+  if (dist) return clamp01(dist.reduce((sum, p, i) => sum + p * (values[i] ?? 0), 0));
   const unit = readScore(answers, key, criteria);
   if (!unit) return null;
   // Linear interpolation between neighboring level values.
   const pos = unit.value * (values.length - 1);
   const lo = Math.floor(pos);
   const hi = Math.min(values.length - 1, lo + 1);
-  return clamp01(values[lo]! + (values[hi]! - values[lo]!) * (pos - lo));
+  return clamp01((values[lo] ?? 0) + ((values[hi] ?? 0) - (values[lo] ?? 0)) * (pos - lo));
 }
 
 /** A choice answer that must be one of `allowed`. */
@@ -215,7 +213,7 @@ function levelDistribution(
     const byText = typeof text === "string" ? criteria.indexOf(text) : -1;
     const idx = byText >= 0 ? byText : /^\d+$/.test(k) ? Number(k) : -1;
     if (idx < 0 || idx >= n) return null;
-    dist[idx]! += p;
+    dist[idx] = (dist[idx] ?? 0) + p;
     total += p;
   }
   // Probabilities should sum to ~1; reject anything far off rather than guess.

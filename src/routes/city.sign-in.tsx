@@ -7,6 +7,10 @@ import { HonestyTag } from "@/components/fix311/HonestyTag";
 export const Route = createFileRoute("/city/sign-in")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Sign in — Fix311 Government Console" },
+      { property: "og:description", content: "Staff sign-in for the Fix311 Government Console." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Sign in — Fix311 Government Console" },
       { name: "description", content: "Staff sign-in for the Fix311 Government Console." },
       { name: "robots", content: "noindex" },
