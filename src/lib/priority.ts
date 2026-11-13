@@ -1,11 +1,13 @@
 /**
- * Ward priority score (SPEC §7.8). A transparent formula with NO AI calls: the only AI input is
- * `severity` + `hazardTo`, read once from the photo at intake (analyze-photo). The SQL view
- * `report_priority` (docs/sql/002_priority.sql) computes exactly the same numbers.
+ * Ward priority score (SPEC §7.8). A transparent formula with NO AI calls. Its only AI input is the
+ * danger component: the report's `safetyScore` (0–1, safety-score, read once when the report is
+ * created), or, before that exists, `severity` + `hazardTo` read once from the photo at intake.
+ * The SQL view `report_priority` (docs/sql/006_ai_features.sql) computes exactly the same numbers.
  *
  * score 0–100 = Σ weight[c] × component[c], with weights normalized to sum to 100 and every
  * component normalized to 0..1:
- *   danger    = min(1, severity/5 × hazard multiplier)   pedestrians 1.3, bikes 1.2, cars 1.0
+ *   danger    = min(1, safetyScore × hazard multiplier)  pedestrians 1.3, bikes 1.2, cars 1.0
+ *               (falls back to min(1, severity/5 × multiplier) while safetyScore is null)
  *   place     = kind weight of the nearest sensitive place within 150 m (school 1, park 0.8, station 0.7)
  *   trust     = 1 if the report is disputed (City said done, neighbors say no)
  *   overdue   = min(daysOpen / typicalDays, 3) / 3
@@ -56,6 +58,8 @@ export type PriorityInput = {
   /** 1–5 from analyze-photo; null when no photo was read (voice reports score 0 danger). */
   severity: number | null;
   hazardTo: HazardTo | null;
+  /** 0–1 "Is this a safety risk to people?" from safety-score; null/undefined until scored. */
+  safetyScore?: number | null | undefined;
   srType: string | null;
   daysOpen: number;
   /** Median days to close for this sr_type (City of Chicago data); null if unknown. */
@@ -71,7 +75,22 @@ export type PriorityInput = {
   weatherAlertActive: boolean;
 };
 
-export type Reason = { component: Component; points: number; text: string; source: ReasonSource };
+export type Reason = {
+  component: Component;
+  points: number;
+  text: string;
+  source: ReasonSource;
+  /** Where the fact came from, for the chip ("AI safety check", "AI read the photo", …). */
+  sourceLabel: string;
+  /** True when the value came from an AI call: only these reasons carry the AiChip. */
+  ai: boolean;
+};
+
+/** Words for a 0–1 safety score: High ≥ 0.75, Moderate ≥ 0.4, else Low. */
+export function safetyLevel(score: number): "High" | "Moderate" | "Low" {
+  return score >= 0.75 ? "High" : score >= 0.4 ? "Moderate" : "Low";
+}
+const hasSafety = (r: PriorityInput) => r.safetyScore != null && Number.isFinite(r.safetyScore);
 
 export type PriorityResult = {
   id: string;
@@ -102,10 +121,11 @@ export function normalizeWeights(w: Weights): Weights {
 export function componentsFor(r: PriorityInput): Record<Component, number> {
   const sev = r.severity ?? 0;
   const mult = r.hazardTo ? HAZARD_MULTIPLIER[r.hazardTo] : 1;
+  const risk = hasSafety(r) ? clamp01(r.safetyScore!) : sev / 5;
   const nearest = r.nearPlaces[0];
   const placeWeight = r.nearPlaces.reduce((m, p) => Math.max(m, PLACE_KIND_WEIGHT[p.kind]), 0);
   return {
-    danger: clamp01((sev / 5) * mult),
+    danger: clamp01(risk * mult),
     place: nearest ? placeWeight : 0,
     trust: r.status === "disputed" ? 1 : 0,
     overdue: r.typicalDays && r.typicalDays > 0 ? Math.min(r.daysOpen / r.typicalDays, OVERDUE_CAP) / OVERDUE_CAP : 0,
@@ -118,6 +138,10 @@ function reasonText(c: Component, r: PriorityInput): string {
   switch (c) {
     case "danger": {
       const who = r.hazardTo === "pedestrians" ? "people walking" : r.hazardTo === "bikes" ? "bikes" : r.hazardTo === "cars" ? "cars" : null;
+      if (hasSafety(r)) {
+        const level = safetyLevel(r.safetyScore!);
+        return who ? `${level} safety risk to ${who}` : `${level} safety risk`;
+      }
       return who ? `Severity ${n(r.severity ?? 0)} of 5, risk to ${who}` : `Severity ${n(r.severity ?? 0)} of 5`;
     }
     case "trust":
@@ -161,7 +185,15 @@ export function scoreReport(r: PriorityInput, weights: Weights = DEFAULT_WEIGHTS
   const points = Object.fromEntries(COMPONENTS.map((c) => [c, round1(w[c] * components[c])])) as Record<Component, number>;
   const raw = COMPONENTS.reduce((s, c) => s + w[c] * components[c], 0);
   const reasons: Reason[] = COMPONENTS.filter((c) => w[c] * components[c] > 0)
-    .map((c) => ({ component: c, points: points[c], text: reasonText(c, r), source: COMPONENT_META[c].source, raw: w[c] * components[c] }))
+    .map((c) => ({
+      component: c,
+      points: points[c],
+      text: reasonText(c, r),
+      source: COMPONENT_META[c].source,
+      sourceLabel: c === "danger" ? (hasSafety(r) ? "AI safety check" : "AI read the photo") : COMPONENT_META[c].sourceLabel,
+      ai: c === "danger",
+      raw: w[c] * components[c],
+    }))
     .sort((a, b) => b.raw - a.raw || COMPONENTS.indexOf(a.component) - COMPONENTS.indexOf(b.component))
     .map(({ raw: _raw, ...rest }) => rest);
   const urgentRules = urgentRulesFor(r);
@@ -195,6 +227,7 @@ export function priorityHash(r: PriorityInput): string {
     r.status,
     r.severity,
     r.hazardTo,
+    hasSafety(r) ? Math.round(r.safetyScore! * 100) : null,
     r.srType,
     Math.floor(r.daysOpen),
     r.typicalDays,

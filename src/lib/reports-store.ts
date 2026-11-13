@@ -42,6 +42,9 @@ export type Report = DemoMarker & {
   mine: boolean;
   /** This device added a +1. */
   joined: boolean;
+  /** 0–1 "safety risk to people" from safety-score (null until scored). Priority's danger input. */
+  safetyScore?: number | null;
+  safetyReason?: string | null;
 };
 
 export type SubmitInput = {
@@ -52,6 +55,8 @@ export type SubmitInput = {
   lng: number;
   hazard?: boolean | undefined;
   srNumber?: string | undefined;
+  /** Crew note from the AI intake (or the resident); read by safety-score. */
+  crewNote?: string | undefined;
 };
 
 const DAY = 86_400_000;
@@ -85,6 +90,8 @@ type Row = {
   demo_key: string | null;
   is_demo: boolean | null;
   created_at: string;
+  safety_score?: number | null;
+  safety_reason?: string | null;
 };
 type PgError = { code?: string; message: string } | null;
 type UntypedTable = {
@@ -131,12 +138,13 @@ async function startRemote() {
   }
 }
 
-async function insertRemote(row: Record<string, unknown>) {
-  if (remoteState !== "live") return;
+async function insertRemote(row: Record<string, unknown>): Promise<boolean> {
+  if (remoteState !== "live") return false;
   // Hackathon rule: nothing is filed with the real 311, so every app-created row is demo data.
   // One query (delete ... where is_demo) resets the shared database before judging.
   const { error } = await table("reports").insert({ city_id: "chicago", ...row, is_demo: true });
   if (error) console.warn("[reports-store] insert failed, kept on device:", error.message);
+  return !error;
 }
 
 // ---------------------------------------------------------------------------
@@ -236,6 +244,7 @@ function fromRow(r: Row, now: number): Report {
     isDemo: !!r.is_demo,
     mine: false,
     joined: false,
+    ...(r.safety_score != null ? { safetyScore: Number(r.safety_score), safetyReason: r.safety_reason ?? null } : {}),
   };
 }
 
@@ -265,7 +274,13 @@ function compute(): Report[] {
     const seedId = row.demo_key ? seedKeyToId.get(row.demo_key) : undefined;
     if (seedId) {
       const s = byId.get(seedId)!;
-      byId.set(seedId, { ...s, status: row.status, neighbors: row.neighbors ?? s.neighbors, plusOnes: s.plusOnes + (row.plus_ones ?? 0) });
+      byId.set(seedId, {
+        ...s,
+        status: row.status,
+        neighbors: row.neighbors ?? s.neighbors,
+        plusOnes: s.plusOnes + (row.plus_ones ?? 0),
+        ...(row.safety_score != null ? { safetyScore: Number(row.safety_score), safetyReason: row.safety_reason ?? null } : {}),
+      });
     } else {
       byId.set(row.id, fromRow(row, now));
     }
@@ -370,8 +385,13 @@ export function submitReport(input: SubmitInput): Report {
     lng: input.lng,
     source: "photo",
     status: "reported",
-    city_sr_number: sr,
+    // No city_sr_number: the database's insert policy reserves it for the City/server (the
+    // simulated SR number stays on the device). Sending it made every new report fail to save.
+    ...(input.crewNote ? { crew_note: input.crewNote.slice(0, 1000) } : {}),
     ...(input.hazard ? { expires_at: new Date(createdAt + 6 * 3_600_000).toISOString() } : {}),
+  }).then((saved) => {
+    // Safety signal: one AI call for a NEW report, after it's saved. A +1 never comes here.
+    if (saved) void import("./ai/client").then(({ requestSafetyScore }) => requestSafetyScore(id));
   });
   return compute().find((r) => r.id === id)!;
 }

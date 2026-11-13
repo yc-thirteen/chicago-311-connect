@@ -11,7 +11,7 @@ import { logAiCall } from "./log.server";
 const API_URL = "https://ai.gateway.lovable.dev/v1/messages";
 
 type TextBlock = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
-type ImageBlock = { type: "image"; source: { type: "base64"; media_type: string; data: string } };
+export type ImageBlock = { type: "image"; source: { type: "base64"; media_type: string; data: string } };
 
 export type ClaudeRequest = {
   fn: AiFunctionName;
@@ -22,6 +22,10 @@ export type ClaudeRequest = {
   maxTokens: number;
   /** JSON schema for structured outputs (output_config.format). */
   schema?: Record<string, unknown> | undefined;
+  /** Override the 8 s budget (only for precomputed, off-click work such as draft work orders). */
+  timeoutMs?: number | undefined;
+  /** output_config.effort. Only send it to models that accept it (Sonnet 5 yes; Haiku 4.5 rejects it). */
+  effort?: "low" | "medium" | "high" | undefined;
 };
 
 export type ClaudeResult =
@@ -34,7 +38,7 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
 
   const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), req.timeoutMs ?? AI_TIMEOUT_MS);
   const call: AiCallInfo = {
     fn: req.fn,
     model: req.model,
@@ -61,6 +65,7 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
         // claude-haiku-4-5 has no effort parameter; JSON schema keeps answers structured.
         output_config: {
           ...(req.schema ? { format: { type: "json_schema", schema: req.schema } } : {}),
+          ...(req.effort ? { effort: req.effort } : {}),
         },
         system: req.system,
         messages: [{ role: "user", content: req.content }],

@@ -4,15 +4,18 @@
  * hash of its reports + quantities). The popover and the "See details" panel read the saved draft,
  * so they open instantly, and planning makes 0 AI calls: prices come from the unit cost table
  * (src/lib/ward.ts), never from a model. The draft-work-order AI step (treatment + quantities) is
- * represented by the seeded `block.draft` until that function exists; when it does, it runs here
- * once per block hash and is logged through src/lib/ai.
+ * starts from the seeded `block.draft` (the formula draft); the draft-work-order AI step
+ * (src/lib/ai/draft-work-order.server.ts, Sonnet) runs ONCE per block on the server, ahead of time
+ * (usePrecomputeDrafts on first console load), and saves its draft to work_orders. draftFor() then
+ * returns the AI draft (source "ai") instead of the formula one; prices are always computed in code.
  *
  * Saved to Supabase work_orders (status 'draft') when the table exists; always memoized locally.
  */
+import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { WARD } from "./config";
 import type { Category, DemoMarker } from "./demo-content";
-import { BLOCKS, estimate, totalReports, type Block, type Estimate } from "./ward";
+import { BLOCKS, TREATMENTS, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./ward";
 
 export type Draft = {
   blockId: string;
@@ -27,6 +30,12 @@ export type Draft = {
   /** Drafted from N resident photos + N City reports. */
   residentPhotos: number;
   cityReports: number;
+  /** "ai" = drafted by draft-work-order (show the AiChip); "formula" = the seeded fallback. */
+  source: "ai" | "formula";
+  aiModel: string | null;
+  /** Up to 3 short lines from the AI draft (empty for the formula draft). */
+  rationale: string[];
+  draftedAt: string | null;
 };
 
 function fnv(s: string) {
@@ -49,6 +58,8 @@ export let draftsComputed = 0;
 function compute(b: Block): Draft {
   draftsComputed++;
   const alt = b.draft.alternative;
+  const ai = aiDrafts.get(b.id);
+  if (ai) return fromAi(b, ai);
   return {
     blockId: b.id,
     hash: blockHash(b),
@@ -60,10 +71,144 @@ function compute(b: Block): Draft {
     treatmentLabel: b.draft.treatmentLabel,
     residentPhotos: b.residentPhotos,
     cityReports: b.cityReports,
+    source: "formula",
+    aiModel: null,
+    rationale: [],
+    draftedAt: null,
   };
 }
 
-/** The saved draft for a block (computed once per reports hash). */
+/* ---------- AI drafts (saved by the server in work_orders) ---------- */
+
+type AiDraftRow = {
+  block_id: string;
+  ai_model: string;
+  ai_treatment: string | null;
+  line_items: Partial<Record<UnitKey, number>> | null;
+  ai_rationale: string[] | null;
+  ai_alternative: { treatment?: string; label?: string; quantities?: Partial<Record<UnitKey, number>>; note?: string; cost?: number } | null;
+  days_on_site: number | null;
+  work_window: string | null;
+  scheduled_label: string | null;
+  drafted_at: string | null;
+};
+
+const aiDrafts = new Map<string, AiDraftRow>();
+let aiVersion = 0;
+const aiListeners = new Set<() => void>();
+function aiChanged() {
+  aiVersion++;
+  memo.clear();
+  aiListeners.forEach((l) => l());
+}
+
+const asTreatment = (t: string | null | undefined, fallback: Treatment): Treatment =>
+  (TREATMENTS as string[]).includes(t ?? "") ? (t as Treatment) : fallback;
+
+function fromAi(b: Block, r: AiDraftRow): Draft {
+  const treatment = asTreatment(r.ai_treatment, b.draft.treatment);
+  const alt = r.ai_alternative;
+  const altTreatment = asTreatment(alt?.treatment, "patch");
+  const altCost = alt?.quantities ? estimate(altTreatment, alt.quantities).total : (alt?.cost ?? 0);
+  return {
+    blockId: b.id,
+    hash: blockHash(b),
+    estimate: estimate(treatment, r.line_items ?? b.draft.quantities),
+    patch: alt && altTreatment === "patch" && altCost > 0 ? { label: alt.label ?? "Patch only", cost: altCost, note: alt.note ?? "" } : null,
+    daysOnSite: r.days_on_site ?? b.draft.daysOnSite,
+    window: r.work_window ?? b.draft.window,
+    month: r.scheduled_label ?? b.draft.month,
+    treatmentLabel: treatment === "resurface" ? "Resurface the block" : treatment === "patch" ? "Patch only" : "Replace corner ramps",
+    residentPhotos: b.residentPhotos,
+    cityReports: b.cityReports,
+    source: "ai",
+    aiModel: r.ai_model,
+    rationale: (r.ai_rationale ?? []).slice(0, 3),
+    draftedAt: r.drafted_at,
+  };
+}
+
+let aiLoaded = false;
+async function loadAiDrafts() {
+  type Q = {
+    select(c: string): { eq(c: string, v: number): { not(c: string, op: string, v: null): PromiseLike<{ data: AiDraftRow[] | null; error: unknown }> } };
+  };
+  try {
+    const t = (supabase as unknown as { from(n: string): Q }).from("work_orders");
+    const { data, error } = await t
+      .select("block_id,ai_model,ai_treatment,line_items,ai_rationale,ai_alternative,days_on_site,work_window,scheduled_label,drafted_at")
+      .eq("ward", WARD)
+      .not("ai_model", "is", null);
+    if (error || !data) return;
+    aiDrafts.clear();
+    for (const r of data) aiDrafts.set(r.block_id, r);
+    aiChanged();
+  } catch {
+    // 006 not applied yet: formula drafts only
+  }
+}
+
+function startAiDrafts() {
+  if (aiLoaded || typeof window === "undefined") return;
+  aiLoaded = true;
+  void loadAiDrafts();
+  supabase
+    .channel("fix311-drafts")
+    .on("postgres_changes", { event: "*", schema: "public", table: "work_orders" }, () => void loadAiDrafts())
+    .subscribe();
+}
+
+function subscribeAi(l: () => void) {
+  startAiDrafts();
+  aiListeners.add(l);
+  return () => aiListeners.delete(l);
+}
+
+/**
+ * Re-render when AI drafts arrive or change (call once near the top of the console; draftFor()
+ * returns the AI draft afterwards). Returns a version number.
+ */
+export function useDraftsVersion(): number {
+  return useSyncExternalStore(subscribeAi, () => aiVersion, () => 0);
+}
+
+/** One block's saved draft, live (AI when available, else the formula draft). */
+export function useBlockDraft(blockId: string | null | undefined): Draft | null {
+  useDraftsVersion();
+  return blockId ? draftFor(blockId) : null;
+}
+
+const PRECOMPUTE_KEY = "fix311.precomputeDrafts.v1";
+const PRECOMPUTE_EVERY_MS = 10 * 60_000;
+
+/**
+ * On the console's first load: ask the server to draft every block that lacks a current AI draft
+ * (and safety-score seeded reports). The server skips anything already current, so repeat runs
+ * make 0 AI calls; this browser also waits 10 minutes between runs (all tabs).
+ */
+export function usePrecomputeDrafts(): void {
+  useEffect(() => {
+    startAiDrafts();
+    const last = Number(window.localStorage.getItem(PRECOMPUTE_KEY) ?? 0);
+    if (Date.now() - last < PRECOMPUTE_EVERY_MS) return;
+    window.localStorage.setItem(PRECOMPUTE_KEY, String(Date.now()));
+    void (async () => {
+      try {
+        const [{ precomputeDrafts }, { recordAiCall }] = await Promise.all([
+          import("@/server-fns/draft-work-order.functions"),
+          import("@/lib/ai/client"),
+        ]);
+        const res = await precomputeDrafts();
+        for (const c of res.calls) recordAiCall(c.fn === "draft-work-order" ? "precompute" : "precompute-safety", c);
+        if (res.drafted.length) await loadAiDrafts();
+      } catch {
+        window.localStorage.removeItem(PRECOMPUTE_KEY);
+      }
+    })();
+  }, []);
+}
+
+/** The saved draft for a block (computed once per reports hash; the AI draft when one exists). */
 export function draftFor(blockOrId: Block | string): Draft | null {
   const b = typeof blockOrId === "string" ? BLOCKS.find((x) => x.id === blockOrId) : blockOrId;
   if (!b || totalReports(b) === 0) return null;
@@ -87,18 +232,20 @@ async function saveDraftsRemote(drafts: Draft[]) {
   if (savedRemote || typeof window === "undefined") return;
   savedRemote = true;
   type T = {
-    select(c: string): { eq(c: string, v: number): PromiseLike<{ data: { block_id: string; status: string; reports_hash: string | null }[] | null; error: { message: string } | null }> };
+    select(c: string): { eq(c: string, v: number): PromiseLike<{ data: { block_id: string; status: string; reports_hash: string | null; ai_model?: string | null }[] | null; error: { message: string } | null }> };
     upsert(rows: Record<string, unknown>[], o: { onConflict: string }): PromiseLike<{ error: { message: string } | null }>;
   };
   const t = (supabase as unknown as { from(n: string): T }).from("work_orders");
   try {
-    const { data, error } = await t.select("block_id,status,reports_hash").eq("ward", WARD);
+    let { data, error } = await t.select("block_id,status,reports_hash,ai_model").eq("ward", WARD);
+    if (error) ({ data, error } = await t.select("block_id,status,reports_hash").eq("ward", WARD)); // before 006
     if (error) return; // 003_plan.sql not applied yet
     const rows = new Map((data ?? []).map((r) => [r.block_id, r]));
     // Only write drafts that are missing or stale; never touch blocks already in the plan.
     const todo = drafts.filter((d) => {
       const r = rows.get(d.blockId);
-      return !r || (r.status === "draft" && r.reports_hash !== d.hash);
+      // Never overwrite an AI draft the server saved, or a block already in the plan.
+      return !r || (r.status === "draft" && !r.ai_model && r.reports_hash !== d.hash);
     });
     if (!todo.length) return;
     await t.upsert(

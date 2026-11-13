@@ -348,12 +348,34 @@ export type Estimate = {
   high: number;
 };
 
-export function estimate(treatment: Treatment, quantities: Partial<Record<UnitKey, number>>): Estimate {
-  const lines = (Object.keys(quantities) as UnitKey[]).map((key) => {
-    const qty = quantities[key] ?? 0;
-    const u = UNIT_COSTS[key];
-    return { key, label: u.label, unit: u.unit, qty, unitCost: u.cost, total: qty * u.cost };
-  });
+export const UNIT_KEYS = Object.keys(UNIT_COSTS) as UnitKey[];
+export const TREATMENTS: Treatment[] = ["resurface", "patch", "ramps"];
+export const TREATMENT_LABEL: Record<Treatment, string> = {
+  resurface: "Resurface the block",
+  patch: "Patch only",
+  ramps: "Replace corner ramps",
+};
+
+/** Unit prices by item (the unit_costs table when the server has it; UNIT_COSTS otherwise). */
+export type UnitCostTable = Partial<Record<UnitKey, number>>;
+
+/**
+ * Price a treatment IN CODE: quantity × unit cost per line, + 10% contingency, × the treatment's
+ * calibration factor; low/high from the calibration range. The model never sets a price.
+ */
+export function estimate(
+  treatment: Treatment,
+  quantities: Partial<Record<UnitKey, number>>,
+  unitCosts?: UnitCostTable | undefined,
+): Estimate {
+  const lines = (Object.keys(quantities) as UnitKey[])
+    .filter((key) => key in UNIT_COSTS)
+    .map((key) => {
+      const qty = quantities[key] ?? 0;
+      const u = UNIT_COSTS[key];
+      const cost = unitCosts?.[key] ?? u.cost;
+      return { key, label: u.label, unit: u.unit, qty, unitCost: cost, total: qty * cost };
+    });
   const subtotal = lines.reduce((s, l) => s + l.total, 0);
   const contingency = Math.round(subtotal * CONTINGENCY);
   const c = CALIBRATION[treatment];

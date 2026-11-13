@@ -202,3 +202,49 @@ describe("live demo data", () => {
     expect(Object.fromEntries(ranked.map((x) => [x.id, x.score]))).toMatchObject({ m1: 78, m6: 35, m2: 29, m7: 24, m3: 23, m4: 20 });
   });
 });
+
+describe("safety score as the danger input (safety-score)", () => {
+  it("uses safetyScore × hazard multiplier instead of severity when present", () => {
+    const withSafety = scoreReport({ ...base, severity: 2, hazardTo: "bikes", safetyScore: 0.8 });
+    // 0.8 × 1.2 = 0.96 → 30 × 0.96 = 28.8 points (severity 2 alone would give 30 × 0.48 = 14.4)
+    expect(withSafety.components.danger).toBeCloseTo(0.96, 5);
+    expect(withSafety.points.danger).toBe(28.8);
+    const danger = withSafety.reasons.find((r) => r.component === "danger")!;
+    expect(danger.text).toBe("High safety risk to bikes");
+    expect(danger.sourceLabel).toBe("AI safety check");
+    expect(danger.ai).toBe(true);
+  });
+
+  it("falls back to severity while the report has no safety score", () => {
+    const r = scoreReport({ ...base, severity: 4, hazardTo: "pedestrians", safetyScore: null });
+    expect(r.components.danger).toBeCloseTo(1, 5); // 0.8 × 1.3 capped at 1
+    const danger = r.reasons.find((x) => x.component === "danger")!;
+    expect(danger.text).toMatch(/^Severity 4 of 5/);
+    expect(danger.sourceLabel).toBe("AI read the photo");
+  });
+
+  it("caps danger at 1 and treats a 0 score as no danger", () => {
+    expect(scoreReport({ ...base, hazardTo: "pedestrians", safetyScore: 0.95 }).components.danger).toBe(1);
+    const zero = scoreReport({ ...base, severity: 5, safetyScore: 0 });
+    expect(zero.components.danger).toBe(0);
+    expect(zero.reasons.some((x) => x.component === "danger")).toBe(false);
+  });
+
+  it("only the danger reason is marked as AI", () => {
+    const r = scoreReport({ ...base, status: "disputed", stillBrokenVerifications: 3, neighbors: 8, safetyScore: 0.6 });
+    expect(r.reasons.filter((x) => x.ai).map((x) => x.component)).toEqual(["danger"]);
+  });
+
+  it("changes the priority hash when the safety score changes (the saved brief is refreshed)", () => {
+    expect(priorityHash({ ...base, safetyScore: 0.4 })).not.toBe(priorityHash({ ...base, safetyScore: 0.9 }));
+    expect(priorityHash({ ...base, safetyScore: null })).toBe(priorityHash(base));
+  });
+
+  it("keeps the hero m1 as the top urgent item even with a modest safety score", async () => {
+    const { HYDE_PARK_MARKERS } = await import("./demo-content");
+    const markers = HYDE_PARK_MARKERS.map((m) => (m.id === "m1" ? { ...m, safetyScore: 0.55 } : { ...m, safetyScore: 0.9 }));
+    const ranked = rankReports(priorityInputsFor(markers, { weatherAlertActive: true }));
+    expect(ranked[0]!.id).toBe("m1");
+    expect(ranked[0]!.urgent).toBe(true);
+  });
+});

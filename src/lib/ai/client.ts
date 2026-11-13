@@ -41,6 +41,7 @@ export function recordAiCall(reportId: string, call: AiCallInfo | null) {
   callsCache = [...readCalls(), { report_id: reportId, fn: call.fn, ok: call.ok, ms: call.ms, at: Date.now() }].slice(-500);
   window.localStorage.setItem(CALLS_KEY, JSON.stringify(callsCache));
   callListeners.forEach((l) => l());
+  void refreshToday();
 }
 
 export type AiCallCounts = Record<string, { total: number; byFn: Partial<Record<AiFunctionName, number>> }>;
@@ -122,4 +123,176 @@ export async function getPriorityBrief(
     window.localStorage.setItem(BRIEFS_KEY, JSON.stringify(all));
   }
   return { sentence: res.sentence, source: res.source };
+}
+
+/* ---------- Safety signal (called by reports-store after a NEW report is saved) ---------- */
+
+/** Fire-and-forget: one safety-score call for a brand-new report. Never call this for a +1. */
+export async function requestSafetyScore(reportId: string): Promise<{ score: number | null; source: string } | null> {
+  try {
+    const { scoreSafety } = await import("@/server-fns/safety-score.functions");
+    const res = await scoreSafety({ data: { report_id: reportId } });
+    recordAiCall(reportId, res.call);
+    return { score: res.score, source: res.source };
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- "Still broken" / "It's fixed" photo check ---------- */
+
+const DEVICE_KEY = "fix311.deviceId.v1";
+
+/** A stable anonymous id for this browser (verifications count distinct devices). */
+export function deviceId(): string {
+  let id = window.localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    window.localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+export type VerificationResult = {
+  /** false when the vote wasn't recorded (e.g. too far from the report). */
+  accepted: boolean;
+  rejectedReason: string | null;
+  distanceM: number | null;
+  /** The AI's read of the photo, or null if the check couldn't run (the vote still counts). */
+  ai: { stillVisible: boolean; confidence: number; label: string; chip: string; source: "ai" } | null;
+};
+
+/**
+ * Button handler for "Still broken" / "It's fixed" after the neighbor takes a photo. Downscales the
+ * photo, sends it with the vote, and returns the AI check for an AiChip ("AI: pothole still visible").
+ * Makes at most one AI call (none on a repeat from the same device within 10 minutes).
+ */
+export async function submitVerification(input: {
+  reportId: string;
+  verdict: "fixed" | "still_broken";
+  file: File;
+  at: { lat: number; lng: number } | null;
+}): Promise<VerificationResult> {
+  const [{ photoToBase64 }, { verifyPhoto }, { aiVerifyLabel }] = await Promise.all([
+    import("@/components/fix311/live-intake"),
+    import("@/server-fns/verify-photo.functions"),
+    import("./verify"),
+  ]);
+  const { base64, mediaType } = await photoToBase64(input.file);
+  const res = await verifyPhoto({
+    data: {
+      report_id: input.reportId,
+      verdict: input.verdict,
+      image_base64: base64,
+      media_type: mediaType,
+      lat: input.at?.lat ?? null,
+      lng: input.at?.lng ?? null,
+      device_id: deviceId(),
+    },
+  });
+  recordAiCall(input.reportId, res.call);
+  return {
+    accepted: res.accepted,
+    rejectedReason: res.rejected_reason,
+    distanceM: res.distance_m,
+    ai: res.ai
+      ? {
+          stillVisible: res.ai.still_visible,
+          confidence: res.ai.confidence,
+          label: res.ai.label,
+          chip: aiVerifyLabel(res.ai)!,
+          source: "ai",
+        }
+      : null,
+  };
+}
+
+/** Public AI evidence per report (counts only; raw verifications are server-only). */
+export async function fetchVerificationSummary(): Promise<
+  Record<string, { stillVisible: number; notVisible: number; latestLabel: string | null }>
+> {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const view = supabase.from("verification_ai_summary" as never) as unknown as {
+      select: (c: string) => Promise<{
+        data: { report_id: string; demo_key: string | null; still_visible_count: number; not_visible_count: number; latest_label: string | null }[] | null;
+        error: unknown;
+      }>;
+    };
+    const { data, error } = await view.select("report_id,demo_key,still_visible_count,not_visible_count,latest_label");
+    if (error || !data) return {};
+    return Object.fromEntries(
+      data.map((r) => [r.demo_key ?? r.report_id, { stillVisible: r.still_visible_count, notVisible: r.not_visible_count, latestLabel: r.latest_label }]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/* ---------- "AI calls today" (console footer) ---------- */
+
+type TodayState = { count: number | null; label: string; byFn: Partial<Record<AiFunctionName, number>> };
+const EMPTY_TODAY: TodayState = { count: null, label: "–", byFn: {} };
+let today: TodayState = EMPTY_TODAY;
+const todayListeners = new Set<() => void>();
+let todayTimer: ReturnType<typeof setInterval> | null = null;
+
+async function refreshToday() {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const view = supabase.from("ai_calls_today" as never) as unknown as {
+      select: (c: string) => { maybeSingle: () => Promise<{ data: Record<string, number> | null; error: unknown }> };
+    };
+    const { data, error } = await view
+      .select("calls,intake_calls,brief_calls,draft_calls,safety_calls,verify_calls")
+      .maybeSingle();
+    if (error || !data) return;
+    const count = Number(data["calls"] ?? 0);
+    today = {
+      count,
+      label: count.toLocaleString("en-US"),
+      byFn: {
+        "analyze-photo": Number(data["intake_calls"] ?? 0),
+        "priority-brief": Number(data["brief_calls"] ?? 0),
+        "draft-work-order": Number(data["draft_calls"] ?? 0),
+        "safety-score": Number(data["safety_calls"] ?? 0),
+        "verify-photo": Number(data["verify_calls"] ?? 0),
+      },
+    };
+    todayListeners.forEach((l) => l());
+  } catch {
+    // view not created yet (006 not applied): keep the placeholder
+  }
+}
+
+/**
+ * AI calls made today (America/Chicago), for the console footer: { count, label, byFn }.
+ * Reads the ai_calls_today view (counts only); refreshes every 30 s and on tab focus. SSR: "–".
+ */
+export function useAiCallsToday(): TodayState {
+  return useSyncExternalStore(
+    (l) => {
+      todayListeners.add(l);
+      if (!todayTimer) {
+        void refreshToday();
+        todayTimer = setInterval(() => void refreshToday(), 30_000);
+        window.addEventListener("focus", refreshToday);
+      }
+      return () => {
+        todayListeners.delete(l);
+        if (!todayListeners.size && todayTimer) {
+          clearInterval(todayTimer);
+          todayTimer = null;
+          window.removeEventListener("focus", refreshToday);
+        }
+      };
+    },
+    () => today,
+    () => EMPTY_TODAY,
+  );
+}
+
+/** Refresh the counter right after this device made an AI call (instead of waiting 30 s). */
+export function nudgeAiCallsToday() {
+  if (typeof window !== "undefined") void refreshToday();
 }

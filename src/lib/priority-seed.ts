@@ -92,6 +92,8 @@ export function priorityInputsFor(
         status,
         severity: base?.severity ?? null,
         hazardTo: base?.hazardTo ?? null,
+        // Saved by safety-score on the report row (null until scored); the danger input.
+        safetyScore: (m as DemoMarker & { safetyScore?: number | null }).safetyScore ?? null,
         srType,
         daysOpen,
         typicalDays: typicalDaysFor(srType),
