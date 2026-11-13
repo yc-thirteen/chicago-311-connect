@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { NEIGHBORS, YOU, type DemoMarker, type DemoPhotoKey } from "@/lib/demo-content";
 import { useReports } from "@/lib/reports-store";
-import { VerifyButtons } from "@/components/fix311/VerifyButtons";
+import { VerifyButtons, verifyWords } from "@/components/fix311/VerifyButtons";
 import { useScheduledForMarker } from "@/components/fix311/use-scheduled";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
-import { StatusTracker } from "@/components/fix311/StatusTracker";
+import { StatusTracker, trackerProps } from "@/components/fix311/StatusTracker";
 import { NeighborStack } from "@/components/fix311/NeighborStack";
 import { BeforeAfter } from "@/components/fix311/BeforeAfter";
 import { ActivityTimeline } from "@/components/fix311/ActivityTimeline";
@@ -37,13 +37,6 @@ export const Route = createFileRoute("/resident/r/$id")({
   component: Tracker,
 });
 
-const STEP = {
-  reported: 0,
-  crew_assigned: 1,
-  city_complete: 2,
-  verified_fixed: 3,
-  disputed: 2,
-} as const;
 const DATES: Record<DemoMarker["status"], string[]> = {
   reported: ["Today"],
   crew_assigned: ["Nov 7", "Nov 10"],
@@ -52,6 +45,13 @@ const DATES: Record<DemoMarker["status"], string[]> = {
   // The hero: reported Oct 20, open 23 days; City marked it complete Nov 2; neighbors dispute it.
   disputed: ["Oct 20", "Oct 26", "Nov 2", "Nov 9"],
 };
+
+function reportedLabel(createdAt: number | undefined): string {
+  if (!createdAt) return "Today";
+  const day = (t: number) => new Date(t).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
+  if (day(createdAt) === day(Date.now())) return "Today";
+  return new Date(createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
+}
 
 /** The "after" photo for a City-complete / fixed report, by category. Missing = show no slider. */
 const AFTER: Partial<Record<DemoMarker["category"], DemoPhotoKey>> = {
@@ -63,7 +63,6 @@ const AFTER: Partial<Record<DemoMarker["category"], DemoPhotoKey>> = {
 function Tracker() {
   const { id } = Route.useParams();
   const reports = useReports();
-  const [verified, setVerified] = useState<"fixed" | "still_broken" | null>(null);
   const [signed, setSigned] = useState(false);
   const top = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -96,8 +95,28 @@ function Tracker() {
     joined || m.mine
       ? [...NEIGHBORS.slice(0, Math.min(Math.max(neighbors - 1, 0), 4)), YOU]
       : NEIGHBORS.slice(0, Math.min(neighbors, 4));
-  const canVerify = m.status === "city_complete" || m.status === "disputed";
-  const after = m.status === "disputed" ? "neighbor2" : AFTER[m.category];
+  const words = verifyWords(m.category, m.hazard);
+  const voted = m.myVerification;
+  // Hazards: neighbors confirm or clear them any time. Others: once the City says it's done
+  // (this device's vote may have moved the status on, so keep the section after voting).
+  const canVerify = m.hazard
+    ? m.status !== "verified_fixed" || !!voted
+    : m.status === "city_complete" || m.status === "disputed" || !!voted;
+  const tracker = trackerProps(m);
+  // This device's vote just moved a City-complete report on: keep the City's dates, add today.
+  // "Reported" uses the report's own time so it matches the thread below ("Today" if it's today).
+  const reportedOn = reportedLabel(m.createdAt);
+  const dates = m.hazard
+    ? [reportedOn, "Today", "Today"]
+    : voted && !isHero && (m.status === "verified_fixed" || m.status === "disputed")
+      ? [...DATES.city_complete, "Today"]
+      : m.status === "reported"
+        ? [reportedOn]
+        : DATES[m.status];
+  // The disputed hero shows a neighbor's night photo of the same pothole; other disputed reports
+  // have no matching "still there" photo, so they show the original with a tag instead.
+  const after =
+    m.status === "disputed" ? (m.category === "pothole" ? "neighbor2" : undefined) : AFTER[m.category];
   const petition = m.petition
     ? {
         n: Math.min(m.petition.signatures + (signed ? 1 : 0), m.petition.threshold),
@@ -172,14 +191,20 @@ function Tracker() {
         ) : null}
 
         <div className="rounded-card bg-card p-4 ring-1 ring-hairline ring-inset">
-          <StatusTracker
-            step={STEP[m.status]}
-            disputed={m.status === "disputed"}
-            dates={DATES[m.status]}
-          />
+          <StatusTracker {...tracker} dates={dates} />
         </div>
 
-        {canVerify ? (
+        {canVerify && m.hazard ? (
+          <section aria-labelledby="verify-h" className="space-y-3">
+            <h2 id="verify-h" className="text-title-2 text-ink">
+              {m.status === "verified_fixed" ? "Neighbors say it's cleared" : `Is it ${words.broken.toLowerCase()}?`}
+            </h2>
+            <p className="text-body text-steel">
+              Neighbors keep hazards up to date. Each confirmation keeps it on the map 2 more hours.
+            </p>
+            <VerifyButtons reportId={m.id} at={m} hazard category={m.category} />
+          </section>
+        ) : canVerify ? (
           <section aria-labelledby="verify-h" className="space-y-3">
             <h2 id="verify-h" className="text-title-2 text-ink">
               {m.status === "disputed"
@@ -197,15 +222,15 @@ function Tracker() {
               <div className="relative overflow-hidden rounded-card">
                 <DemoPhoto photo={m.photo ?? "tilePothole"} className="aspect-[4/3] w-full" />
                 <span className="absolute right-3 bottom-3 rounded-chip bg-white/95 px-2 py-1 text-caption font-semibold text-ink">
-                  City says done
+                  {m.status === "disputed" ? "Neighbors: still broken" : "City says done"}
                 </span>
               </div>
             )}
-            {/* The photo goes to verify-photo: the vote counts either way; the AI check shows with an AiChip. */}
-            <VerifyButtons reportId={m.id} at={m} onDone={(v) => setVerified(v)} />
-            {verified ? null : (
+            {/* A photo goes to verify-photo (AI check with an AiChip); without one the vote still counts. */}
+            <VerifyButtons reportId={m.id} at={m} hazard={false} category={m.category} />
+            {voted ? null : (
               <p className="text-center text-caption text-steel">
-                Both open your camera. A photo is required.
+                Add a photo if you can. Your vote counts either way.
               </p>
             )}
           </section>
@@ -221,7 +246,7 @@ function Tracker() {
           </section>
         ) : (
           <p className="text-body text-steel">
-            We'll ask you to confirm with a photo when the City marks it done.
+            We'll ask neighbors to confirm when the City marks it done.
           </p>
         )}
 
@@ -257,27 +282,26 @@ function Tracker() {
           </section>
         ) : null}
 
-        {isHero ? (
-          <section aria-labelledby="activity-h">
-            <h2 id="activity-h" className="mb-3 text-title-2 text-ink">
-              What's happened
-            </h2>
-            <ActivityTimeline
-              audience="resident"
-              showTitle={false}
-              neighbors={m.neighbors}
-              scheduled={
-                scheduled
-                  ? {
-                      month: scheduled.month,
-                      treatment: scheduled.treatmentLabel,
-                      daysOnSite: scheduled.daysOnSite,
-                    }
-                  : undefined
-              }
-            />
-          </section>
-        ) : null}
+        <section aria-labelledby="activity-h">
+          <h2 id="activity-h" className="mb-3 text-title-2 text-ink">
+            What's happened
+          </h2>
+          <ActivityTimeline
+            audience="resident"
+            reportId={m.id}
+            showTitle={false}
+            neighbors={m.neighbors}
+            scheduled={
+              scheduled
+                ? {
+                    month: scheduled.month,
+                    treatment: scheduled.treatmentLabel,
+                    daysOnSite: scheduled.daysOnSite,
+                  }
+                : undefined
+            }
+          />
+        </section>
       </div>
     </main>
   );

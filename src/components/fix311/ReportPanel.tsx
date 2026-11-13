@@ -1,17 +1,23 @@
-import { X } from "lucide-react";
+import { Flag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NEIGHBORS, type DemoMarker } from "@/lib/demo-content";
+import { useThread } from "@/lib/comments-store";
 import { ActivityTimeline } from "./ActivityTimeline";
 import { DemoPhoto } from "./DemoPhoto";
 import { HonestyTag } from "./HonestyTag";
 import { NeighborStack } from "./NeighborStack";
 import { STATUS_LABEL } from "./MapMarker";
-import { StatusTracker } from "./StatusTracker";
+import { StatusTracker, trackerProps } from "./StatusTracker";
+import { useScheduledForMarker } from "./use-scheduled";
 
-const STEP = { reported: 0, crew_assigned: 1, city_complete: 2, verified_fixed: 3, disputed: 2 } as const;
-
-/** Console view of one resident report, shown above its block's work order in "See details". */
+/**
+ * Console view of one resident report, shown above its block's work order in "See details":
+ * status, neighbors, and the report's conversation, where ward staff post official replies.
+ */
 export function ReportPanel({ marker, onClose }: { marker: DemoMarker; onClose?: (() => void) | undefined }) {
+  const thread = useThread(marker.id);
+  const flagged = thread.filter((m) => m.flagged && !m.official).length;
+  const scheduled = useScheduledForMarker(marker.id);
   return (
     <div className="flex flex-col">
       <div className="relative">
@@ -36,9 +42,35 @@ export function ReportPanel({ marker, onClose }: { marker: DemoMarker; onClose?:
           </div>
         ) : null}
         <div className="rounded-card p-3.5 ring-1 ring-hairline ring-inset">
-          <StatusTracker step={STEP[marker.status]} disputed={marker.status === "disputed"} />
+          <StatusTracker {...trackerProps(marker)} />
         </div>
-        {marker.id === "m1" ? <ActivityTimeline audience="city" showTitle={false} neighbors={marker.neighbors} /> : null}
+        {marker.kind === "road_work" ? null : (
+          <section aria-labelledby={`thread-h-${marker.id}`}>
+            <div className="mb-3 flex items-center gap-2">
+              <h3 id={`thread-h-${marker.id}`} className="text-title-2 text-ink">
+                Conversation
+              </h3>
+              {flagged ? (
+                <span className="inline-flex h-5 items-center gap-1 rounded-chip bg-red-tint px-1.5 text-[11px] leading-none font-semibold text-ink">
+                  <Flag className="size-3 text-flag-red" aria-hidden="true" />
+                  {flagged.toLocaleString("en-US")} flagged for review
+                </span>
+              ) : null}
+            </div>
+            <ActivityTimeline
+              audience="city"
+              reportId={marker.id}
+              showTitle={false}
+              collapse
+              neighbors={marker.neighbors}
+              scheduled={
+                scheduled
+                  ? { month: scheduled.month, treatment: scheduled.treatmentLabel, daysOnSite: scheduled.daysOnSite }
+                  : undefined
+              }
+            />
+          </section>
+        )}
       </div>
     </div>
   );

@@ -31,7 +31,7 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 - Inside the resident app on a phone there is no site nav and no ward link. No in-app role toggle; the demo uses two browser tabs.
 - Database features waiting on SQL use mock data behind `DB_FEATURES` in `src/lib/config.ts` ("auto" falls back to mock when the table is missing).
 - Declutter: at most 3 floating elements over any map; everything floating can be collapsed or dismissed (SPEC §6.2).
-- Budget figures (menu budget, estimates, any dollars) appear only inside `/city`. Resident screens never show dollar amounts; residents see status only ("Your ward scheduled this repair for May 2027.").
+- Budget figures (menu budget, estimates, any dollars) appear only inside `/city`, plus the About page's summary figures and financial model (public pitch content, each number sourced or tagged "Assumption"). Resident app screens never show dollar amounts; residents see status only ("Your ward scheduled this repair for May 2027.").
 - Visual over text: max 2 lines of body copy per card. Numbers become charts or big figures.
 - Every AI output in the UI carries the `AiChip` component and an editable value.
 - Never file real requests to Chicago 311. Submission is simulated (see SPEC §9).

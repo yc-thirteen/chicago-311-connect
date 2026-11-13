@@ -39,3 +39,63 @@ export function pickFill(candidates: Candidate[], plannedIds: Set<string>, left:
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Plan list priority (dots + "By priority" sort). Same block priority as Fill, so a fill shows up
+// in the list in the order it was added.
+// ---------------------------------------------------------------------------
+
+export type BlockPriority = { blockId: string; urgent: boolean; score: number };
+export type PriorityTier = "urgent" | "high" | "normal";
+
+/**
+ * "High" = block priority score of 40 or more out of 100 (the formula has no named tier besides
+ * Urgent). 40 needs at least two strong signals under the default weights: one maxed component is
+ * 30 at most.
+ */
+export const HIGH_SCORE = 40;
+
+export function priorityTier(p: Pick<BlockPriority, "urgent" | "score"> | undefined): PriorityTier {
+  if (!p) return "normal";
+  return p.urgent ? "urgent" : p.score >= HIGH_SCORE ? "high" : "normal";
+}
+
+/**
+ * A block's priority from its reports, already ranked by rankReports (best first): urgent if any
+ * report is urgent; score = the best report's score, or the density score when that is higher.
+ */
+export function blockPriority(
+  b: Pick<Block, "id" | "reports" | "avgDaysWaiting" | "oldestDays">,
+  rankedInBlock: { urgent: boolean; score: number }[],
+): BlockPriority {
+  return { blockId: b.id, urgent: rankedInBlock.some((r) => r.urgent), score: Math.max(rankedInBlock[0]?.score ?? 0, densityScore(b)) };
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "May 2027" → sortable number; a bare year sorts before its months; unknown labels sort last. */
+export function monthKey(label: string): number {
+  const year = Number(label.match(/\b(\d{4})\b/)?.[1] ?? NaN);
+  if (!Number.isFinite(year)) return Number.POSITIVE_INFINITY;
+  const m = MONTHS.findIndex((x) => label.toLowerCase().includes(x));
+  return year * 13 + (m + 1);
+}
+
+export type PlanSort = "priority" | "month";
+
+/**
+ * Plan rows in display order. "priority" = byPriority (the order Fill adds them); "month" = by
+ * scheduled month, then priority. Items without a known priority sort after known ones.
+ */
+export function sortPlanItems<T extends { blockId: string; amount: number; month: string }>(
+  items: T[],
+  priorities: Map<string, BlockPriority>,
+  by: PlanSort,
+): T[] {
+  const cand = (i: T): Candidate => {
+    const p = priorities.get(i.blockId);
+    return { blockId: i.blockId, amount: i.amount, urgent: p?.urgent ?? false, score: p?.score ?? -1 };
+  };
+  const prio = (a: T, b: T) => byPriority(cand(a), cand(b));
+  return [...items].sort(by === "month" ? (a, b) => monthKey(a.month) - monthKey(b.month) || prio(a, b) : prio);
+}

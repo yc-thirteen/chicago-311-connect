@@ -4,23 +4,16 @@ import { AnimatePresence, motion, useDragControls, useReducedMotion } from "moti
 import { ChevronUp, MapPinned, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { NEIGHBORS, YOU, type ReportStatus } from "@/lib/demo-content";
+import { NEIGHBORS, YOU } from "@/lib/demo-content";
 import type { Report } from "@/lib/reports-store";
 import { DemoPhoto } from "./DemoPhoto";
 import { NeighborStack } from "./NeighborStack";
-import { StatusTracker } from "./StatusTracker";
+import { StatusTracker, trackerProps } from "./StatusTracker";
 import { HonestyTag } from "./HonestyTag";
 import { STATUS_LABEL } from "./MapMarker";
 import { VerifyButtons } from "./VerifyButtons";
 import { useScheduledForMarker } from "./use-scheduled";
-
-const STEP: Record<ReportStatus, 0 | 1 | 2 | 3> = {
-  reported: 0,
-  crew_assigned: 1,
-  city_complete: 2,
-  verified_fixed: 3,
-  disputed: 2,
-};
+import { ThreadPreview } from "./thread/ThreadPreview";
 
 /** Apple Maps opens the native app on iOS and maps.apple.com elsewhere. No routing in Fix311. */
 export function openInMapsUrl(m: { lat: number; lng: number; address: string }) {
@@ -218,11 +211,17 @@ export function MarkerSheet({
             {expanded ? (
               <>
                 {m.kind === "road_work" ? null : (
-                  <StatusTracker step={STEP[m.status]} disputed={m.status === "disputed"} className="mt-4" />
+                  <StatusTracker {...trackerProps(m)} className="mt-4" />
                 )}
                 {m.kind === "road_work" || verifyInCompact ? null : (
                   <div className="mt-3">
                     <VerifyButtons reportId={m.id} at={m} buttonClassName="h-12" />
+                  </div>
+                )}
+                {/* The conversation lives on the full report; the sheet shows the latest message only. */}
+                {m.kind === "road_work" ? null : (
+                  <div className="mt-3">
+                    <ThreadPreview reportId={m.id} />
                   </div>
                 )}
               </>

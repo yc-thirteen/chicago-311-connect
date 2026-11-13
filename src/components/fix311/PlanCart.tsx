@@ -1,13 +1,41 @@
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCheck, ListPlus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Plan, PlanItem } from "@/lib/plan-store";
 import { BLOCKS } from "@/lib/ward";
-import { topCategory } from "@/lib/drafts";
+import { blockOfReport, topCategory } from "@/lib/drafts";
 import { useAiCallsToday } from "@/lib/ai/client";
+import { useReports } from "@/lib/reports-store";
+import { rankReports } from "@/lib/priority";
+import { priorityInputsFor } from "@/lib/priority-seed";
+import { useWardWeights } from "@/lib/ward-weights";
+import { blockPriority, priorityTier, sortPlanItems, type BlockPriority, type PlanSort, type PriorityTier } from "@/lib/fill-by-priority";
 import { HonestyTag } from "./HonestyTag";
+import { PriorityDot, PriorityLegend } from "./PriorityDot";
+
+/**
+ * Block priority for every block (report_priority formula via rankReports, no AI), the same block
+ * priority Fill by priority uses: urgent if any report in the block is urgent, else the best score.
+ */
+function useBlockPriorities(): Map<string, BlockPriority> {
+  const reports = useReports();
+  const weights = useWardWeights();
+  return useMemo(() => {
+    const byId = new Map(reports.map((r) => [r.id, r]));
+    const ranked = rankReports(priorityInputsFor(reports), weights);
+    const inBlock = new Map<string, typeof ranked>();
+    for (const r of ranked) {
+      const report = byId.get(r.id);
+      const b = report ? blockOfReport(report) : undefined;
+      if (b) inBlock.set(b.id, [...(inBlock.get(b.id) ?? []), r]);
+    }
+    return new Map(BLOCKS.map((b) => [b.id, blockPriority(b, inBlock.get(b.id) ?? [])]));
+  }, [reports, weights]);
+}
 
 /** Right column (SPEC §7.4): the 2027 plan works like a shopping cart. */
 export function PlanCart({
@@ -35,6 +63,9 @@ export function PlanCart({
   const today = useAiCallsToday();
   const unpublished = plan.items.filter((i) => i.status !== "published").length;
   const allPublished = plan.items.length > 0 && unpublished === 0;
+  const priorities = useBlockPriorities();
+  const [sort, setSort] = useState<PlanSort>("priority");
+  const items = sortPlanItems(plan.items, priorities, sort);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -52,6 +83,27 @@ export function PlanCart({
         </Button>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-hairline px-4 py-2">
+        <ToggleGroup
+          type="single"
+          value={sort}
+          onValueChange={(v) => v && setSort(v as PlanSort)}
+          aria-label="Sort plan"
+          className="h-11 gap-0 overflow-hidden rounded-button bg-white ring-1 ring-hairline ring-inset"
+        >
+          {(["priority", "month"] as const).map((v) => (
+            <ToggleGroupItem
+              key={v}
+              value={v}
+              className="h-11 min-w-11 rounded-none px-2 text-caption font-semibold text-steel data-[state=on]:bg-ink data-[state=on]:text-white xl:px-3"
+            >
+              {v === "priority" ? "By priority" : "By month"}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <PriorityLegend />
+      </div>
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         {plan.items.length === 0 ? (
           <div className="px-4 py-8 text-center">
@@ -61,10 +113,11 @@ export function PlanCart({
         ) : (
           <ol className="divide-y divide-hairline">
             <AnimatePresence initial={false}>
-              {plan.items.map((i) => (
+              {items.map((i) => (
                 <PlanRow
                   key={i.blockId}
                   item={i}
+                  tier={priorityTier(priorities.get(i.blockId))}
                   selected={i.blockId === selectedBlockId}
                   onOpen={() => onOpen(i.blockId)}
                   onRemove={() => onRemove(i.blockId)}
@@ -110,7 +163,21 @@ export function PlanCart({
   );
 }
 
-function PlanRow({ item, selected, onOpen, onRemove, onHover }: { item: PlanItem; selected: boolean; onOpen: () => void; onRemove: () => void; onHover: (on: boolean) => void }) {
+function PlanRow({
+  item,
+  tier,
+  selected,
+  onOpen,
+  onRemove,
+  onHover,
+}: {
+  item: PlanItem;
+  tier: PriorityTier;
+  selected: boolean;
+  onOpen: () => void;
+  onRemove: () => void;
+  onHover: (on: boolean) => void;
+}) {
   const block = BLOCKS.find((b) => b.id === item.blockId);
   return (
     <motion.li
@@ -121,8 +188,9 @@ function PlanRow({ item, selected, onOpen, onRemove, onHover }: { item: PlanItem
       transition={{ type: "spring", stiffness: 170, damping: 26 }}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
-      className={cn("flex items-center gap-2.5 px-4 py-2.5", selected && "bg-sky")}
+      className={cn("flex items-center gap-2 px-3 py-2.5", selected && "bg-sky")}
     >
+      <PriorityDot tier={tier} />
       <img src={`/icons/${block ? topCategory(block) : "pothole"}.png`} alt="" className="size-7 shrink-0" />
       <button type="button" onClick={onOpen} className="min-h-11 min-w-0 flex-1 text-left">
         <span className="line-clamp-2 text-body-strong leading-snug text-ink" title={block?.label ?? block?.name ?? item.blockId}>{block?.label ?? block?.name ?? item.blockId}</span>

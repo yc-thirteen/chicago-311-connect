@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { priorityBrief } from "@/server-fns/priority-brief.functions";
 import { priorityHash, type PriorityInput, type PriorityResult } from "@/lib/priority";
 import type { AiCallInfo, AiFunctionName } from "./models";
+import type { VerifyDemoPhoto } from "./verify";
 
 const BRIEFS_KEY = "fix311.briefs.v1";
 const CALLS_KEY = "fix311.aiCalls.v1";
@@ -158,35 +159,65 @@ export type VerificationResult = {
   accepted: boolean;
   rejectedReason: string | null;
   distanceM: number | null;
-  /** The AI's read of the photo, or null if the check couldn't run (the vote still counts). */
-  ai: { stillVisible: boolean; confidence: number; label: string; chip: string; source: "ai" } | null;
+  /** false when the server accepted the vote but couldn't save it (the device counts it). */
+  stored: boolean;
+  /** The AI's read of the photo, or null if the check couldn't run or there was no photo (the vote still counts). */
+  ai: { stillVisible: boolean; confidence: number; label: string; chip: string; source: "ai" | "cached" } | null;
+  /** The photo for the thread: a ≤ 800 px JPEG data URL, the demo photo URL, or null ("No photo"). */
+  photoUrl: string | null;
 };
 
+/** A small JPEG data URL (≤ 800 px on the long edge) of the neighbor's photo, for the thread. */
+export async function thumbDataUrl(file: File, maxEdge = 800): Promise<string | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.72);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Button handler for "Still broken" / "It's fixed" after the neighbor takes a photo. Downscales the
- * photo, sends it with the vote, and returns the AI check for an AiChip ("AI: pothole still visible").
- * Makes at most one AI call (none on a repeat from the same device within 10 minutes).
+ * Handler for "Still broken" / "It's fixed" (hazards: "Still icy" / "Cleared") after the neighbor
+ * picks how to back it up: their own photo (`file`), a demo photo (`demoPhoto`, demo only, no
+ * distance check), or no photo (neither: no AI call). Downscales the photo, sends it with the
+ * vote, and returns the AI check for an AiChip ("AI: pothole still visible"). Makes at most one AI
+ * call (none without a photo, none on a repeat from the same device within 10 minutes).
  */
 export async function submitVerification(input: {
   reportId: string;
   verdict: "fixed" | "still_broken";
-  file: File;
+  file?: File | null | undefined;
+  demoPhoto?: VerifyDemoPhoto | null | undefined;
   at: { lat: number; lng: number } | null;
 }): Promise<VerificationResult> {
-  const [{ photoToBase64 }, { verifyPhoto }, { aiVerifyLabel }] = await Promise.all([
+  const [{ photoToBase64 }, { verifyPhoto }, { aiVerifyLabel }, { PHOTOS }] = await Promise.all([
     import("@/components/fix311/live-intake"),
     import("@/server-fns/verify-photo.functions"),
     import("./verify"),
+    import("@/lib/demo-content"),
   ]);
-  const { base64, mediaType } = await photoToBase64(input.file);
+  const photo = input.file ? "device" : input.demoPhoto ? "demo" : "none";
+  const [img, thumb] = input.file
+    ? await Promise.all([photoToBase64(input.file), thumbDataUrl(input.file)])
+    : [null, null];
   const res = await verifyPhoto({
     data: {
       report_id: input.reportId,
       verdict: input.verdict,
-      image_base64: base64,
-      media_type: mediaType,
-      lat: input.at?.lat ?? null,
-      lng: input.at?.lng ?? null,
+      photo,
+      image_base64: img?.base64 ?? null,
+      media_type: img?.mediaType ?? null,
+      demo_photo: photo === "demo" ? input.demoPhoto! : null,
+      // Only a camera photo carries the phone's position (the server re-checks the 75 m rule).
+      lat: photo === "device" ? (input.at?.lat ?? null) : null,
+      lng: photo === "device" ? (input.at?.lng ?? null) : null,
       device_id: deviceId(),
     },
   });
@@ -195,15 +226,17 @@ export async function submitVerification(input: {
     accepted: res.accepted,
     rejectedReason: res.rejected_reason,
     distanceM: res.distance_m,
+    stored: res.stored,
     ai: res.ai
       ? {
           stillVisible: res.ai.still_visible,
           confidence: res.ai.confidence,
           label: res.ai.label,
           chip: aiVerifyLabel(res.ai)!,
-          source: "ai",
+          source: res.ai.source,
         }
       : null,
+    photoUrl: photo === "device" ? thumb : photo === "demo" ? PHOTOS[input.demoPhoto!].src : null,
   };
 }
 

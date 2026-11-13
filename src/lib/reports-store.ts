@@ -18,6 +18,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { HYDE_PARK_MARKERS, type Category, type DemoMarker, type ReportStatus } from "./demo-content";
 import { categoryFor } from "./report-categories";
+import { recordJoin } from "./comments-store";
 import {
   addMyReport,
   getMyReportsServerSnapshot,
@@ -45,6 +46,21 @@ export type Report = DemoMarker & {
   /** 0–1 "safety risk to people" from safety-score (null until scored). Priority's danger input. */
   safetyScore?: number | null;
   safetyReason?: string | null;
+  /** This device's "Still broken" / "It's fixed" vote (hazards: "Still icy" / "Cleared"), if any. */
+  myVerification?: MyVerification | undefined;
+};
+
+export type MyVerification = {
+  reportId: string;
+  verdict: "fixed" | "still_broken";
+  /** How the vote was backed: the neighbor's photo, the demo photo, or "No photo". */
+  photo: "device" | "demo" | "none";
+  /** The AI check's label (with source), when it ran. */
+  aiLabel?: string | null | undefined;
+  aiSource?: "ai" | "cached" | null | undefined;
+  /** Saved in the shared database (false = counted on this device only). */
+  stored: boolean;
+  at: number;
 };
 
 export type SubmitInput = {
@@ -171,6 +187,38 @@ export function useLastInsertedId(): string | null {
     () => lastInserted?.id ?? null,
     () => null,
   );
+}
+
+// ---------------------------------------------------------------------------
+// This device's verification votes (localStorage, cross-tab via the storage event).
+// The public can't read the verifications table (004), so the device remembers its own vote:
+// it updates the tracker and the neighbor count right away, and counts a vote the database
+// couldn't save yet (no-photo votes before docs/sql/008_verify_no_photo.sql).
+// ---------------------------------------------------------------------------
+
+const VERIFY_KEY = "fix311.myVerifications.v1";
+let myVerifications: MyVerification[] | null = null;
+
+function readVerifications(): MyVerification[] {
+  if (myVerifications) return myVerifications;
+  if (typeof window === "undefined") return [];
+  try {
+    myVerifications = JSON.parse(window.localStorage.getItem(VERIFY_KEY) ?? "[]") as MyVerification[];
+  } catch {
+    myVerifications = [];
+  }
+  return myVerifications;
+}
+
+/** Remember this device's vote on a report (the latest vote per report wins). Call from handlers. */
+export function addMyVerification(v: MyVerification) {
+  myVerifications = [v, ...readVerifications().filter((x) => x.reportId !== v.reportId)].slice(0, 50);
+  try {
+    window.localStorage.setItem(VERIFY_KEY, JSON.stringify(myVerifications));
+  } catch {
+    // storage full or blocked: the vote still shows in this tab
+  }
+  changed();
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +354,24 @@ function compute(): Report[] {
     if (p) byId.set(p.id, { ...p, plusOnes: p.plusOnes + 1 });
   }
 
+  // This device's votes: you're on the report now (+1 unless you already joined or reported it),
+  // and your vote moves the tracker: on a City-complete report "Still broken" disputes it and
+  // "It's fixed" confirms it; on a hazard "Cleared" clears it. A disputed report stays disputed.
+  for (const v of readVerifications()) {
+    const r = byId.get(v.reportId);
+    if (!r) continue;
+    const counted = r.joined || r.mine;
+    const status: ReportStatus =
+      r.status === "city_complete"
+        ? v.verdict === "fixed"
+          ? "verified_fixed"
+          : "disputed"
+        : r.hazard && v.verdict === "fixed"
+          ? "verified_fixed"
+          : r.status;
+    byId.set(r.id, { ...r, status, myVerification: v, joined: true, plusOnes: r.plusOnes + (counted ? 0 : 1) });
+  }
+
   snapshot = [...byId.values()]
     .map((r) => ({ ...r, neighbors: r.neighbors + r.plusOnes }))
     .sort((a, b) => b.createdAt - a.createdAt);
@@ -323,6 +389,11 @@ function ensureStarted() {
   if (started || typeof window === "undefined") return;
   started = true;
   void startRemote();
+  window.addEventListener("storage", (e) => {
+    if (e.key !== VERIFY_KEY) return;
+    myVerifications = null;
+    changed();
+  });
   onRemoteMyReport((r) => markArrived(r.kind === "plus_one" && r.parentId ? r.parentId : r.id));
 }
 
@@ -414,6 +485,8 @@ export function addPlusOne(reportId: string) {
     neighbors: parent.neighbors + 1,
     createdAt: Date.now(),
   });
+  // Shows as a compact "… joined, N neighbors now" event in the report's thread.
+  recordJoin({ reportId, neighborsNow: parent.neighbors + 1 });
   // Seeded parents live in Supabase under a uuid; find it through demo_key.
   const parentUuid = remoteRows.find((r) => r.demo_key === reportId)?.id ?? (remoteRows.some((r) => r.id === reportId) ? reportId : null);
   if (parentUuid) {

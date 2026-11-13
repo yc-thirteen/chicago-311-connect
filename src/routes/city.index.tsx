@@ -16,7 +16,7 @@ import { priorityInputsFor } from "@/lib/priority-seed";
 import { useWardWeights } from "@/lib/ward-weights";
 import { blockOfReport, draftFor, useDraftsVersion, usePrecomputeDrafts, warmDrafts } from "@/lib/drafts";
 import { WARD } from "@/lib/config";
-import { densityScore, pickFill, type Candidate } from "@/lib/fill-by-priority";
+import { blockPriority, pickFill, type Candidate } from "@/lib/fill-by-priority";
 import { addToPlan, clearPlan, fillByPriority, getPlan, plannedTotal, publishPlan, removeFromPlan, restorePlan, usePlan } from "@/lib/plan-store";
 import { useAiCalls } from "@/lib/ai/client";
 import { BudgetBar } from "@/components/fix311/BudgetBar";
@@ -114,8 +114,7 @@ function Console() {
         const d = draftFor(b);
         if (!d) return [];
         const inBlock = rows.filter((r) => blockOfReport(r.report)?.id === b.id);
-        const best = inBlock[0];
-        return [{ blockId: b.id, amount: d.estimate.total, urgent: inBlock.some((r) => r.urgent), score: Math.max(best?.score ?? 0, densityScore(b)) }];
+        return [{ ...blockPriority(b, inBlock), amount: d.estimate.total }];
       }),
     [rows],
   );
