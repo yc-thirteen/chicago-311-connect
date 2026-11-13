@@ -143,6 +143,39 @@ export type Database = {
         }
         Relationships: []
       }
+      city_reports: {
+        Row: {
+          city_id: string
+          created_at: string
+          is_demo: boolean
+          model: string | null
+          overview: string
+          recommendations: Json
+          stats_hash: string
+          year: number
+        }
+        Insert: {
+          city_id?: string
+          created_at?: string
+          is_demo?: boolean
+          model?: string | null
+          overview: string
+          recommendations: Json
+          stats_hash: string
+          year: number
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          is_demo?: boolean
+          model?: string | null
+          overview?: string
+          recommendations?: Json
+          stats_hash?: string
+          year?: number
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           ai_label: string | null
@@ -311,32 +344,125 @@ export type Database = {
         Row: {
           community: number
           danger: number
+          disputed: number
           hazard: number
           overdue: number
+          petition: number
           place: number
+          reports: number
+          safety: number
+          severity: number
           trust: number
           updated_at: string
+          waiting: number
           ward: number
         }
         Insert: {
           community?: number
           danger?: number
+          disputed?: number
           hazard?: number
           overdue?: number
+          petition?: number
           place?: number
+          reports?: number
+          safety?: number
+          severity?: number
           trust?: number
           updated_at?: string
+          waiting?: number
           ward: number
         }
         Update: {
           community?: number
           danger?: number
+          disputed?: number
           hazard?: number
           overdue?: number
+          petition?: number
           place?: number
+          reports?: number
+          safety?: number
+          severity?: number
           trust?: number
           updated_at?: string
+          waiting?: number
           ward?: number
+        }
+        Relationships: []
+      }
+      repair_history: {
+        Row: {
+          actual_cost: number
+          actual_days: number
+          area_id: string
+          completed_on: string
+          created_at: string
+          crew: string
+          id: string
+          is_demo: boolean
+          lat: number
+          lng: number
+          location: string
+          origin: string
+          predicted_cost: number
+          predicted_days: number
+          quantities: Json
+          reported_on: string
+          size: number
+          size_unit: string
+          started_on: string
+          type: string
+          verified_by_residents: boolean
+          verified_on: string | null
+        }
+        Insert: {
+          actual_cost: number
+          actual_days: number
+          area_id: string
+          completed_on: string
+          created_at?: string
+          crew: string
+          id: string
+          is_demo?: boolean
+          lat: number
+          lng: number
+          location: string
+          origin?: string
+          predicted_cost: number
+          predicted_days: number
+          quantities?: Json
+          reported_on: string
+          size: number
+          size_unit: string
+          started_on: string
+          type: string
+          verified_by_residents?: boolean
+          verified_on?: string | null
+        }
+        Update: {
+          actual_cost?: number
+          actual_days?: number
+          area_id?: string
+          completed_on?: string
+          created_at?: string
+          crew?: string
+          id?: string
+          is_demo?: boolean
+          lat?: number
+          lng?: number
+          location?: string
+          origin?: string
+          predicted_cost?: number
+          predicted_days?: number
+          quantities?: Json
+          reported_on?: string
+          size?: number
+          size_unit?: string
+          started_on?: string
+          type?: string
+          verified_by_residents?: boolean
+          verified_on?: string | null
         }
         Relationships: []
       }
@@ -610,10 +736,12 @@ export type Database = {
           ai_still_visible: boolean | null
           created_at: string | null
           device_id: string | null
+          has_photo: boolean | null
           id: string
+          is_demo: boolean
           lat: number | null
           lng: number | null
-          photo_url: string
+          photo_url: string | null
           report_id: string | null
           verdict: string | null
         }
@@ -625,10 +753,12 @@ export type Database = {
           ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
+          has_photo?: boolean | null
           id?: string
+          is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          photo_url: string
+          photo_url?: string | null
           report_id?: string | null
           verdict?: string | null
         }
@@ -640,10 +770,12 @@ export type Database = {
           ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
+          has_photo?: boolean | null
           id?: string
+          is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          photo_url?: string
+          photo_url?: string | null
           report_id?: string | null
           verdict?: string | null
         }
@@ -894,6 +1026,7 @@ export type Database = {
           hazard_to: string | null
           lat: number | null
           lng: number | null
+          max_points: Json | null
           near_place: string | null
           neighbors: number | null
           points: Json | null
@@ -901,6 +1034,7 @@ export type Database = {
           priority_brief_hash: string | null
           reasons: Json | null
           report_id: string | null
+          safety_detail: string | null
           safety_score: number | null
           score: number | null
           severity: number | null
@@ -945,6 +1079,7 @@ export type Database = {
       verification_counts: {
         Row: {
           devices: number | null
+          photo_devices: number | null
           report_id: string | null
           verdict: string | null
         }
