@@ -1,3 +1,6 @@
+import { useEffect, useMemo, type ReactNode } from "react";
+import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DemoMarker } from "@/lib/demo-content";
 import { distanceM, formatDistance } from "@/lib/geo";
@@ -31,61 +34,203 @@ function LineSwatch({ m }: { m: DemoMarker }) {
   );
 }
 
+/** Road issues (reports with a block segment), nearest first. */
+export function roadIssuesNear(reports: DemoMarker[], from: { lat: number; lng: number }) {
+  return reports
+    .filter((r) => r.segment && r.status !== "verified_fixed")
+    .map((r) => ({ r, d: distanceM(from, r) }))
+    .sort((a, b) => a.d - b.d);
+}
+
+export type SheetSnap = "peek" | "half" | "full";
+
+const PEEK = 64;
+const ROW = 52;
+const DOCK_GAP = 10; // between the Report button and the sheet's top edge
+const BUTTON = 56;
+const TOP_CLEAR = 68; // keeps the location chip and Filter button visible at "full"
+
+function IssueRow({ r, d, onPick }: { r: DemoMarker; d: number; onPick: (id: string) => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onPick(r.id)}
+        className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1 text-left hover:bg-muted/60"
+      >
+        <DemoPhoto
+          photo={r.photo ?? "tilePothole"}
+          showLabel={false}
+          className="size-10 shrink-0 rounded-input"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-caption leading-snug font-semibold text-ink">
+            {headsUpText(r)}
+          </span>
+          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-steel">
+            <LineSwatch m={r} />
+            {formatDistance(d)} away
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /**
- * "Heads up near you" (SPEC §6.2): the 3 closest road issues (reports with a block segment),
- * nearest first, so residents can avoid damaged roads and road work. No routing.
+ * "Heads up near you" as a bottom sheet docked over the map (SPEC §6.2), with the "Report a
+ * problem" button riding on its top edge so the sheet can never cover it.
+ * Snaps: peek (64 px bar), half (the 3 nearest), full (everything + your reports).
+ * Drag the bar, or tap it, to change snap. Built on motion rather than vaul: vaul computes snap
+ * offsets from window.innerHeight, which is wrong inside the desktop phone frame.
  */
-export function HeadsUpCard({
+export function HeadsUpSheet({
   reports,
   from,
   onPick,
-  className,
+  snap,
+  onSnap,
+  hidden,
+  containerHeight,
+  action,
+  extra,
+  onVisibleHeight,
 }: {
   reports: DemoMarker[];
   from: { lat: number; lng: number };
   onPick: (id: string) => void;
-  className?: string | undefined;
+  snap: SheetSnap;
+  onSnap: (s: SheetSnap) => void;
+  /** Slide fully away (e.g. while a marker's sheet is open). */
+  hidden: boolean;
+  containerHeight: number;
+  /** The Report button. */
+  action: ReactNode;
+  /** Shown at the bottom of the full list (e.g. "Your reports"). */
+  extra?: ReactNode;
+  /** Height of the docked UI (sheet + button), so the map can lift its attribution. */
+  onVisibleHeight?: ((px: number) => void) | undefined;
 }) {
-  const rows = reports
-    .filter((r) => r.segment && r.status !== "verified_fixed")
-    .map((r) => ({ r, d: distanceM(from, r) }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 3);
-  if (!rows.length) return null;
+  const reduce = useReducedMotion();
+  const rows = useMemo(() => roadIssuesNear(reports, from), [reports, from]);
+  const n = rows.length;
+  const fullH = Math.max(PEEK + ROW * 3, containerHeight - TOP_CLEAR - BUTTON - DOCK_GAP);
+  const halfH = Math.min(fullH, PEEK + ROW * Math.min(n, 3) + 4);
+  const heights: Record<SheetSnap, number> = { peek: PEEK, half: halfH, full: fullH };
+  const target = hidden ? -(BUTTON + DOCK_GAP + 24) : heights[snap];
+  const offset = (h: number) => fullH - h; // translateY that leaves `h` px of sheet visible
+
+  const y = useMotionValue(offset(target));
+  useEffect(() => {
+    const to = offset(target);
+    if (reduce) {
+      y.set(to);
+      return undefined;
+    }
+    const a = animate(y, to, { type: "spring", stiffness: 420, damping: 40 });
+    return () => a.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, fullH, reduce]);
+
+  const visible = useTransform(y, (v) => Math.max(0, fullH - v));
+  const chevron = useTransform(visible, [PEEK, Math.max(PEEK + 1, halfH)], [0, 180]);
+  useEffect(() => {
+    if (!onVisibleHeight) return;
+    onVisibleHeight(Math.max(0, target) + BUTTON + DOCK_GAP);
+  }, [target, onVisibleHeight]);
+
+  const controls = useDragControls();
+  const settle = (velocityY: number) => {
+    const h = fullH - y.get() - velocityY * 0.18; // project a flick
+    const order: SheetSnap[] = ["peek", "half", "full"];
+    const best = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
+    if (best === snap) {
+      // Same snap: spring back to it.
+      animate(y, offset(heights[best]), { type: "spring", stiffness: 420, damping: 40 });
+    }
+    onSnap(best);
+  };
+
+  const cycle = () => onSnap(snap === "peek" ? "half" : "peek");
+  const peekLabel = n
+    ? `${n} road ${n === 1 ? "problem" : "problems"} near you`
+    : "No road problems near you";
+
   return (
-    <section
-      aria-labelledby="headsup-h"
-      className={cn("rounded-sheet bg-card p-3 shadow-float", className)}
+    <motion.section
+      aria-label="Heads up near you"
+      className="absolute inset-x-0 bottom-0 z-20 flex flex-col"
+      style={{ height: fullH, y }}
+      drag="y"
+      dragControls={controls}
+      dragListener={false}
+      dragConstraints={{ top: 0, bottom: offset(PEEK) }}
+      dragElastic={0.06}
+      dragMomentum={false}
+      onDragEnd={(_, info) => settle(info.velocity.y)}
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
     >
-      <h2 id="headsup-h" className="px-1 text-body-strong text-ink">
-        Heads up near you
-      </h2>
-      <ul className="mt-1.5 divide-y divide-hairline">
-        {rows.map(({ r, d }) => (
-          <li key={r.id}>
+      {/* The Report button rides on the sheet's top edge. */}
+      <div className="pointer-events-none absolute inset-x-0 px-4" style={{ bottom: `calc(100% + ${DOCK_GAP}px)` }}>
+        <div className="pointer-events-auto">{action}</div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-sheet bg-card shadow-float">
+        {/* The bar is the drag handle; its buttons are siblings (no nested interactive elements). */}
+        <div
+          onPointerDown={(e) => controls.start(e)}
+          className="relative flex h-16 shrink-0 touch-none items-center gap-1 pr-2 pl-4"
+        >
+          <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-hairline" />
+          <button
+            type="button"
+            onClick={cycle}
+            aria-expanded={snap !== "peek"}
+            className="flex h-full min-w-0 flex-1 items-center gap-3 text-left"
+          >
+            <span aria-hidden="true" className="flex shrink-0 flex-col gap-[3px]">
+              <span className="h-[3px] w-4 rounded-full bg-flag-red" />
+              <span className="h-[3px] w-4 rounded-full bg-ink" />
+              <span
+                className="h-[3px] w-4 rounded-full"
+                style={{ background: "repeating-linear-gradient(90deg, #41B6E6 0 4px, transparent 4px 6px)" }}
+              />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-body-strong text-ink">{peekLabel}</span>
+          </button>
+          {snap === "half" && n > 3 ? (
             <button
               type="button"
-              onClick={() => onPick(r.id)}
-              className="flex w-full items-center gap-3 rounded-tile px-1 py-2 text-left"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onSnap("full")}
+              className="inline-flex h-11 shrink-0 items-center rounded-full px-3 text-caption font-semibold text-lake hover:bg-sky"
             >
-              <DemoPhoto
-                photo={r.photo ?? "tilePothole"}
-                showLabel={false}
-                className="size-10 shrink-0 rounded-input"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-caption leading-snug font-semibold text-ink">
-                  {headsUpText(r)}
-                </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-steel">
-                  <LineSwatch m={r} />
-                  {formatDistance(d)} away
-                </span>
-              </span>
+              See all
             </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+          ) : null}
+          <motion.button
+            type="button"
+            onClick={cycle}
+            aria-label={snap === "peek" ? "Show road problems near you" : "Hide the list"}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-steel hover:bg-muted"
+            style={{ rotate: chevron }}
+          >
+            <ChevronUp className="size-5" aria-hidden="true" />
+          </motion.button>
+        </div>
+
+        <div className={cn("min-h-0 flex-1", snap === "full" ? "overflow-y-auto overscroll-contain" : "overflow-hidden")}>
+          <ul className="divide-y divide-hairline border-t border-hairline">
+            {(snap === "full" ? rows : rows.slice(0, 3)).map(({ r, d }) => (
+              <IssueRow key={r.id} r={r} d={d} onPick={onPick} />
+            ))}
+          </ul>
+          {snap === "full" ? (
+            <div className="pb-[max(1rem,env(safe-area-inset-bottom))]">{extra}</div>
+          ) : null}
+        </div>
+      </div>
+    </motion.section>
   );
 }

@@ -13,10 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CityRouteImport } from './routes/city'
 import { Route as ResidentRouteImport } from './routes/resident'
 import { Route as StyleguideRouteImport } from './routes/styleguide'
+import { Route as ApiVoiceReportRouteImport } from './routes/api/voice-report'
 import { Route as CityIndexRouteImport } from './routes/city.index'
 import { Route as CitySignInRouteImport } from './routes/city.sign-in'
 import { Route as ResidentIndexRouteImport } from './routes/resident.index'
 import { Route as ResidentReportRouteImport } from './routes/resident.report'
+import { Route as ResidentVoiceRouteImport } from './routes/resident.voice'
 import { Route as ResidentRIdRouteImport } from './routes/resident.r.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -39,6 +41,11 @@ const StyleguideRoute = StyleguideRouteImport.update({
   path: '/styleguide',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceReportRoute = ApiVoiceReportRouteImport.update({
+  id: '/api/voice-report',
+  path: '/api/voice-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CityIndexRoute = CityIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -59,6 +66,11 @@ const ResidentReportRoute = ResidentReportRouteImport.update({
   path: '/report',
   getParentRoute: () => ResidentRoute,
 } as any)
+const ResidentVoiceRoute = ResidentVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => ResidentRoute,
+} as any)
 const ResidentRIdRoute = ResidentRIdRouteImport.update({
   id: '/r/$id',
   path: '/r/$id',
@@ -70,8 +82,10 @@ export interface FileRoutesByFullPath {
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
   '/styleguide': typeof StyleguideRoute
+  '/api/voice-report': typeof ApiVoiceReportRoute
   '/city/sign-in': typeof CitySignInRoute
   '/resident/report': typeof ResidentReportRoute
+  '/resident/voice': typeof ResidentVoiceRoute
   '/city/': typeof CityIndexRoute
   '/resident/': typeof ResidentIndexRoute
   '/resident/r/$id': typeof ResidentRIdRoute
@@ -79,8 +93,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/styleguide': typeof StyleguideRoute
+  '/api/voice-report': typeof ApiVoiceReportRoute
   '/city/sign-in': typeof CitySignInRoute
   '/resident/report': typeof ResidentReportRoute
+  '/resident/voice': typeof ResidentVoiceRoute
   '/city': typeof CityIndexRoute
   '/resident': typeof ResidentIndexRoute
   '/resident/r/$id': typeof ResidentRIdRoute
@@ -91,8 +107,10 @@ export interface FileRoutesById {
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
   '/styleguide': typeof StyleguideRoute
+  '/api/voice-report': typeof ApiVoiceReportRoute
   '/city/sign-in': typeof CitySignInRoute
   '/resident/report': typeof ResidentReportRoute
+  '/resident/voice': typeof ResidentVoiceRoute
   '/city/': typeof CityIndexRoute
   '/resident/': typeof ResidentIndexRoute
   '/resident/r/$id': typeof ResidentRIdRoute
@@ -104,8 +122,10 @@ export interface FileRouteTypes {
     | '/city'
     | '/resident'
     | '/styleguide'
+    | '/api/voice-report'
     | '/city/sign-in'
     | '/resident/report'
+    | '/resident/voice'
     | '/city/'
     | '/resident/'
     | '/resident/r/$id'
@@ -113,8 +133,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/styleguide'
+    | '/api/voice-report'
     | '/city/sign-in'
     | '/resident/report'
+    | '/resident/voice'
     | '/city'
     | '/resident'
     | '/resident/r/$id'
@@ -124,8 +146,10 @@ export interface FileRouteTypes {
     | '/city'
     | '/resident'
     | '/styleguide'
+    | '/api/voice-report'
     | '/city/sign-in'
     | '/resident/report'
+    | '/resident/voice'
     | '/city/'
     | '/resident/'
     | '/resident/r/$id'
@@ -136,6 +160,7 @@ export interface RootRouteChildren {
   CityRoute: typeof CityRouteWithChildren
   ResidentRoute: typeof ResidentRouteWithChildren
   StyleguideRoute: typeof StyleguideRoute
+  ApiVoiceReportRoute: typeof ApiVoiceReportRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -168,6 +193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StyleguideRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice-report': {
+      id: '/api/voice-report'
+      path: '/api/voice-report'
+      fullPath: '/api/voice-report'
+      preLoaderRoute: typeof ApiVoiceReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/city/': {
       id: '/city/'
       path: '/'
@@ -196,6 +228,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResidentReportRouteImport
       parentRoute: typeof ResidentRoute
     }
+    '/resident/voice': {
+      id: '/resident/voice'
+      path: '/voice'
+      fullPath: '/resident/voice'
+      preLoaderRoute: typeof ResidentVoiceRouteImport
+      parentRoute: typeof ResidentRoute
+    }
     '/resident/r/$id': {
       id: '/resident/r/$id'
       path: '/r/$id'
@@ -220,12 +259,14 @@ const CityRouteWithChildren = CityRoute._addFileChildren(CityRouteChildren)
 
 interface ResidentRouteChildren {
   ResidentReportRoute: typeof ResidentReportRoute
+  ResidentVoiceRoute: typeof ResidentVoiceRoute
   ResidentIndexRoute: typeof ResidentIndexRoute
   ResidentRIdRoute: typeof ResidentRIdRoute
 }
 
 const ResidentRouteChildren: ResidentRouteChildren = {
   ResidentReportRoute: ResidentReportRoute,
+  ResidentVoiceRoute: ResidentVoiceRoute,
   ResidentIndexRoute: ResidentIndexRoute,
   ResidentRIdRoute: ResidentRIdRoute,
 }
@@ -239,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   CityRoute: CityRouteWithChildren,
   ResidentRoute: ResidentRouteWithChildren,
   StyleguideRoute: StyleguideRoute,
+  ApiVoiceReportRoute: ApiVoiceReportRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

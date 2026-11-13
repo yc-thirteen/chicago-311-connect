@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { distanceM } from "@/lib/geo";
 
 export const VERIFY_RADIUS_M = 75;
@@ -14,10 +15,12 @@ export function VerifyButtons({
   at,
   onDone,
   size = "lg",
+  buttonClassName,
 }: {
   at: { lat: number; lng: number };
   onDone: (v: Verdict) => void;
   size?: "lg" | "default" | undefined;
+  buttonClassName?: string | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -61,12 +64,12 @@ export function VerifyButtons({
         <Button
           size={size}
           variant="outline"
-          className="text-flag-red"
+          className={cn("text-flag-red", buttonClassName)}
           onClick={() => open("still_broken")}
         >
           Still broken
         </Button>
-        <Button size={size} variant="outline" onClick={() => open("fixed")}>
+        <Button size={size} variant="outline" className={buttonClassName} onClick={() => open("fixed")}>
           It's fixed
         </Button>
       </div>

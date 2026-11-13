@@ -314,6 +314,14 @@
   line-height: var(--lh-body);
 }
 
+/* The theme class also sits on <html> (so portals inherit it). Keep the root font size at the
+ * browser default there: otherwise .theme-city's 14 px body size becomes the rem base and every
+ * rem-based size in the console shrinks by 12.5% (44 px tap targets render at 38.5 px). */
+html.theme-resident,
+html.theme-city {
+  font-size: 100%;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

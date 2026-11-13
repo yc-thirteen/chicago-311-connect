@@ -10,7 +10,7 @@ Built from the Claude prototype plus team feedback. Place this file at `docs/SPE
 |---|----------|----------------|
 | 1 | Cartoon images look odd, use realistic ones | Replace all illustrations with real or photoreal Chicago images (§11) |
 | 2 | Can't see where AI helps on the Report page | "Watch AI fill your request" field-by-field reveal with reasons + a "311 form vs. Fix311" comparison (§4.3) |
-| 3 | Separate government and resident interfaces | Two separate platforms: "Fix311" for residents and "Fix311 for Ward Offices" for staff, each with its own layout, header and navigation. Landing page with two doors (§3) |
+| 3 | Separate government and resident interfaces | Two separate platforms: "Fix311" for residents and "Fix311 for Ward Offices" for staff, each with its own layout, header and navigation. `/` opens the resident app; ward staff sign in from a desktop text link (§3) |
 | 4 | Map like Citizen | Real street map (CARTO Voyager, light) with glossy circular icon markers, status rings, time badges (§6) |
 | 5 | Financial model in the government console | Budget model, cost + time estimates with ranges, AI calibration chart (§7.3–7.5) |
 | 6 | Report without a photo, for drivers via Siri | In-app voice report + iOS Shortcut that posts to an edge function (§5) |
@@ -81,11 +81,11 @@ Visual rules:
 
 ---
 
-## 3. Routes and landing split
+## 3. Routes and the resident home
 
 ```
-/                     Landing: two doors
-/resident             Home (map + "Report" button + my reports)
+/                     Resident home: the map + "Report a problem" (the app opens here)
+/resident             Alias of the resident home (same shell, same home)
 /resident/report      3-step report flow (§4)
 /resident/voice       Hands-free report (§5)
 /resident/r/:id       Report tracker + verify (§4.4)
@@ -96,22 +96,26 @@ Visual rules:
 /about                Short explainer (optional; keep the existing Pitch content here)
 ```
 
+**`/` IS the resident app.** There is no split landing page and no "I live in Chicago" door. Opening the site lands on the resident home (the map and the Report button). `/resident` renders the same home in the same shell, so old links and the QR keep working.
+
 **Two separate platforms.** The resident app and the ward console are separate products from the same city, not two modes of one app:
-- Resident: **"Fix311"**. Light, photo-led, mobile-first. Its own header and navigation.
+- Resident: **"Fix311"**. Light, photo-led, mobile-first.
 - Staff: **"Fix311 for Ward Offices"**. Navy header, desktop console. Its own header, navigation and account chip ("Ward 5 office", Sign out).
-- Neither header links to the other platform. There is no in-app role toggle. For the demo, use two browser tabs.
+- The resident app never links to the console on phones. Ward staff use a PC. On desktop, the only way in is a small text link, "Ward office? Sign in", at the bottom right of the page → `/city/sign-in`. No big door, no map preview. There is no in-app role toggle; for the demo, use two browser tabs.
 
 **Form factors.** Residents get a **mobile app**; ward offices get a **desktop website**.
-- **Resident = installable PWA.** `public/manifest.webmanifest` (name and short name "Fix311", `display: standalone`, `start_url: /resident`, theme color lake `#0E6E9E`, background paper `#F7F9FB`), 192 and 512 px icons with the Chicago six-pointed star, and a 180 px apple-touch-icon.
-  - Phones (< 768 px): `/resident` renders full-screen with no frame.
-  - Desktop (≥ 768 px): `/resident` renders inside a realistic phone frame (390×844 viewport, dark bezel, rounded corners) centered on the page. A side panel to the right reads "Fix311 for residents", "Mobile app. Install it from your browser.", a QR code to the published `/resident` URL ("Open on your phone"), and "Driving? Say 'Hey Siri, report a road hazard'." Fixed-position UI (the Report button, bottom bars, sheets) stays inside the frame.
+- **Resident = installable PWA.** `public/manifest.webmanifest` (name and short name "Fix311", `display: standalone`, theme color lake `#0E6E9E`, background paper `#F7F9FB`), 192 and 512 px icons with the Chicago six-pointed star, and a 180 px apple-touch-icon.
+  - Phones (< 768 px): the resident app full-screen, no frame, no ward link.
+  - Desktop (≥ 768 px): the resident app inside a realistic phone frame (390×844 screen, dark bezel, rounded corners), centered as the hero. The whole phone scales down on short windows (e.g. 1024×768) so it never clips. Fixed-position UI (the Report button, bottom bars, sheets) stays inside the frame. To its right, a side panel:
+    - Headline: "See a street problem? Snap a photo. We'll get it to 311."
+    - Sub-line: "Then follow it with your neighbors until it's fixed."
+    - A compact ImpactFlow: one report → neighbors join → ward acts → fixed together (plays once per session).
+    - The QR code ("Open on your phone").
+    - A quiet caption: "Driving? Say 'Hey Siri, report a road hazard'. Never tap your phone while driving."
+    - Bottom right of the page: the "Ward office? Sign in" text link.
+- **Inside the app**, the home screen shows exactly one line above the map: the Chicago star and "Snap a street problem. We'll file it with 311." Nothing else sits above the map. The report flow and the tracker draw their own top bars.
 - **Ward console = desktop website.** Full width, 1440×900 primary, usable at 1024. Below 1024 px a slim notice bar reads "The ward console is built for desktop", and the content stays readable (horizontal scroll is allowed; nothing breaks).
-- Landing door labels: "Mobile app" under the resident door, "Web console" under the ward office door.
-
-Landing `/`: full-bleed split screen, two doors side by side. **No budget numbers or dollar figures on the landing page.**
-- Left door (light): real photo of a resident photographing a pothole. Button: "I live in Chicago" → `/resident`.
-- Right door (light, ink navy header strip reading "Fix311 for Ward Offices"): a preview of the console map with markers only, no dollars. Line: "See every report on your ward's map." Button: "I work for a ward office" → `/city/sign-in`.
-- Top: city switcher chip "Chicago" with a "Pilot" badge (§10).
+- No budget numbers or dollar figures anywhere outside `/city`.
 
 `/city/sign-in`: a simple staff-only sign-in card with a pre-filled demo account ("Ward 5 office"), tagged "Simulated", and one button: "Sign in". No real auth; the session lives in localStorage. It exists to show the console is a separate, staff-only tool. `/city/*` redirects here when not signed in.
 
@@ -208,13 +212,20 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 - **Legend:** one small collapsible legend in a map corner (category icon + status color, sentence case). Identical in both modes.
 - Do not copy Citizen's actual icons or artwork. Generate your own set in a similar glossy 3D style.
 
-### 6.2 Resident mode (`/resident` home)
+### 6.2 Resident mode (`/` home)
 - The map **is** the home screen, with a floating "Report a problem" button.
-- Bottom card **"Heads up near you"**: the 3 closest road issues, sorted by distance (e.g. "Road work on E 57th St, Woodlawn to Kimbark, until Fri").
+- **"Heads up near you" is a collapsible bottom sheet** (vaul snap points):
+  - Collapsed (default): a 64 px peek bar with a handle and "3 road problems near you".
+  - Half: the list of the 3 closest road issues, sorted by distance (e.g. "Road work on E 57th St, Woodlawn to Kimbark, until Fri").
+  - Full: the whole list.
+  - It collapses automatically when the user pans or zooms the map. Tap the peek bar or drag up to expand.
+  - It never covers "Report a problem": the button sits above the peek bar.
 - Road problems draw a colored line along the block: red = damaged, ink with a wrench = crew working, dashed blue = ice or snow.
-- Filter chips: All, Road problems, Lights, Trash and rats, Hazards.
+- Filters: one "Filter" button that opens a small menu (All, Road problems, Lights, Trash and rats, Hazards), with a count badge when a filter is on.
 - Tap a marker → bottom sheet with photo, status tracker, "8 neighbors are on this", and buttons "Add my +1", "Still broken", "It's fixed".
 - No dollars, ever (§7). No turn-by-turn routing; an optional "Open in Maps" link is fine.
+
+**Declutter rule (both platforms).** At most 3 floating elements over the map at once. Filter chips collapse into one "Filter" button with a count badge. The legend is collapsed by default behind an "i" button. The location chip ("Hyde Park") stays small, top left. Everything floating over the map can be dismissed or collapsed.
 
 ### 6.3 City mode (`/city`)
 - Same map + a block density layer toggle, red flags on blocks with a petition, and the "Now / After plan" toggle.
@@ -238,7 +249,7 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 
 Light theme with an ink navy header branded "Fix311 for Ward Offices", desktop-first (1440 wide), still usable at 1024. Staff reach it through `/city/sign-in`.
 
-**Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the landing page, the map, the tracker or the timeline. They see status only: "Your ward scheduled this repair for May 2027."
+**Budget visibility.** Budget figures (menu budget, estimates, dollars) appear **only inside `/city`**. Residents never see dollar amounts anywhere: not on the home screen, the map, the tracker or the timeline. They see status only: "Your ward scheduled this repair for May 2027."
 
 ### 7.1 Layout and the budget bar (the plan works like a shopping cart)
 Layout at 1440×900: **left** priority list (~320 px, §7.8), **center** map, **right** "2027 plan" (~360 px). The budget bar is **always visible** directly under the navy header.
@@ -589,11 +600,13 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 
 ## 13. Acceptance tests
 
-**30-second test (resident, phone viewport).** A stranger opens `/`, taps "I live in Chicago", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
+**30-second test (resident, phone viewport).** A stranger opens `/` (it is the resident home; no door to tap), taps "Report a problem", taps the Pothole tile, sees the AI fill the fields, taps "Add my +1", sees the tracker. ≤ 30 s, no instructions.
 
-**Console test.** Open `/` in one tab, tap "I work for a ward office", sign in with the demo account. Click the reddest block: the popup opens instantly with open problems, waiting time, the petition and the saved estimate ("$104K–$121K, most likely $112K", `AiChip`). Hover it and see the striped preview on the budget bar; click "Add to plan" and watch the segment go solid and "left" roll down. Try "Fill by priority", then "Undo". Click "Publish plan", confirm "Publish plan". In a second tab, open the resident report and see "Your ward scheduled this repair for May 2027." as a ward reply in the timeline, with no dollar amounts. The AI call log shows 0 calls during planning.
+**First-screen test.** On a phone, `/` shows the one line "Snap a street problem. We'll file it with 311.", the map (≥ 60% visible), the collapsed "Heads up" peek bar and the Report button, with ≤ 3 floating elements over the map and no ward link. On desktop, the same app sits in the phone frame with the side panel and the "Ward office? Sign in" text link.
 
-**Two-tab realtime test.** Open `/resident` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "Your ward scheduled this repair" without a refresh.
+**Console test.** On desktop, open `/` in one tab, click "Ward office? Sign in", sign in with the demo account. Click the reddest block: the popup opens instantly with open problems, waiting time, the petition and the saved estimate ("$104K–$121K, most likely $112K", `AiChip`). Hover it and see the striped preview on the budget bar; click "Add to plan" and watch the segment go solid and "left" roll down. Try "Fill by priority", then "Undo". Click "Publish plan", confirm "Publish plan". In a second tab, open the resident report and see "Your ward scheduled this repair for May 2027." as a ward reply in the timeline, with no dollar amounts. The AI call log shows 0 calls during planning.
+
+**Two-tab realtime test.** Open `/` and `/city` in two tabs. Submit a pothole in the resident tab; it appears on the city map without a refresh (marker drops in with one pulse, "New in last 24h" rolls up). Fund it in the city tab; the resident marker and sheet change to "Your ward scheduled this repair" without a refresh.
 
 **Live AI test. Upload a real photo taken tonight; fields fill within 8 s or the fallback appears.
 
@@ -607,7 +620,7 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 
 **P0 — must work for the demo**
 1. Lovable scaffold, GitHub connect, migrations, seed unit costs + demo rows.
-2. Landing split + two separate platforms (resident "Fix311", staff "Fix311 for Ward Offices" behind `/city/sign-in`).
+2. `/` is the resident home + two separate platforms (resident "Fix311", staff "Fix311 for Ward Offices" behind `/city/sign-in`, linked only from the desktop "Ward office? Sign in" text link).
 3. Resident 3-screen flow with `analyze-photo` live + cached demo tiles + visible AI fill.
 4. Map with markers (§6) using imported real 311 data (§9.3).
 5. Report tracker with before/after + verify buttons.

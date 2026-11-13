@@ -13,7 +13,7 @@ export function WardPriorities() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-steel">
+        <Button variant="ghost" className="h-11 gap-1.5 px-2.5 text-caption font-semibold text-steel">
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />
           Ward priorities
         </Button>
@@ -47,7 +47,7 @@ export function WardPriorities() {
             </li>
           ))}
         </ul>
-        <Button variant="ghost" size="sm" className="mt-3 text-steel" onClick={() => setWardWeights(DEFAULT_WEIGHTS)}>
+        <Button variant="ghost" className="mt-3 h-11 text-steel" onClick={() => setWardWeights(DEFAULT_WEIGHTS)}>
           Reset to defaults
         </Button>
       </PopoverContent>

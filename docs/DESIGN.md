@@ -8,10 +8,12 @@ Status: approved 2026-11-12 with team edits. Tokens are implemented in `src/styl
 ## 1. Concept
 
 The resident app is a friendly, photo-led "fix my street" app that feels like a food-delivery help flow: one question per screen, big photo, bottom sheet, done. The city console is a calm, dense, map-led command center for ward staff: light canvas, ink navy header, numbers in tables and bars. They are **two separate platforms** from the same city, not two modes of one app:
-- **Fix311** (residents, `/resident`): light, photo-led, its own header and navigation.
+- **Fix311** (residents, `/`): light, photo-led. `/` IS the resident app (no landing split); `/resident` is an alias.
 - **Fix311 for Ward Offices** (staff, `/city`): navy header, staff-only, reached through `/city/sign-in`.
 
-Neither header links to the other platform and there is no role toggle; the demo uses two browser tabs. **Budget dollars never appear on resident surfaces** (or on the landing page). Residents see status only: "Your ward scheduled this repair for May 2027."
+The resident app never links to the console on phones (ward staff use a PC). On desktop the only way in is a small "Ward office? Sign in" text link at the bottom right of the page. There is no role toggle; the demo uses two browser tabs. **Budget dollars never appear on resident surfaces.** Residents see status only: "Your ward scheduled this repair for May 2027."
+
+**Declutter the map (both platforms).** The map is the hero, so at most 3 elements float over it at once, and every one of them can be collapsed or dismissed. Filter chips collapse into one "Filter" button with a count badge when a filter is on; the legend stays collapsed behind an "i" button; the location chip ("Hyde Park") is small, top left; "Heads up near you" is a bottom sheet that rests as a 64 px peek bar and never covers "Report a problem". On map screens the map stays at least 60% visible.
 
 **Community is the core idea.** A pothole is not one person's complaint; it is neighbors noticing together, the ward answering, and the street getting fixed together. Every screen that shows a report also shows the people around it.
 
@@ -19,10 +21,10 @@ What the two apps share, and where they split:
 
 | | Resident (`.theme-resident`) | City console (`.theme-city`) |
 |---|---|---|
-| Form factor | Mobile app (installable PWA). Phones: full-screen. Desktop: inside a 390×844 phone frame with a side panel (QR, install, Siri) | Desktop website, full width. 1440×900 primary, usable at 1024; below 1024 a notice bar "The ward console is built for desktop" |
+| Form factor | Mobile app (installable PWA). Phones: full-screen, no ward link. Desktop: the app in a 390×844 phone frame as the hero (scales down on short windows), side panel with headline, compact ImpactFlow, QR, Siri caption; "Ward office? Sign in" text link bottom right | Desktop website, full width. 1440×900 primary, usable at 1024; below 1024 a notice bar "The ward console is built for desktop" |
 | Canvas | `paper` #F7F9FB, photos full-bleed | `canvas` #EEF2F6, white panels with hairlines |
 | Brand | "Fix311" | "Fix311 for Ward Offices" |
-| Header | Light; none on flow screens, photo or map is the top | 56 px ink navy bar (the only dark surface): brand, "Map" nav, account chip + Sign out |
+| Header | Home: one line, the star + "Snap a street problem. We'll file it with 311."; nothing else above the map. Flow screens draw their own top bars | 56 px ink navy bar (the only dark surface): brand, "Map" nav, account chip + Sign out |
 | Money | Never shown | Budget bar (always visible), block popup estimates, "2027 plan" cart |
 | Base size | 16 px body | 14 px body |
 | Shape | Soft: 28 px sheets, pill buttons | Tight: 10 px panels, 8 px buttons |
@@ -30,6 +32,36 @@ What the two apps share, and where they split:
 | Shared | Public Sans, flag palette, status colors, map markers, `AiChip`, `ActivityTimeline` | same |
 
 ### Layout sketches
+
+Resident home, desktop hero (1440×900). The page backdrop carries the two light-blue stripes of the Chicago flag; the phone sits across them like the flag's stars:
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│              ╭────────────╮                                          │
+│              │ 9:41  ▬▬  ▮│     ★ Fix311                             │
+│░░░░░░░░░░░░░░│★ Snap a st…│░░░  See a street problem? Snap a ░░░░░░░░│ ← sky stripe
+│              │[Hyde Park ⓘ]  [Filter]  photo. We'll get it to 311.   │
+│              │   ● ◉  ●   │     Then follow it with your neighbors   │
+│              │     ●   ●  │     until it's fixed.                    │
+│              │            │     (MR)─(◉◉◉)─(⌂)─(✓)  one report → …   │
+│░░░░░░░░░░░░░░│(Report a p…)│░░  [QR] Open on your phone ░░░░░░░░░░░░░│ ← sky stripe
+│              │▔ 3 road pro…│     Driving? Say "Hey Siri, …"           │
+│              ╰────────────╯                       Ward office? Sign in │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Resident home, phone (390×844): one line on top, the map below it (≥ 60% visible), ≤ 3 floating elements (location chip with the legend "i", Filter button, the Report button above the "Heads up" peek bar).
+```
+┌──────────────────────────┐
+│ ★ Snap a street problem. We'll file it with 311.
+├──────────────────────────┤
+│ [◎ Hyde Park ⓘ]  [Filter²]│
+│        ●     ◉           │
+│    ●      ●     ●        │
+│                          │
+│  (   Report a problem   )│
+│ ▔▔ 3 road problems near you ⌃│ ← 64 px peek; half / full snap points
+└──────────────────────────┘
+```
 
 Resident, report sheet (the AI moment):
 ```
@@ -67,7 +99,7 @@ City console:
 │ ~320 px    │        └───────────────┘    │ ~360 px         │
 └────────────┴─────────────────────────────┴─────────────────┘
 ```
-*Ward number comes from config (§6). Clicking a block opens the block popup; "Add to plan" puts it in the cart (§6d). Alignment: left-aligned everywhere. Centered text only on the landing doors, the staff sign-in card and the "Sent" check screen.
+*Ward number comes from config (§6). Clicking a block opens the block popup; "Add to plan" puts it in the cart (§6d). Alignment: left-aligned everywhere. Centered text only on the staff sign-in card and the "Sent" check screen.
 
 ---
 
@@ -228,9 +260,10 @@ Everything except the landing `ImpactFlow` answers a user action.
 
 | # | Animation | Trigger | Duration / easing |
 |---|---|---|---|
-| 1 | `ImpactFlow` on landing: 4 steps light up in order, the connecting line draws, neighbor avatars pop in at step 2. Door buttons are interactive from frame 1 | Page load, once per session | 2.4 s total; each step 400 ms, 200 ms gap; ease-out |
+| 1 | Compact `ImpactFlow` in the desktop hero panel: 4 steps light up in order, the connecting line draws, neighbor avatars pop in at step 2. Never blocks anything (pointer-events none) | Page load, once per session | 2.4 s total; each step 400 ms, 200 ms gap; ease-out |
 | 2 | `AiFieldReveal`: each field resolves from a skeleton to its value, then its reason line fades in | `analyze-photo` returns (user tapped a tile or took a photo) | 250 ms stagger; value 320 ms ease-out (opacity + 4 px y); reason +120 ms, 200 ms |
 | 3 | Bottom sheet open / close | Tap marker, finish photo | vaul default spring (~500 ms) |
+| 3a | "Heads up near you" sheet snaps between peek (64 px), half and full; snaps back to peek when the map moves | Tap the peek bar, drag, or pan/zoom the map | vaul snap-point spring (~400 ms); reduced motion = instant |
 | 4 | `StatusTracker` advance: line fills to next node, node fills and scales 1 → 1.12 → 1 | Status changes | Line 600 ms ease-in-out; node 220 ms |
 | 5 | `BudgetBar` hover preview: a block not in the plan shows its cost as a striped `flag-blue` segment on the always-visible bar | Hover a block (map, popup, list) | 150 ms fade in; no layout jump |
 | 5a | Add to plan: the striped segment turns solid with a spring and "left" rolls down | Click "Add to plan" | Spring (stiffness 170, damping 26, ~700 ms); stripes → solid 200 ms; NumberFlow ~900 ms |

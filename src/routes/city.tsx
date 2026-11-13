@@ -41,14 +41,14 @@ function Layout() {
             <Brand />
           ) : (
             <>
-              <Link to="/city" className="rounded-button">
+              <Link to="/city" className="flex h-11 items-center rounded-button">
                 <Brand />
               </Link>
               <nav aria-label="Console" className="flex h-full items-stretch">
                 <Link
                   to="/city"
                   activeOptions={{ exact: true }}
-                  className="flex items-center border-b-2 border-transparent px-1 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
+                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
                 >
                   Map
                 </Link>
@@ -65,7 +65,7 @@ function Layout() {
                       signOut();
                       void navigate({ to: "/city/sign-in" });
                     }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-button px-3 text-body text-white/80 hover:bg-ink-2 hover:text-white"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-button px-3 text-body text-white/80 hover:bg-ink-2 hover:text-white"
                   >
                     <LogOut className="size-4" aria-hidden="true" />
                     Sign out

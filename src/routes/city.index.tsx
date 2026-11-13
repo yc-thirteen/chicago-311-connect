@@ -26,6 +26,7 @@ import { PlanCart } from "@/components/fix311/PlanCart";
 import { BlockPopover } from "@/components/fix311/BlockPopover";
 import { PublishDialog } from "@/components/fix311/PublishDialog";
 import { MonitorStrip } from "@/components/fix311/MonitorStrip";
+import { FilterMenu } from "@/components/fix311/FilterMenu";
 
 export const Route = createFileRoute("/city/")({
   head: () => ({
@@ -60,7 +61,8 @@ function Console() {
   const aiCalls = useAiCalls();
   const mountedAt = useRef(Date.now());
 
-  const [filters, setFilters] = useState<string[]>(FILTERS.map((f) => f.key));
+  // Empty = All (FilterMenu convention).
+  const [filters, setFilters] = useState<string[]>([]);
   const [view, setView] = useState<"now" | "after">("now");
   const [density, setDensity] = useState(true);
   const [pop, setPop] = useState<{ blockId: string; reportId: string | null } | null>(null);
@@ -109,7 +111,7 @@ function Console() {
   const previewDraft = previewBlock ? draftFor(previewBlock) : null;
   const preview = previewBlock && previewDraft ? { id: previewBlock, name: blockName(previewBlock), amount: previewDraft.estimate.total } : undefined;
 
-  const visibleCats = FILTERS.filter((f) => filters.includes(f.key)).flatMap((f) => f.cats);
+  const visibleCats = (filters.length ? FILTERS.filter((f) => filters.includes(f.key)) : FILTERS).flatMap((f) => f.cats);
   const urgentIds = rows.filter((r) => r.urgent).map((r) => r.id);
   const petitionBlockIds = [...new Set(reports.filter((r) => r.petition && r.petition.signatures > 0).map((r) => blockOfReport(r)?.id).filter((x): x is string => !!x))];
   const aiCallsWhilePlanning = aiCalls.filter((c) => c.at >= mountedAt.current).length;
@@ -179,12 +181,12 @@ function Console() {
     <TooltipProvider delayDuration={100}>
       <main className="flex h-[calc(100dvh-3.5rem)] min-h-[640px] flex-col">
         {/* Budget bar: always visible under the navy header (SPEC §7.1) */}
-        <div className="shrink-0 border-b border-hairline bg-card px-5 py-2.5">
+        <div className="shrink-0 border-b border-hairline bg-card px-5 py-1">
           <BudgetBar compact text total={WARD_MENU_BUDGET} projects={projects} preview={preview} />
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <aside aria-label="Priorities" className="w-[320px] shrink-0 border-r border-hairline bg-card">
+          <aside aria-label="Priorities" className="w-[280px] shrink-0 border-r border-hairline bg-card xl:w-[320px]">
             <PriorityList
               rows={rows}
               selectedId={selectedReport}
@@ -194,60 +196,51 @@ function Console() {
           </aside>
 
           <section aria-label="Ward map" className="flex min-w-0 flex-1 flex-col">
-            <div className="flex shrink-0 flex-col gap-2 border-b border-hairline bg-canvas px-3 py-2">
-              <div className="flex items-start justify-between gap-2">
-                <MonitorStrip reports={reports} className="pointer-events-auto" />
-                <ToggleGroup
-                  type="single"
-                  value={view}
-                  onValueChange={(v) => v && setView(v as "now" | "after")}
-                  aria-label="Map view"
-                  className="gap-1 rounded-card bg-white p-1 ring-1 ring-hairline ring-inset"
-                >
-                  {(["now", "after"] as const).map((v) => (
-                    <ToggleGroupItem key={v} value={v} className="h-8 rounded-button px-3 text-caption font-semibold data-[state=on]:bg-ink data-[state=on]:text-white">
-                      {v === "now" ? "Now" : "After plan"}
-                    </ToggleGroupItem>
+            {/* Toolbar above the map (not over it): live counts, then the map controls. */}
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-canvas px-3 py-2">
+              <MonitorStrip reports={reports} className="mr-auto" />
+              <FilterMenu
+                options={FILTERS.map((f) => ({ value: f.key, label: f.label, icon: `/icons/${f.icon}.png` }))}
+                value={filters}
+                onChange={setFilters}
+                allLabel="All reports"
+                className="shadow-none ring-1 ring-hairline ring-inset"
+              />
+              <button
+                type="button"
+                aria-pressed={density}
+                onClick={() => setDensity((d) => !d)}
+                title="Reports per block: shade each block by how many reports it has"
+                aria-label="Reports per block"
+                className={cn(
+                  "inline-flex h-11 shrink-0 items-center gap-2 rounded-button bg-white px-2.5 text-caption font-semibold ring-1 ring-hairline ring-inset transition-colors hover:bg-sky",
+                  density ? "text-ink" : "text-steel",
+                )}
+              >
+                <span aria-hidden="true" className="flex gap-px">
+                  {["#FCE7C4", "#F7C77E", "#F2A541", "#D9822B"].map((c) => (
+                    <span key={c} className="h-3 w-2 first:rounded-l-[2px] last:rounded-r-[2px]" style={{ background: density ? c : "var(--hairline)" }} />
                   ))}
-                </ToggleGroup>
-              </div>
-              <div className="flex items-start justify-between gap-2">
-                <ToggleGroup
-                  type="multiple"
-                  value={filters}
-                  onValueChange={setFilters}
-                  aria-label="Show report types"
-                  className="flex-wrap justify-start gap-1 rounded-card bg-white p-1 ring-1 ring-hairline ring-inset"
-                >
-                  {FILTERS.map((f) => (
-                    <ToggleGroupItem
-                      key={f.key}
-                      value={f.key}
-                      aria-label={f.label}
-                      className="h-7 gap-1.5 rounded-button px-2 text-caption font-semibold text-steel data-[state=on]:bg-sky data-[state=on]:text-ink"
-                    >
-                      <img src={`/icons/${f.icon}.png`} alt="" className="size-4" />
-                      {f.label}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-                <button
-                  type="button"
-                  aria-pressed={density}
-                  onClick={() => setDensity((d) => !d)}
-                  className={cn(
-                    "inline-flex h-9 shrink-0 items-center gap-2 rounded-card bg-white px-3 text-caption font-semibold ring-1 ring-hairline ring-inset",
-                    density ? "text-ink" : "text-steel",
-                  )}
-                >
-                  <span aria-hidden="true" className="flex gap-px">
-                    {["#FCE7C4", "#F7C77E", "#F2A541", "#D9822B"].map((c) => (
-                      <span key={c} className="h-3 w-2 first:rounded-l-[2px] last:rounded-r-[2px]" style={{ background: density ? c : "var(--hairline)" }} />
-                    ))}
-                  </span>
-                  Reports per block
-                </button>
-              </div>
+                </span>
+                Density
+              </button>
+              <ToggleGroup
+                type="single"
+                value={view}
+                onValueChange={(v) => v && setView(v as "now" | "after")}
+                aria-label="Map view"
+                className="h-11 gap-0 overflow-hidden rounded-button bg-white ring-1 ring-hairline ring-inset"
+              >
+                {(["now", "after"] as const).map((v) => (
+                  <ToggleGroupItem
+                    key={v}
+                    value={v}
+                    className="h-11 min-w-11 rounded-none px-3 text-caption font-semibold text-steel data-[state=on]:bg-ink data-[state=on]:text-white"
+                  >
+                    {v === "now" ? "Now" : "After plan"}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </div>
             <div className="relative min-h-0 flex-1">
             <ReportMap
@@ -296,7 +289,7 @@ function Console() {
             </div>
           </section>
 
-          <aside aria-label="2027 plan" className="w-[360px] shrink-0 border-l border-hairline bg-card">
+          <aside aria-label="2027 plan" className="w-[300px] shrink-0 border-l border-hairline bg-card xl:w-[340px]">
             <PlanCart
               plan={plan}
               selectedBlockId={pop?.blockId ?? null}

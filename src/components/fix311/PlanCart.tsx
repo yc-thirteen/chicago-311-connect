@@ -38,12 +38,12 @@ export function PlanCart({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
         <div>
-          <h2 className="flex items-center gap-2 text-title-2 text-ink">
+          <h2 className="flex items-center gap-2 text-title-2 whitespace-nowrap text-ink">
             2027 plan <HonestyTag kind="simulated" />
           </h2>
           <p className="text-caption text-steel">{allPublished ? "Published to residents" : plan.publishedAt ? `${unpublished} not published yet` : "Draft"}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onFill} className="gap-1.5">
+        <Button variant="outline" onClick={onFill} className="h-11 shrink-0 gap-1.5 px-3">
           <ListPlus className="size-3.5" aria-hidden="true" />
           Fill by priority
         </Button>
@@ -81,7 +81,7 @@ export function PlanCart({
           <span className="text-title-2 text-ink">{money(total)}</span>
         </div>
         <div className="mt-2.5 flex gap-2">
-          <Button className="flex-1" disabled={unpublished === 0} onClick={onPublish}>
+          <Button className="h-11 flex-1" disabled={unpublished === 0} onClick={onPublish}>
             {allPublished ? (
               <>
                 <CheckCheck aria-hidden="true" /> Plan published
@@ -90,7 +90,7 @@ export function PlanCart({
               "Publish plan"
             )}
           </Button>
-          <Button variant="outline" disabled={plan.items.length === 0} onClick={onClear}>
+          <Button variant="outline" className="h-11" disabled={plan.items.length === 0} onClick={onClear}>
             Clear plan
           </Button>
         </div>
@@ -116,8 +116,8 @@ function PlanRow({ item, selected, onOpen, onRemove, onHover }: { item: PlanItem
       className={cn("flex items-center gap-2.5 px-4 py-2.5", selected && "bg-sky")}
     >
       <img src={`/icons/${block ? topCategory(block) : "pothole"}.png`} alt="" className="size-7 shrink-0" />
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-body-strong text-ink">{block?.label ?? block?.name ?? item.blockId}</span>
+      <button type="button" onClick={onOpen} className="min-h-11 min-w-0 flex-1 text-left">
+        <span className="line-clamp-2 text-body-strong leading-snug text-ink" title={block?.label ?? block?.name ?? item.blockId}>{block?.label ?? block?.name ?? item.blockId}</span>
         <span className="block text-caption text-steel">
           {item.variant === "patch" ? "Patch only, " : ""}
           {item.month}
@@ -125,7 +125,7 @@ function PlanRow({ item, selected, onOpen, onRemove, onHover }: { item: PlanItem
         </span>
       </button>
       <span className="shrink-0 text-body-strong text-ink tabular-nums">{money(item.amount)}</span>
-      <Button variant="ghost" size="icon" className="size-7 shrink-0 text-steel" aria-label={`Remove ${block?.name ?? "block"} from plan`} onClick={onRemove}>
+      <Button variant="ghost" size="icon" className="size-11 shrink-0 text-steel" aria-label={`Remove ${block?.name ?? "block"} from plan`} onClick={onRemove}>
         <X />
       </Button>
     </motion.li>

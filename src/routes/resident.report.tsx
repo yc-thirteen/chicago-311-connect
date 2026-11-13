@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, Mic, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DEMO_POINT } from "@/lib/config";
@@ -268,7 +268,7 @@ function ReportFlow() {
           </Button>
         ) : (
           <Button asChild variant="ghost" size="icon">
-            <Link to="/resident" aria-label="Close">
+            <Link to="/" aria-label="Close">
               <X />
             </Link>
           </Button>
@@ -334,6 +334,13 @@ function ReportFlow() {
                 </li>
               ))}
             </ul>
+            {/* SPEC §4.1: secondary path for when there's no photo (e.g. driving: use Siri). */}
+            <Button asChild variant="ghost" size="lg" className="mt-4">
+              <Link to="/resident/voice">
+                <Mic aria-hidden="true" />
+                No photo? Report by voice
+              </Link>
+            </Button>
           </motion.section>
         ) : null}
 
@@ -430,7 +437,7 @@ function ReportFlow() {
 
             <div className="mt-auto grid gap-2 pt-8">
               <Button asChild size="lg">
-                <Link to="/resident" search={{ r: result.id }}>
+                <Link to="/" search={{ r: result.id }}>
                   See it on the map
                 </Link>
               </Button>

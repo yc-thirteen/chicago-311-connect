@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Loader2, Users, X } from "lucide-react";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,7 @@ function WhyUrgent({ row }: { row: RankedRow }) {
   return (
     <Button
       variant="ghost"
-      size="sm"
-      className="-ml-2 h-6 px-2 text-lake"
+      className="-ml-2.5 h-11 px-2.5 text-caption font-semibold text-lake"
       disabled={state.loading}
       onClick={async () => {
         setState({ loading: true, result: null });
@@ -80,14 +79,20 @@ export function BlockPopover({
   const total = draft?.estimate.total ?? 0;
   const over = !item && total > left;
   const patchFits = !!draft?.patch && draft.patch.cost <= left;
+  // Escape closes the popup (it is a non-modal floating panel over the map).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="relative p-3.5" onMouseEnter={() => onPreview(true)} onMouseLeave={() => onPreview(false)}>
-      <Button variant="ghost" size="icon" className="absolute top-1.5 right-1.5 size-7" aria-label="Close" onClick={onClose}>
+      <Button variant="ghost" size="icon" className="absolute top-0.5 right-0.5 size-11 text-steel" aria-label="Close" onClick={onClose}>
         <X />
       </Button>
 
       {row ? (
-        <div className="mb-2.5 space-y-1 border-b border-hairline pb-2.5 pr-6">
+        <div className="mb-2.5 space-y-1 border-b border-hairline pb-2 pr-9">
           <p className="flex items-center gap-1.5 text-caption font-semibold text-ink">
             <img src={`/icons/${row.report.category}.png`} alt="" className="size-5" />
             <span className="truncate">{row.report.title}</span>
@@ -101,7 +106,7 @@ export function BlockPopover({
         </div>
       ) : null}
 
-      <h3 className="pr-6 text-title-2 text-ink">{block.label ?? block.name}</h3>
+      <h3 className={row ? "text-title-2 text-ink" : "pr-9 text-title-2 text-ink"}>{block.label ?? block.name}</h3>
       <p className="mt-1.5 flex items-center gap-1.5 text-caption text-ink">
         <span className="flex shrink-0 -space-x-1">
           {problems.categories.slice(0, 3).map((c) => (
@@ -152,20 +157,20 @@ export function BlockPopover({
         <div className="mt-3 grid gap-1.5">
           <div className="flex gap-1.5">
             {item ? (
-              <Button className="flex-1" variant="outline" onClick={onRemove}>
+              <Button className="h-11 flex-1" variant="outline" onClick={onRemove}>
                 Remove from plan
               </Button>
             ) : (
-              <Button className="flex-1" disabled={over} onClick={() => onAdd("full")}>
+              <Button className="h-11 flex-1" disabled={over} onClick={() => onAdd("full")}>
                 Add to plan
               </Button>
             )}
-            <Button variant="ghost" onClick={onDetails}>
+            <Button variant="ghost" className="h-11" onClick={onDetails}>
               See details
             </Button>
           </div>
           {over && patchFits && draft.patch ? (
-            <Button variant="outline" onClick={() => onAdd("patch")}>
+            <Button variant="outline" className="h-11" onClick={() => onAdd("patch")}>
               Add patch only, {money(draft.patch.cost)}
             </Button>
           ) : null}

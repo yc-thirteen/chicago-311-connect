@@ -8,7 +8,7 @@
 // plugin stamps a data-tsd-source prop on every JSX element and maplibre rejects it. They are
 // re-added on every `styledata` because react-map-gl re-applies the basemap style (style
 // diffing) and maplibre then drops any layer the style doesn't define.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Map, { AttributionControl, Marker, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
 // maplibre-gl v6 finds its worker by a relative URL, which Vite's dep pre-bundling breaks.
@@ -37,8 +37,16 @@ export type ReportMapProps = {
   interactive?: boolean | undefined;
   /** Extra space for UI drawn over the map (chips, cards, sheets), in px. Added to the 60 px fit padding. */
   padding?: Pad | undefined;
-  /** Hide the corner legend (e.g. the landing preview). */
-  legend?: boolean | undefined;
+  /**
+   * The corner legend: "collapsed" (default, one "i" button), "open", or false to hide it
+   * (the landing preview, or the resident home, which docks the legend in its location chip).
+   * `true` is kept as an alias for "collapsed".
+   */
+  legend?: "collapsed" | "open" | boolean | undefined;
+  /** Fires when the USER pans or zooms (not on programmatic flyTo / fitBounds). */
+  onMoveStart?: (() => void) | undefined;
+  /** Lift the map attribution above bottom UI docked over the map (sheets, buttons), in px. */
+  chromeBottom?: number | undefined;
   // Resident mode
   selectedId?: string | null | undefined;
   onSelect?: ((id: string) => void) | undefined;
@@ -160,13 +168,39 @@ function setData(map: MaplibreMap, id: string, data: FeatureCollection) {
   if (src) src.setData(data);
 }
 
+const POP_GAP = 28; // clears the 44 px marker / block anchor
+const EDGE = 8;
+
+/**
+ * Place the popover above or below its anchor using its MEASURED size: above if it fits, else
+ * below if it fits, else whichever side has more room, then clamp inside the map on all edges.
+ */
+function placePopover(
+  at: { x: number; y: number },
+  size: { w: number; h: number },
+  wrap: HTMLElement | null,
+): React.CSSProperties {
+  const W = wrap?.clientWidth ?? 9999;
+  const H = wrap?.clientHeight ?? 9999;
+  const half = size.w / 2;
+  const left = Math.min(Math.max(at.x, half + EDGE), W - half - EDGE);
+  const roomAbove = at.y - POP_GAP - EDGE;
+  const roomBelow = H - at.y - POP_GAP - EDGE;
+  const above = size.h <= roomAbove || (size.h > roomBelow && roomAbove >= roomBelow);
+  let top = above ? at.y - POP_GAP - size.h : at.y + POP_GAP;
+  top = Math.min(Math.max(top, EDGE), Math.max(EDGE, H - size.h - EDGE));
+  return { left, top, transform: "translateX(-50%)" };
+}
+
 export default function ReportMapInner(props: ReportMapProps) {
   const {
     mode = "resident",
     categories,
     interactive = true,
     padding,
-    legend = true,
+    legend = "collapsed",
+    onMoveStart,
+    chromeBottom = 0,
     selectedId,
     onSelect,
     selectedReportId,
@@ -336,7 +370,8 @@ export default function ReportMapInner(props: ReportMapProps) {
     if (!m) return;
     const opts = {
       center: [m.lng, m.lat] as [number, number],
-      zoom: Math.max(map.getZoom(), 16),
+      // Resident: a gentler zoom keeps neighboring markers clear of the floating controls.
+      zoom: Math.max(map.getZoom(), city ? 16 : 15.25),
       padding: pad,
     };
     if (reduce) map.jumpTo(opts);
@@ -355,6 +390,17 @@ export default function ReportMapInner(props: ReportMapProps) {
 
   // Popover: project its anchor on every camera change.
   const [popPos, setPopPos] = useState<{ x: number; y: number } | null>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [popSize, setPopSize] = useState<{ w: number; h: number }>({ w: 300, h: 0 });
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    if (!el) return;
+    const measure = () => setPopSize({ w: el.offsetWidth, h: el.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [popover, popPos !== null]);
   useEffect(() => {
     const map = ref.current?.getMap();
     if (!map || !loaded || !popover) {
@@ -383,7 +429,11 @@ export default function ReportMapInner(props: ReportMapProps) {
   }) => (e.features?.[0]?.properties?.["id"] as string | undefined) ?? null;
 
   return (
-    <div ref={wrap} className="relative size-full">
+    <div
+      ref={wrap}
+      className="relative size-full [&_.maplibregl-ctrl-bottom-left]:bottom-(--fix311-chrome-bottom) [&_.maplibregl-ctrl-bottom-left]:transition-[bottom] [&_.maplibregl-ctrl-bottom-left]:duration-300"
+      style={{ ["--fix311-chrome-bottom" as string]: `${chromeBottom}px` }}
+    >
       <Map
         ref={ref}
         onLoad={() => setLoaded(true)}
@@ -392,6 +442,10 @@ export default function ReportMapInner(props: ReportMapProps) {
         attributionControl={false}
         interactive={interactive}
         style={{ width: "100%", height: "100%" }}
+        onMoveStart={(e) => {
+          // Only user gestures carry an originalEvent; flyTo / fitBounds don't.
+          if (e.originalEvent) onMoveStart?.();
+        }}
         {...(city && interactive
           ? {
               interactiveLayerIds: ["blocks-fill"],
@@ -464,13 +518,9 @@ export default function ReportMapInner(props: ReportMapProps) {
 
       {popover && popPos ? (
         <div
+          ref={popRef}
           className="pointer-events-auto absolute z-30 w-[300px]"
-          style={{
-            left: Math.min(Math.max(popPos.x, 160), (wrap.current?.clientWidth ?? 9999) - 160),
-            top: popPos.y,
-            transform:
-              popPos.y > 330 ? "translate(-50%, calc(-100% - 28px))" : "translate(-50%, 28px)",
-          }}
+          style={placePopover(popPos, popSize, wrap.current)}
         >
           <div className="rounded-card bg-card shadow-float ring-1 ring-hairline">
             {popover.content}
@@ -480,9 +530,10 @@ export default function ReportMapInner(props: ReportMapProps) {
 
       {legend ? (
         <MapLegend
-          className={
-            city ? "absolute bottom-9 left-3 z-20 w-44" : "absolute top-[60px] right-3 z-20 w-40"
-          }
+          defaultOpen={legend === "open"}
+          opens={city ? "up" : "down"}
+          align={city ? "start" : "end"}
+          className={city ? "absolute bottom-9 left-3 z-20" : "absolute top-3 right-3 z-20"}
         />
       ) : null}
     </div>

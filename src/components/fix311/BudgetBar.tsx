@@ -77,7 +77,7 @@ export function BudgetBar({
   const blocks = (
     <div
       ref={bar}
-      className={cn("flex h-7 w-full gap-0.5 overflow-hidden", compact ? "min-w-0 flex-1" : figure && "mt-3")}
+      className={cn("flex h-11 w-full items-center gap-0.5 overflow-hidden", compact ? "min-w-0 flex-1" : figure && "mt-3")}
       role="img"
       aria-label={`${money(spent)} of ${money(total)} funded across ${projects.length} projects; ${money(remaining)} left`}
     >
@@ -91,13 +91,18 @@ export function BudgetBar({
                 initial={{ width: 0 }}
                 animate={{ width: `${pct}%` }}
                 transition={{ type: "spring", stiffness: 170, damping: 26 }}
-                className="flex h-full shrink-0 items-center overflow-hidden rounded-[4px] bg-flag-blue px-2 text-left text-caption font-semibold whitespace-nowrap text-ink"
-                style={proposed ? { backgroundImage: HATCH } : {}}
+                // 44 px hit area; the visible block stays 28 px (DESIGN: tall segmented bar ≤ 28 px).
+                className="flex h-11 shrink-0 items-center overflow-hidden text-left"
                 aria-label={`${p.name}: ${money(p.amount)}${proposed ? ", proposed" : ""}`}
               >
-                {(pct / 100) * width >= 52 ? (
-                  <span className={cn(proposed && "rounded-[3px] bg-white/90 px-1")}>{money(p.amount)}</span>
-                ) : null}
+                <span
+                  className="flex h-7 w-full items-center overflow-hidden rounded-[4px] bg-flag-blue px-2 text-caption font-semibold whitespace-nowrap text-ink"
+                  style={proposed ? { backgroundImage: HATCH } : {}}
+                >
+                  {(pct / 100) * width >= 52 ? (
+                    <span className={cn(proposed && "rounded-[3px] bg-white/90 px-1")}>{money(p.amount)}</span>
+                  ) : null}
+                </span>
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>
@@ -107,7 +112,7 @@ export function BudgetBar({
           </Tooltip>
         );
       })}
-      <motion.span layout className="h-full min-w-0 flex-1 rounded-[4px] bg-sky" aria-hidden="true" />
+      <motion.span layout className="h-7 min-w-0 flex-1 rounded-[4px] bg-sky" aria-hidden="true" />
     </div>
   );
 

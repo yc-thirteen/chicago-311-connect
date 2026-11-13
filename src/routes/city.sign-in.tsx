@@ -60,7 +60,7 @@ function SignIn() {
           <Field id="password" label="Password" value="demo-password" type="password" />
         </div>
 
-        <Button type="submit" className="mt-6 w-full">
+        <Button type="submit" className="mt-6 h-11 w-full">
           Sign in
         </Button>
       </form>

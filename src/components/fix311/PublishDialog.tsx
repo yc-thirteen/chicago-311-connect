@@ -36,8 +36,8 @@ export function PublishDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Not yet</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Publish plan</AlertDialogAction>
+          <AlertDialogCancel className="h-11">Not yet</AlertDialogCancel>
+          <AlertDialogAction className="h-11" onClick={onConfirm}>Publish plan</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
