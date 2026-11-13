@@ -535,7 +535,7 @@ Alt text on every photo.
 
 ## 12. Edge functions
 
-All functions: CORS enabled, 8 s timeout on the AI call, return a cached fallback on timeout, log to console. Model: Anthropic Claude via `ANTHROPIC_API_KEY` (check docs.claude.com for the current model string; or use Lovable's built-in AI if you prefer zero key setup). Ask the model for JSON only, strip code fences, validate, and fall back if invalid.
+All AI functions are TanStack server functions (`src/server-fns/*.functions.ts`, logic in `src/lib/ai/`). They call Claude through the **Lovable AI gateway** (`https://ai.gateway.lovable.dev/v1/messages`, Anthropic Messages format) with the managed `LOVABLE_API_KEY`, server-side only. Model: `anthropic/claude-haiku-4-5` (`src/lib/ai/models.ts`). 8 s timeout on every AI call, cached fallback on timeout or invalid output, every call logged with its function name (`ai_calls`). Ask for JSON via a JSON schema, validate, and fall back if invalid.
 
 ### 12.1 `analyze-photo`
 Input: `{ image_base64, media_type, lat, lng }`. Server attaches the allowed `request_types` list for the city.
@@ -561,7 +561,7 @@ If `confidence < 0.6` or `is_city_issue = false`, the UI asks the user to pick t
 
 - `severity` (1–5) and `hazard_to` (`cars` | `bikes` | `pedestrians`) feed the priority score (§7.8). This is the only AI read of a report; ranking never calls the model again.
 - A +1 on an existing report makes **no** AI call.
-- Model: the Haiku-tier Claude model (check docs.claude.com for the current model string), with prompt caching on the system prompt + the request-type list.
+- Model: `anthropic/claude-haiku-4-5` through the Lovable AI gateway, with prompt caching on the system prompt + the request-type list (the gateway supports it and reports cache tokens).
 - Every AI call writes a row to `ai_calls` (function name, report id, model, latency, cached or not), so the exact number of AI calls per report can be stated.
 
 ### 12.2 `parse-voice`
@@ -637,5 +637,5 @@ Input `{ report_id }` → one plain-language sentence explaining why the report 
 3. `git clone`, `npm install`, add `CLAUDE.md` at root and this file at `docs/SPEC.md`, commit, push.
 4. Run Claude Code locally: "Read CLAUDE.md and docs/SPEC.md. Do P0 step N." Work one P-step per session; `npm run build` before each push.
 5. Push to `main`. Check the Lovable preview updates. Use Lovable chat only for small visual tweaks, and `git pull` before the next Claude Code session.
-6. Set secrets (ANTHROPIC_API_KEY, SHORTCUT_TOKEN) in Lovable Cloud. Deploy edge functions from Lovable.
+6. `LOVABLE_API_KEY` is a managed Lovable secret (AI gateway). Set `SHORTCUT_TOKEN` in Lovable Cloud for the Siri endpoint.
 7. Publish from Lovable and demo the published URL. Keep a screen recording as a backup in case venue Wi-Fi fails.

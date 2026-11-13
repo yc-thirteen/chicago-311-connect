@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAnalyzePhoto, cachedIntake } from "./analyze-photo.server";
 import { runPriorityBrief } from "./priority-brief.server";
 import { fallbackBrief } from "./brief";
@@ -27,6 +27,15 @@ function mockAnthropic(body: unknown, status = 200) {
   return fetchMock;
 }
 
+// Never make real network calls from tests: blank the gateway key (a sandbox may have one set)
+// and block fetch unless a test mocks it.
+beforeEach(() => {
+  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    throw new Error("Unmocked fetch in test");
+  }));
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -34,7 +43,7 @@ afterEach(() => {
 
 describe("analyze-photo", () => {
   it("falls back to the cached tile result with no API key, making no request", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("LOVABLE_API_KEY", "");
     const fetchMock = mockAnthropic({});
     const res = await runAnalyzePhoto({ ...photo, hint_category: "streetlight" });
     expect(res.source).toBe("cached_fallback");
@@ -44,7 +53,7 @@ describe("analyze-photo", () => {
   });
 
   it("sends a cached system block + structured output schema to Haiku and parses the result", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
     const fetchMock = mockAnthropic({
       content: [{ type: "text", text: "```json\n" + JSON.stringify(okIntake) + "\n```" }],
       stop_reason: "end_turn",
@@ -56,19 +65,20 @@ describe("analyze-photo", () => {
     expect(res.result.hazard_to).toBe("bikes");
     expect(res.call).toMatchObject({ fn: "analyze-photo", model: INTAKE_MODEL, ok: true, cache_read_input_tokens: 1400 });
 
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://ai.gateway.lovable.dev/v1/messages");
     const sent = JSON.parse(String(init.body));
-    expect(sent.model).toBe("claude-haiku-5-5");
+    expect(sent.model).toBe(INTAKE_MODEL);
     expect(sent.system).toHaveLength(2);
     expect(sent.system[1].cache_control).toEqual({ type: "ephemeral" });
     expect(sent.system[1].text).toContain("Pothole in Street Complaint");
     expect(sent.output_config.format.type).toBe("json_schema");
     expect(sent).not.toHaveProperty("temperature");
-    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("test-key");
+    expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer test-key");
   });
 
   it("rejects an invented sr_type and falls back", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
     mockAnthropic({ content: [{ type: "text", text: JSON.stringify({ ...okIntake, sr_type: "Road Crater Emergency" }) }], stop_reason: "end_turn", usage: {} });
     const res = await runAnalyzePhoto({ ...photo, hint_category: "pothole" });
     expect(res.source).toBe("cached_fallback");
@@ -78,7 +88,7 @@ describe("analyze-photo", () => {
 
   it("times out at 8 s and falls back", async () => {
     vi.useFakeTimers();
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -121,7 +131,7 @@ describe("priority-brief", () => {
   };
 
   it("returns one AI sentence", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
     mockAnthropic({
       content: [{ type: "text", text: JSON.stringify({ sentence: "The City marked this pothole fixed, but three neighbors sent photos showing it is still there after 23 days." }) }],
       stop_reason: "end_turn",
@@ -134,7 +144,7 @@ describe("priority-brief", () => {
   });
 
   it("falls back to a sentence built from the formula's own reasons", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("LOVABLE_API_KEY", "");
     const res = await runPriorityBrief(input);
     expect(res.source).toBe("fallback");
     expect(res.sentence).toBe(

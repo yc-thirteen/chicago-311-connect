@@ -8,9 +8,9 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 - Pages render on the server first. Every browser API and browser-only library runs client-side only: maplibre-gl, `navigator.geolocation`, `SpeechRecognition`/`webkitSpeechRecognition`, `speechSynthesis`, camera/file capture, `window`, `localStorage`, `matchMedia`. Touch them only inside `useEffect`, event handlers, or a client-only wrapper, never at module top level or during render.
 - Design rules live in `docs/DESIGN.md`. Read it before any UI work.
 - Backend is Lovable Cloud (Supabase). Client lives in `src/integrations/supabase/`. Do not create a second client.
-- Server code: undecided between TanStack server functions and Supabase edge functions; confirm with the team before building AI features.
+- Server code: TanStack server functions (`createServerFn`, files in `src/server-fns/`), not Supabase edge functions. The template expects them and they run on the same Worker as the app.
 - Schema changes: do not edit `supabase/migrations/` or `drizzle/` (Lovable manages them, see AGENTS.md). Write the SQL to `docs/sql/NNN_name.sql` (e.g. `001_reports.sql`) and ask the user to paste it into Lovable chat to apply.
-- Secrets (ANTHROPIC_API_KEY, SHORTCUT_TOKEN) are set in Lovable Cloud settings. Never hardcode keys or commit `.env` changes containing secrets.
+- AI calls go through the Lovable AI gateway (`LOVABLE_API_KEY`, managed by Lovable, server-side only) from TanStack server functions in `src/server-fns/`; see `src/lib/ai/`. `SHORTCUT_TOKEN` is set in Lovable Cloud settings. Never hardcode keys or commit `.env` changes containing secrets.
 - The package manager is bun (`bun.lock`; `npx bun@1 add <pkg>` works without a global install). Commit `bun.lock` together with any `package.json` change. Do not create a `package-lock.json`.
 - Deps allowed: `motion` (import from `motion/react`), `@number-flow/react`, `maplibre-gl`, `react-map-gl` (`react-map-gl/maplibre` entry), `@fontsource-variable/public-sans`, `recharts`, `date-fns`, and `react-leaflet` + `leaflet` only as a map fallback. Ask before adding anything else.
 
