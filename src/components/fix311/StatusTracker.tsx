@@ -21,6 +21,8 @@ export function StatusTracker({
 }: {
   step: 0 | 1 | 2 | 3;
   disputed?: boolean;
+  /** Hazards (ice, snow, flooding): Reported → Neighbors confirm → Cleared. Implemented by Subagent A. */
+  hazard?: boolean | undefined;
   dates?: (string | undefined)[];
   className?: string;
 }) {
