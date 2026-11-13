@@ -84,8 +84,9 @@ Visual rules:
 ## 3. Routes and the resident home
 
 ```
-/                     Resident home: the map + "Report a problem" (the app opens here)
-/resident             Alias of the resident home (same shell, same home)
+/                     About: overview of the product (hero, how it works, features, AI, financial model,
+                      competitors, team, next steps). Site nav: About / Residents / Ward Offices
+/resident             Resident home: the map + "Report a problem" (the PWA and the QR open here)
 /resident/report      3-step report flow (§4)
 /resident/voice       Hands-free report (§5)
 /resident/r/:id       Report tracker + verify (§4.4)
@@ -93,10 +94,9 @@ Visual rules:
 /city                 Ward console (§7), behind /city/sign-in
 /city/work-orders     Work orders + 2027 schedule
 /city/savings         Savings + AI accuracy (§7.5–7.6)
-/about                Short explainer (optional; keep the existing Pitch content here)
 ```
 
-**`/` IS the resident app.** There is no split landing page and no "I live in Chicago" door. Opening the site lands on the resident home (the map and the Report button). `/resident` renders the same home in the same shell, so old links and the QR keep working.
+**One website, three sections (Nov 13 update; replaces "`/` is the resident app").** A top nav (About / Residents / Ward Offices) appears on About, around the phone frame on desktop, and on the ward sign-in page. Inside the resident app on a phone and inside the signed-in console, each uses its own header instead. The About hero headline: "Report a street problem in one photo. Follow it with your neighbors until it's fixed." The QR encodes `PUBLIC_APP_URL + "/resident"` (`src/lib/config.ts`).
 
 **Two separate platforms.** The resident app and the ward console are separate products from the same city, not two modes of one app:
 - Resident: **"Fix311"**. Light, photo-led, mobile-first.
@@ -112,7 +112,7 @@ Visual rules:
     - A compact ImpactFlow: one report → neighbors join → ward acts → fixed together (plays once per session).
     - The QR code ("Open on your phone").
     - A quiet caption: "Driving? Say 'Hey Siri, report a road hazard'. Never tap your phone while driving."
-    - Bottom right of the page: the "Ward office? Sign in" text link.
+    - The site nav above the frame (About / Residents / Ward Offices) replaces the old "Ward office? Sign in" link.
 - **Inside the app**, the home screen shows exactly one line above the map: the Chicago star and "Snap a street problem. We'll file it with 311." Nothing else sits above the map. The report flow and the tracker draw their own top bars.
 - **Ward console = desktop website.** Full width, 1440×900 primary, usable at 1024. Below 1024 px a slim notice bar reads "The ward console is built for desktop", and the content stays readable (horizontal scroll is allowed; nothing breaks).
 - No budget numbers or dollar figures anywhere outside `/city`.

@@ -24,8 +24,12 @@ Read `docs/SPEC.md` before any task. Build in the priority order in SPEC §14.
 - Locale: force "en-US" for every number and date format (`toLocaleString("en-US")`, `Intl.NumberFormat("en-US")`, NumberFlow `locales="en-US"`, date-fns `en-US`). Never rely on the browser's default locale.
 - The ward number is one config value, `WARD` in `src/lib/config.ts`. Never hardcode a ward elsewhere.
 - Two separate platforms, not two modes of one app: the resident app is "Fix311" (light, mobile-first) and `/city/*` is "Fix311 for Ward Offices" (light, desktop console with an ink navy header only, behind `/city/sign-in`). Separate layouts, headers and navigation. No dark themes.
-- `/` IS the resident home (map + "Report a problem"); `/resident` is an alias. There is no landing split. Both render inside `ResidentShell` (`src/components/fix311/ResidentShell.tsx`).
-- No ward link on phones (ward staff use a PC). On desktop the only entry is the small "Ward office? Sign in" text link → `/city/sign-in`. No in-app role toggle; the demo uses two browser tabs.
+- One website with a top nav (`src/components/site/SiteNav.tsx`): About / Residents / Ward Offices.
+  - `/` = About (overview page, `src/components/about/`, content in `src/content/about.ts` with sources).
+  - `/resident` = the resident app inside `ResidentShell` (`src/components/fix311/ResidentShell.tsx`): full screen on phones with its own header, phone frame + site nav on desktop.
+  - `/city` = the ward console behind the simulated `/city/sign-in` (the sign-in page shows the site nav; the signed-in console uses its own ink header).
+- Inside the resident app on a phone there is no site nav and no ward link. No in-app role toggle; the demo uses two browser tabs.
+- Database features waiting on SQL use mock data behind `DB_FEATURES` in `src/lib/config.ts` ("auto" falls back to mock when the table is missing).
 - Declutter: at most 3 floating elements over any map; everything floating can be collapsed or dismissed (SPEC §6.2).
 - Budget figures (menu budget, estimates, any dollars) appear only inside `/city`. Resident screens never show dollar amounts; residents see status only ("Your ward scheduled this repair for May 2027.").
 - Visual over text: max 2 lines of body copy per card. Numbers become charts or big figures.
