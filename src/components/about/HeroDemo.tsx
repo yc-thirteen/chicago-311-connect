@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The hero phone plays a walkthrough of the real resident app: 8 screens captured at 2x
- * (780×1688 WebP, public/about/demo/), grouped into 7 captioned steps, about 20 s per loop.
+ * (780×1688 WebP, public/about/demo/), grouped into 7 captioned steps, about 11 s per loop.
  * This is the hero's one orchestrated motion moment.
  */
 type Tap = { x: number; y: number };
@@ -33,14 +33,14 @@ const DEMO_STEPS = [
 
 const D = "/about/demo/";
 const DEMO_FRAMES: DemoFrame[] = [
-  { src: `${D}01-home.webp`, step: 0, ms: 3000, tap: { x: 0.5, y: 0.879 }, enter: "fade" },
-  { src: `${D}02-snap.webp`, step: 1, ms: 2800, tap: { x: 0.185, y: 0.645 }, enter: "push" },
-  { src: `${D}03-ai-a.webp`, step: 2, ms: 1100, enter: "push" },
-  { src: `${D}04-ai-b.webp`, step: 2, ms: 1100, enter: "fade" },
-  { src: `${D}05-filled.webp`, step: 3, ms: 2700, tap: { x: 0.5, y: 0.948 }, enter: "fade" },
-  { src: `${D}06-sent.webp`, step: 4, ms: 2600, tap: { x: 0.5, y: 0.863 }, enter: "push" },
-  { src: `${D}07-thread.webp`, step: 5, ms: 3400, enter: "push" },
-  { src: `${D}08-verify.webp`, step: 6, ms: 3000, enter: "fade" },
+  { src: `${D}01-home.webp`, step: 0, ms: 1700, tap: { x: 0.5, y: 0.879 }, enter: "fade" },
+  { src: `${D}02-snap.webp`, step: 1, ms: 1500, tap: { x: 0.185, y: 0.645 }, enter: "push" },
+  { src: `${D}03-ai-a.webp`, step: 2, ms: 600, enter: "push" },
+  { src: `${D}04-ai-b.webp`, step: 2, ms: 600, enter: "fade" },
+  { src: `${D}05-filled.webp`, step: 3, ms: 1500, tap: { x: 0.5, y: 0.948 }, enter: "fade" },
+  { src: `${D}06-sent.webp`, step: 4, ms: 1400, tap: { x: 0.5, y: 0.863 }, enter: "push" },
+  { src: `${D}07-thread.webp`, step: 5, ms: 1900, enter: "push" },
+  { src: `${D}08-verify.webp`, step: 6, ms: 1700, enter: "fade" },
 ];
 
 const DEMO_ALT =
@@ -307,7 +307,7 @@ export function HeroDemo({
                   }
                   transition={
                     l.shown && !reduced
-                      ? { duration: frames[l.idx]!.enter === "push" ? 0.45 : 0.35, ease: EASE }
+                      ? { duration: frames[l.idx]!.enter === "push" ? 0.3 : 0.25, ease: EASE }
                       : { duration: 0 }
                   }
                   onLoad={(e) => reveal(which as 0 | 1, e.currentTarget)}
@@ -323,7 +323,7 @@ export function HeroDemo({
                 <TapDot
                   key={`tap-${cur}`}
                   tap={frame.tap}
-                  delay={Math.max(0, frame.ms - 900) / 1000}
+                  delay={Math.max(0, frame.ms - 700) / 1000}
                 />
               ) : null}
             </AnimatePresence>
@@ -379,13 +379,13 @@ function TapDot({ tap, delay }: { tap: Tap; delay: number }) {
       initial={{ opacity: 0, scale: 0.6 }}
       animate={{ opacity: [0, 1, 1, 1], scale: [0.6, 1, 0.82, 1] }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
-      transition={{ delay, duration: 0.75, times: [0, 0.35, 0.6, 1], ease: "easeOut" }}
+      transition={{ delay, duration: 0.55, times: [0, 0.35, 0.6, 1], ease: "easeOut" }}
     >
       <motion.span
         className="absolute inset-0 rounded-full ring-2 ring-white"
         initial={{ opacity: 0, scale: 1 }}
         animate={{ opacity: [0, 0.8, 0], scale: [1, 1, 2] }}
-        transition={{ delay: delay + 0.45, duration: 0.55, times: [0, 0.05, 1], ease: "easeOut" }}
+        transition={{ delay: delay + 0.3, duration: 0.4, times: [0, 0.05, 1], ease: "easeOut" }}
       />
     </motion.span>
   );
