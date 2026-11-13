@@ -64,6 +64,20 @@
       "when": 1794598000470,
       "tag": "0008_008_verify_no_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794598013484,
+      "tag": "0009_010_city_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794598019607,
+      "tag": "0010_012_new_blocks",
+      "breakpoints": true
     }
   ]
 }

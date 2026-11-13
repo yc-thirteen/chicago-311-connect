@@ -143,6 +143,39 @@ export type Database = {
         }
         Relationships: []
       }
+      city_reports: {
+        Row: {
+          city_id: string
+          created_at: string
+          is_demo: boolean
+          model: string | null
+          overview: string
+          recommendations: Json
+          stats_hash: string
+          year: number
+        }
+        Insert: {
+          city_id?: string
+          created_at?: string
+          is_demo?: boolean
+          model?: string | null
+          overview: string
+          recommendations: Json
+          stats_hash: string
+          year: number
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          is_demo?: boolean
+          model?: string | null
+          overview?: string
+          recommendations?: Json
+          stats_hash?: string
+          year?: number
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           ai_label: string | null
