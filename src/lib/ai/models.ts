@@ -7,8 +7,7 @@ export const INTAKE_MODEL = "anthropic/claude-haiku-4-5";
 export const BRIEF_MODEL = "anthropic/claude-haiku-4-5";
 /**
  * Draft work orders (treatment + quantities from up to 6 photos and the block's notes). Sonnet 5 is
- * the Sonnet the gateway offers; the slug follows the verified "anthropic/<model id>" pattern but
- * has not been called live from this repo yet.
+ * the Sonnet offered and verified through the built-in connector.
  */
 export const DRAFT_MODEL = "anthropic/claude-sonnet-5";
 /**
@@ -30,13 +29,13 @@ export const DUPLICATE_MODEL = JEV_MODEL;
 export const AI_TIMEOUT_MS = 8_000;
 /**
  * Draft work orders are precomputed (first console load, or when a block's reports change), never
- * on a click, so they get a longer budget. Clicking a block always reads the saved draft.
+ * on a click. They share the 8-second budget; clicking a block reads the saved draft.
  */
 export const DRAFT_TIMEOUT_MS = AI_TIMEOUT_MS;
 
 /**
  * City Report yearly summary (Government Console → City Report). Same Sonnet as the drafts; written
- * once per year on a staff click, saved, and reused, so it shares the drafts' 30 s budget.
+ * once per year on a staff click, saved, and reused, so it shares the 8-second budget.
  */
 export const CITY_REPORT_MODEL = DRAFT_MODEL;
 
