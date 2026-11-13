@@ -67,11 +67,11 @@ export function useAiCalls(): LocalAiCall[] {
   );
 }
 
-/** Per-report counts from the shared ai_calls table (empty if 002_priority.sql isn't applied yet). */
+/** Per-report counts from the ai_call_stats view (raw ai_calls rows are server-only) (empty if 002_priority.sql isn't applied yet). */
 export async function fetchAiCallCountsFromDb(): Promise<AiCallCounts> {
   try {
     const { supabase } = await import("@/integrations/supabase/client");
-    const table = supabase.from("ai_calls" as never) as unknown as {
+    const table = supabase.from("ai_call_stats" as never) as unknown as {
       select: (cols: string) => Promise<{ data: { report_id: string | null; fn: AiFunctionName; ok: boolean; ms: number }[] | null; error: unknown }>;
     };
     const { data, error } = await table.select("report_id, fn, ok, ms");
