@@ -39,7 +39,7 @@ export function StatFigure({
         <HonestyTag kind={tag} />
       </figcaption>
       <p className="mt-1 text-data-xl text-ink">
-        <NumberFlow value={value} {...(format ? { format } : {})} {...(suffix ? { suffix } : {})} />
+        <NumberFlow value={value} locales="en-US" {...(format ? { format } : {})} {...(suffix ? { suffix } : {})} />
       </p>
       <dl className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1.5">
         {rows.map((r) => (
@@ -49,7 +49,7 @@ export function StatFigure({
               <span className={cn("block h-full rounded-full", r.bar)} style={{ width: `${(r.v / max) * 100}%` }} />
             </dd>
             <dd className="text-right text-caption font-semibold text-ink">
-              {r.v.toLocaleString()} {unit}
+              {r.v.toLocaleString("en-US")} {unit}
             </dd>
           </div>
         ))}

@@ -1,4 +1,4 @@
-import { CheckCheck, Flag, Landmark, Users, Wrench, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, Flag, Landmark, Users, Wrench, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NEIGHBORS } from "@/lib/demo-content";
 import { Button } from "@/components/ui/button";
@@ -27,18 +27,36 @@ function Step({ icon, node, last, children }: { icon: LucideIcon; node: string; 
   );
 }
 
+export type TimelineScheduled = { month: string; treatment: string; daysOnSite: number };
+
 /**
- * One report's story, told the same way in both apps: resident report → neighbors joined →
- * city reply → repair scheduled → verify. Residents act on the last step; staff reply.
+ * The hero report's story, told the same way in both apps (S Woodlawn Ave & E 58th St):
+ * reported → neighbors joined → ward reply → City marked it complete → neighbors dispute it →
+ * (once funded) the ward's scheduled reply and the repair → neighbors confirm.
+ * Residents read it; staff reply from the console. No dollar amounts: residents see status only.
  */
-export function ActivityTimeline({ audience, className }: { audience: Audience; className?: string | undefined }) {
+export function ActivityTimeline({
+  audience,
+  showTitle = true,
+  scheduled,
+  className,
+}: {
+  audience: Audience;
+  /** Hide the card title when the page already names the report. */
+  showTitle?: boolean | undefined;
+  /** Set when the ward has funded this block: adds the scheduled reply and repair step. */
+  scheduled?: TimelineScheduled | undefined;
+  className?: string | undefined;
+}) {
   const maya = NEIGHBORS[0]!;
   return (
     <div className={className}>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <h3 className="text-title-2 text-balance text-ink">Pothole on S Woodlawn Ave</h3>
-        <HonestyTag kind="simulated" />
-      </div>
+      {showTitle ? (
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h3 className="text-title-2 text-balance text-ink">Pothole on S Woodlawn Ave</h3>
+          <HonestyTag kind="simulated" />
+        </div>
+      ) : null}
       <ol>
         <Step icon={Flag} node="bg-flag-red text-white">
           <div className="flex items-start gap-3">
@@ -47,7 +65,7 @@ export function ActivityTimeline({ audience, className }: { audience: Audience; 
                 <Avatar person={maya} size={22} />
                 Maya R. reported it
               </p>
-              <p className="text-caption text-steel">Tue, Nov 3, 7:42 am</p>
+              <p className="text-caption text-steel">Tue, Oct 20, 7:42 am</p>
             </div>
             <DemoPhoto photo="potholeBefore" showLabel={false} className="size-14 shrink-0 rounded-tile" />
           </div>
@@ -55,11 +73,11 @@ export function ActivityTimeline({ audience, className }: { audience: Audience; 
 
         <Step icon={Users} node="bg-marigold text-ink">
           <p className="text-body-strong text-ink">7 neighbors joined</p>
-          <p className="text-caption text-steel">Nov 3 to Nov 10</p>
+          <p className="text-caption text-steel">Oct 20 to Oct 30</p>
           <div className="mt-2 flex items-center gap-3">
             <NeighborStack people={NEIGHBORS.slice(1, 5)} total={7} size={28} sentence={false} />
             <div className="flex gap-1">
-              {(["neighbor1", "neighbor2", "neighbor3"] as const).map((k) => (
+              {(["neighbor1", "neighbor3"] as const).map((k) => (
                 <DemoPhoto key={k} photo={k} showLabel={false} className="size-10 rounded-input" />
               ))}
             </div>
@@ -67,36 +85,62 @@ export function ActivityTimeline({ audience, className }: { audience: Audience; 
         </Step>
 
         <Step icon={Landmark} node="bg-lake text-white">
-          <CityReply
-            time="Wed, Nov 11"
-            message="Thanks, everyone. CDOT has this on the patch list. We're also pricing a full resurfacing for this block."
-          />
+          <CityReply time="Mon, Oct 26" message="Thanks, everyone. CDOT has this on the patch list." />
         </Step>
 
-        <Step icon={Wrench} node="bg-ink text-white">
-          <p className="text-body-strong text-ink">Repair scheduled</p>
-          <p className="text-caption text-steel">CDOT patch crew, Mon, Nov 16</p>
+        <Step icon={Check} node="bg-flag-blue text-ink">
+          <p className="text-body-strong text-ink">City marked it complete</p>
+          <p className="text-caption text-steel">Mon, Nov 2</p>
         </Step>
+
+        <Step icon={AlertTriangle} node="bg-flag-red text-white">
+          <p className="text-body-strong text-ink">3 neighbors sent "still broken" photos</p>
+          <p className="text-caption text-steel">Nov 3 to Nov 9</p>
+          <div className="mt-2 flex gap-1">
+            {(["neighbor2", "neighbor1"] as const).map((k) => (
+              <DemoPhoto key={k} photo={k} showLabel={false} className="size-10 rounded-input" />
+            ))}
+          </div>
+        </Step>
+
+        {scheduled ? (
+          <>
+            <Step icon={Landmark} node="bg-lake text-white">
+              <CityReply
+                time="Today"
+                message={`We funded a full fix for this block. The crew is scheduled for ${scheduled.month}. Thanks for the photos.`}
+              />
+            </Step>
+            <Step icon={Wrench} node="bg-ink text-white">
+              <p className="text-body-strong text-ink">{scheduled.treatment} scheduled</p>
+              <p className="text-caption text-steel">
+                {scheduled.month}, {scheduled.daysOnSite} {scheduled.daysOnSite === 1 ? "day" : "days"} on site
+              </p>
+            </Step>
+          </>
+        ) : null}
 
         <Step icon={CheckCheck} node="bg-white text-steel ring-2 ring-hairline ring-inset" last>
           {audience === "resident" ? (
-            <>
-              <p className="text-body-strong text-ink">Is it fixed?</p>
-              <p className="text-caption text-steel">Add a photo after Nov 16</p>
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
-                <Button variant="outline">It's fixed</Button>
-                <Button variant="outline" className="text-flag-red">
-                  Still broken
-                </Button>
-              </div>
-            </>
+            scheduled ? (
+              <>
+                <p className="text-body-strong text-ink">Neighbors confirm the fix</p>
+                <p className="text-caption text-steel">We'll ask you for a photo after {scheduled.month}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-body-strong text-ink">Waiting on the ward office</p>
+                <p className="text-caption text-steel">8 neighbors asked for a lasting fix</p>
+              </>
+            )
           ) : (
             <>
-              <p className="text-body-strong text-ink">Waiting on neighbors</p>
-              <p className="text-caption text-steel">8 neighbors get a photo check on Nov 16</p>
+              <p className="text-body-strong text-ink">{scheduled ? "Neighbors confirm the fix" : "Waiting on the ward office"}</p>
+              <p className="text-caption text-steel">
+                {scheduled ? `8 neighbors get a photo check after ${scheduled.month}` : "8 neighbors asked for a lasting fix"}
+              </p>
               <div className="mt-2.5 flex gap-2">
                 <Button>Reply to 8 neighbors</Button>
-                <Button variant="outline">Reschedule</Button>
               </div>
             </>
           )}

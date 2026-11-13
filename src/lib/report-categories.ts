@@ -43,7 +43,8 @@ function fields(
 }
 
 export const REPORT_CATEGORIES: ReportCategory[] = [
-  { key: "pothole", label: "Pothole", photo: "tilePothole", title: "Pothole in curb lane", fields: POTHOLE_FIELDS, duplicates: 4 },
+  // The hero report (m1, S Woodlawn Ave & E 58th St) already has 8 neighbors on it.
+  { key: "pothole", label: "Pothole", photo: "tilePothole", title: "Pothole in curb lane", fields: POTHOLE_FIELDS, duplicates: 8 },
   {
     key: "streetlight",
     label: "Streetlight out",

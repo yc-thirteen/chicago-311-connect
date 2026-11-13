@@ -86,7 +86,7 @@ export function NeighborStack({
       </div>
       {sentence ? (
         <p className="text-body-strong leading-tight text-balance text-ink">
-          <NumberFlow value={count} /> neighbors are on this with you
+          <NumberFlow value={count} locales="en-US" /> neighbors are on this with you
         </p>
       ) : null}
     </div>

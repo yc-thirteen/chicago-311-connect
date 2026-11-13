@@ -107,7 +107,7 @@ function Home() {
   };
 
   return (
-    <main className="flex flex-1 flex-col pb-28">
+    <main className="flex flex-1 flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
       <div className="relative h-[52dvh] min-h-[340px] w-full">
         <ReportMap className="size-full" markers={markers} selectedId={selected} onSelect={select} />
         <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-chip bg-white px-3 py-1.5 text-caption font-semibold text-ink shadow-float">

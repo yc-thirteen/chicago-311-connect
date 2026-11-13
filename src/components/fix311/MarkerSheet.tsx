@@ -1,6 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { NEIGHBORS, YOU, type DemoMarker, type ReportStatus } from "@/lib/demo-content";
+import { scheduledBlockFor, useWardPlan } from "@/lib/ward-plan";
 import { DemoPhoto } from "./DemoPhoto";
 import { NeighborStack } from "./NeighborStack";
 import { StatusTracker } from "./StatusTracker";
@@ -29,6 +31,7 @@ export function MarkerSheet({
   onJoin: () => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const plan = useWardPlan();
   const open = !!marker;
   const m = marker;
   // `neighbors` already includes you when you've joined (the home screen merges your +1 in).
@@ -57,6 +60,15 @@ export function MarkerSheet({
               </div>
             </div>
 
+            {(() => {
+              const b = m ? scheduledBlockFor(plan, m.id) : undefined;
+              return b ? (
+                <p className="mt-4 rounded-card bg-sky px-3.5 py-2.5 text-body-strong text-ink">
+                  Your ward scheduled this repair for {b.draft.month}
+                </p>
+              ) : null;
+            })()}
+
             {count > 0 ? (
               <div className="mt-5 flex items-center gap-3 rounded-card bg-marigold-tint p-3.5">
                 <NeighborStack people={people} total={count} size={30} sentence={false} />
@@ -68,7 +80,7 @@ export function MarkerSheet({
 
             <StatusTracker step={STEP[m.status]} disputed={m.status === "disputed"} className="mt-5" />
 
-            <div className="mt-6">
+            <div className="mt-6 grid gap-2">
               {canJoin ? (
                 <Button size="lg" onClick={onJoin}>
                   Add my +1
@@ -78,6 +90,11 @@ export function MarkerSheet({
                   {mine || joined ? "You're on this one" : "Close"}
                 </Button>
               )}
+              <Button asChild size="lg" variant="ghost">
+                <Link to="/resident/r/$id" params={{ id: m.id }}>
+                  See the full report
+                </Link>
+              </Button>
             </div>
           </div>
         ) : null}
