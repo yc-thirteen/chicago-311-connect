@@ -371,3 +371,15 @@ describe('demo verification photos', () => {
     expect(result.ai?.source).toBe('cached');
   });
 });
+
+it('repair estimate timeout preserves the fallback without saving failed output', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    vi.stubGlobal('fetch', vi.fn((url: string) => String(url).includes('ai.gateway.lovable.dev') ? new Promise(() => {}) : Promise.resolve(new Response('missing', { status: 404 }))));
+    const pending = runDraftWorkOrder({ block_id: 'b-woodlawn-5800' }, { origins: [], rows: [], workOrders: new Map() });
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.source).toBe('fallback'); expect(result.fallback_reason).toBe('timeout'); expect(result.call?.ms).toBe(8000); expect(writes).toHaveLength(0);
+  } finally { vi.useRealTimers(); }
+});
