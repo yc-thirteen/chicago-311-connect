@@ -42,7 +42,7 @@ function Layout() {
       {/* Before sign-in the page is part of the website (site nav); after, the console's own ink header. */}
       {onSignIn ? <SiteNav className="sticky top-0 border-b border-hairline" /> : (
       <header className="on-ink sticky top-0 z-40 bg-ink text-white">
-        <div className="flex h-14 items-center gap-8 px-5">
+        <div className="flex h-14 items-center gap-4 px-5 xl:gap-8">
           {onSignIn ? (
             <Brand />
           ) : (
@@ -54,13 +54,13 @@ function Layout() {
                 <Link
                   to="/city"
                   activeOptions={{ exact: true }}
-                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
+                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong whitespace-nowrap text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
                 >
                   Map
                 </Link>
                 <Link
                   to="/city/report"
-                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
+                  className="flex min-w-11 items-center justify-center border-b-2 border-transparent px-2 text-body-strong whitespace-nowrap text-white/70 hover:text-white data-[status=active]:border-flag-blue data-[status=active]:text-white"
                 >
                   City Report
                 </Link>
@@ -68,6 +68,15 @@ function Layout() {
               {session === "signed-in" ? <CitySwitcher /> : null}
               {session === "signed-in" ? (
                 <div className="ml-auto flex items-center gap-2">
+                  {/* Back to the rest of the site (the console keeps its own header, not the site nav). */}
+                  <nav aria-label="Site" className="flex items-center xl:mr-2">
+                    <Link to="/" className="inline-flex h-11 items-center rounded-button px-2 text-body whitespace-nowrap text-white/80 hover:bg-ink-2 hover:text-white">
+                      About
+                    </Link>
+                    <Link to="/resident" className="inline-flex h-11 items-center rounded-button px-2 text-body whitespace-nowrap text-white/80 hover:bg-ink-2 hover:text-white">
+                      Residents
+                    </Link>
+                  </nav>
                   <span className="inline-flex h-8 items-center gap-2 rounded-button bg-ink-2 px-3 text-body-strong whitespace-nowrap">
                     <span aria-hidden="true" className="size-2 rounded-full bg-flag-blue" />
                     City of Chicago<span className="hidden xl:inline"> · Department staff</span>
@@ -78,7 +87,7 @@ function Layout() {
                       signOut();
                       void navigate({ to: "/city/sign-in" });
                     }}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-button px-3 text-body text-white/80 hover:bg-ink-2 hover:text-white"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-button px-3 text-body whitespace-nowrap text-white/80 hover:bg-ink-2 hover:text-white"
                   >
                     <LogOut className="size-4" aria-hidden="true" />
                     Sign out

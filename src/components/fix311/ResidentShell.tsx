@@ -132,7 +132,9 @@ export function ResidentShell({ children }: { children: ReactNode }) {
     <PhoneFrameContext.Provider value={frame}>
       <div className="theme-resident relative min-h-dvh [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:items-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:justify-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:gap-20 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overflow-hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:px-10 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:pt-[76px] [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:pb-5">
         {/* Desktop: the site nav sits above the frame. Phones get the app full-screen with its own header. */}
-        <SiteNav className={`absolute inset-x-0 top-0 hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block`} />
+        {/* Site nav on every screen 640 px and wider: in flow (sticky) without the frame, e.g. the Lovable
+            preview pane or a short laptop window; pinned above the frame on desktop. Phones keep the app's own header. */}
+        <SiteNav className="sticky top-0 hidden border-b border-hairline sm:block [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:absolute [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:inset-x-0 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:border-b-0" />
         {/* Desktop backdrop: the two light-blue stripes of the Chicago flag, the phone sits across them like the stars. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block">
           <span className="absolute inset-x-0 top-[22%] h-[13%] bg-sky" />
@@ -156,7 +158,7 @@ export function ResidentShell({ children }: { children: ReactNode }) {
               <div className="[@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:h-full [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex-col">
                 <StatusBar />
                 <div ref={scrollRef} className="[@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-0 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex-1 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overflow-y-auto [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overscroll-contain">
-                  <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-background [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full">
+                  <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-background sm:min-h-[calc(100dvh-3.5rem)] [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full!">
                     {home ? (
                       <div className="flex min-h-12 shrink-0 items-center gap-1.5 px-4 pt-[env(safe-area-inset-top)]">
                         <Link to="/resident" aria-label="Fix311 home" className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full">
