@@ -6,15 +6,14 @@ import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DemoPhotoKey } from "@/lib/demo-content";
 import { CALIBRATION, CONTINGENCY, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/ward";
-import { unfundBlock, type WardPlan } from "@/lib/ward-plan";
+import type { PlanItem } from "@/lib/plan-store";
 import { AiChip } from "./AiChip";
 import { HonestyTag } from "./HonestyTag";
 import { DemoPhoto } from "./DemoPhoto";
-import { FixSheet } from "./FixSheet";
 
 const PHOTO_STRIP: Record<string, DemoPhotoKey[]> = {
   "b-woodlawn-5800": ["potholeBefore", "neighbor1", "neighbor2", "neighbor3"],
-  "b-ellis-5500": ["neighbor2", "tilePothole", "neighbor1"],
+  "b-ellis-5500": ["tilePothole"],
   "b-dorchester-5600": ["tileStreetlight", "tilePothole"],
   "b-53rd-1500": ["tileTrash", "tileGraffiti"],
   "b-university-5900": ["tileRats"],
@@ -32,27 +31,35 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 /**
- * The block panel (SPEC §7.3). The AI drafted the treatment and quantities (editable, AiChip);
- * prices come from the unit cost table; the range comes from calibration. "Fix this" opens the
- * fix-and-fund sheet with the current quantities.
+ * "See details": the full work-order panel (SPEC §7.3a). The AI drafted the treatment and
+ * quantities (editable, AiChip); prices come from the unit cost table; the range comes from
+ * calibration. The same "Add to plan" / "Remove from plan" as the popover, with the edited quantities.
  */
 export function WorkOrderPanel({
   block,
-  plan,
+  item,
+  left,
+  onAdd,
+  onRemove,
   onClose,
 }: {
   block: Block;
-  plan: WardPlan;
+  item: PlanItem | undefined;
+  /** Budget left before this block. */
+  left: number;
+  onAdd: (amount: number, quantities: Record<string, number>, variant: "full" | "patch") => void;
+  onRemove: () => void;
   onClose: () => void;
 }) {
-  const [fixOpen, setFixOpen] = useState(false);
-  const funded = plan.funded.find((f) => f.blockId === block.id);
+  const funded = item;
   const [qty, setQty] = useState<Partial<Record<UnitKey, number>>>(
     (funded?.quantities as Partial<Record<UnitKey, number>> | undefined) ?? block.draft.quantities,
   );
   const edited = (Object.keys(qty) as UnitKey[]).some((k) => qty[k] !== block.draft.quantities[k]);
   const est = estimate(block.draft.treatment, qty);
   const cal = CALIBRATION[block.draft.treatment];
+  const over = !funded && est.total > left;
+  const patchFits = block.draft.alternative.label.toLowerCase().startsWith("patch") && block.draft.alternative.cost <= left;
   const photos = PHOTO_STRIP[block.id] ?? [];
 
   return (
@@ -176,9 +183,22 @@ export function WorkOrderPanel({
           Prices: {UNIT_COST_SOURCE.toLowerCase()} <HonestyTag kind="assumption" />
         </p>
 
-        <p className="text-body text-ink">
-          Estimate {money(est.low)}–{money(est.high)}, most likely <span className="font-semibold">{money(est.total)}</span>
-        </p>
+        <div>
+          <p className="text-caption text-steel">Estimate</p>
+          <p className="text-data-xl text-ink">
+            {money(est.low)}–{money(est.high)}
+          </p>
+          <p className="text-body text-ink">
+            Most likely <span className="font-semibold">{money(est.total)}</span>, {block.draft.daysOnSite} {block.draft.daysOnSite === 1 ? "day" : "days"} on site, {block.draft.window} window
+          </p>
+        </div>
+
+        <div className="rounded-card border border-hairline px-3.5 py-3">
+          <p className="text-body-strong text-ink">
+            {block.draft.alternative.label} ≈ {money(block.draft.alternative.cost)}
+          </p>
+          <p className="text-caption text-steel">{block.draft.alternative.note}</p>
+        </div>
       </div>
 
       <div className="sticky bottom-0 mt-auto space-y-2 border-t border-hairline bg-card px-5 py-3">
@@ -186,15 +206,27 @@ export function WorkOrderPanel({
           <div className="flex items-center justify-between gap-3 rounded-card bg-sky px-3.5 py-2.5">
             <p className="flex items-center gap-2 text-body-strong text-ink">
               <Check className="size-4 text-lake" strokeWidth={3} aria-hidden="true" />
-              Funded for {block.draft.month}
+              In the 2027 plan, {funded.month}
             </p>
-            <Button variant="ghost" size="sm" onClick={() => unfundBlock(block.id)}>
-              Undo
+            <Button variant="ghost" size="sm" onClick={onRemove}>
+              Remove from plan
             </Button>
           </div>
+        ) : over ? (
+          <>
+            <Button className="w-full" disabled>
+              Add to plan
+            </Button>
+            <p className="text-caption font-semibold text-flag-red">Over by {money(est.total - left)}</p>
+            {patchFits ? (
+              <Button variant="outline" className="w-full" onClick={() => onAdd(block.draft.alternative.cost, { patch: 1 }, "patch")}>
+                Add patch only, {money(block.draft.alternative.cost)}
+              </Button>
+            ) : null}
+          </>
         ) : (
-          <Button className="w-full" onClick={() => setFixOpen(true)}>
-            Fix this
+          <Button className="w-full" onClick={() => onAdd(est.total, qty as Record<string, number>, "full")}>
+            Add to plan
           </Button>
         )}
         <Button
@@ -206,7 +238,6 @@ export function WorkOrderPanel({
         </Button>
       </div>
 
-      <FixSheet block={block} quantities={qty} open={fixOpen} onOpenChange={setFixOpen} />
     </div>
   );
 }

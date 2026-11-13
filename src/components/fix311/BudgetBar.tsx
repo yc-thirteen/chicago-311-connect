@@ -25,6 +25,10 @@ const MONEY_FORMAT = {
   maximumSignificantDigits: 3,
 } as const;
 
+// Zero reads "$0", not "$0.00" (significant-digit rounding pads zeros).
+const ZERO_FORMAT = { style: "currency", currency: "USD", maximumFractionDigits: 0 } as const;
+const fmt = (v: number) => (v === 0 ? ZERO_FORMAT : MONEY_FORMAT);
+
 // 45° hatch: a texture that reads "proposed", not a decorative gradient (dataviz: texture fill).
 const HATCH =
   "repeating-linear-gradient(135deg, var(--flag-blue) 0 5px, color-mix(in oklch, var(--flag-blue) 28%, white) 5px 10px)";
@@ -116,14 +120,14 @@ export function BudgetBar({
           </p>
           <p className="shrink-0 text-body text-steel">
             <span className="font-semibold text-ink">
-              <NumberFlow value={spent} format={MONEY_FORMAT} locales="en-US" />
+              <NumberFlow value={spent} format={fmt(spent)} locales="en-US" />
             </span>{" "}
             planned
           </p>
           {blocks}
           <p className="shrink-0 text-body text-steel">
             <span className="font-semibold text-ink">
-              <NumberFlow value={remaining} format={MONEY_FORMAT} locales="en-US" />
+              <NumberFlow value={remaining} format={fmt(remaining)} locales="en-US" />
             </span>{" "}
             left
           </p>
@@ -139,7 +143,7 @@ export function BudgetBar({
         <div className={cn("flex w-full items-center gap-4", className)}>
           <div className="shrink-0">
             <p className="text-title-2 leading-none text-ink">
-              <NumberFlow value={remaining} format={MONEY_FORMAT} locales="en-US" />{" "}
+              <NumberFlow value={remaining} format={fmt(remaining)} locales="en-US" />{" "}
               <span className="text-body font-semibold text-steel">left</span>
             </p>
             <p className="mt-1 text-caption text-steel">of {money(total)} menu budget</p>
