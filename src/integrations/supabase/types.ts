@@ -702,6 +702,21 @@ export type Database = {
         }
         Relationships: []
       }
+      petition_counts: {
+        Row: {
+          petition_id: string | null
+          signatures: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "petition_signatures_petition_id_fkey"
+            columns: ["petition_id"]
+            isOneToOne: false
+            referencedRelation: "petitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       report_priority: {
         Row: {
           address: string | null
@@ -733,6 +748,29 @@ export type Database = {
           ward: number | null
         }
         Relationships: []
+      }
+      verification_counts: {
+        Row: {
+          devices: number | null
+          report_id: string | null
+          verdict: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
