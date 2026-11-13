@@ -14,16 +14,791 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      ai_calls: {
+        Row: {
+          cache_creation_input_tokens: number | null
+          cache_read_input_tokens: number | null
+          created_at: string
+          fn: string
+          id: string
+          input_tokens: number | null
+          model: string | null
+          ms: number | null
+          ok: boolean | null
+          output_tokens: number | null
+          report_id: string | null
+        }
+        Insert: {
+          cache_creation_input_tokens?: number | null
+          cache_read_input_tokens?: number | null
+          created_at?: string
+          fn: string
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          output_tokens?: number | null
+          report_id?: string | null
+        }
+        Update: {
+          cache_creation_input_tokens?: number | null
+          cache_read_input_tokens?: number | null
+          created_at?: string
+          fn?: string
+          id?: string
+          input_tokens?: number | null
+          model?: string | null
+          ms?: number | null
+          ok?: boolean | null
+          output_tokens?: number | null
+          report_id?: string | null
+        }
+        Relationships: []
+      }
+      assumptions: {
+        Row: {
+          key: string
+          label: string | null
+          source: string | null
+          unit: string | null
+          value: number | null
+        }
+        Insert: {
+          key: string
+          label?: string | null
+          source?: string | null
+          unit?: string | null
+          value?: number | null
+        }
+        Update: {
+          key?: string
+          label?: string | null
+          source?: string | null
+          unit?: string | null
+          value?: number | null
+        }
+        Relationships: []
+      }
+      blocks: {
+        Row: {
+          id: string
+          max_lat: number | null
+          max_lng: number | null
+          min_lat: number | null
+          min_lng: number | null
+          name: string | null
+          residents: number | null
+          ward: number | null
+        }
+        Insert: {
+          id: string
+          max_lat?: number | null
+          max_lng?: number | null
+          min_lat?: number | null
+          min_lng?: number | null
+          name?: string | null
+          residents?: number | null
+          ward?: number | null
+        }
+        Update: {
+          id?: string
+          max_lat?: number | null
+          max_lng?: number | null
+          min_lat?: number | null
+          min_lng?: number | null
+          name?: string | null
+          residents?: number | null
+          ward?: number | null
+        }
+        Relationships: []
+      }
+      cities: {
+        Row: {
+          center_lat: number | null
+          center_lng: number | null
+          id: string
+          name: string
+          open_data_url: string | null
+          status: string
+          ward_label: string | null
+        }
+        Insert: {
+          center_lat?: number | null
+          center_lng?: number | null
+          id: string
+          name: string
+          open_data_url?: string | null
+          status: string
+          ward_label?: string | null
+        }
+        Update: {
+          center_lat?: number | null
+          center_lng?: number | null
+          id?: string
+          name?: string
+          open_data_url?: string | null
+          status?: string
+          ward_label?: string | null
+        }
+        Relationships: []
+      }
+      petition_signatures: {
+        Row: {
+          created_at: string | null
+          device_id: string
+          display_name: string | null
+          petition_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          device_id: string
+          display_name?: string | null
+          petition_id: string
+        }
+        Update: {
+          created_at?: string | null
+          device_id?: string
+          display_name?: string | null
+          petition_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "petition_signatures_petition_id_fkey"
+            columns: ["petition_id"]
+            isOneToOne: false
+            referencedRelation: "petitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      petitions: {
+        Row: {
+          id: string
+          report_id: string | null
+          sent_at: string | null
+          threshold: number | null
+        }
+        Insert: {
+          id?: string
+          report_id?: string | null
+          sent_at?: string | null
+          threshold?: number | null
+        }
+        Update: {
+          id?: string
+          report_id?: string | null
+          sent_at?: string | null
+          threshold?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "petitions_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "petitions_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      places: {
+        Row: {
+          approx: boolean
+          id: string
+          kind: string
+          label: string
+          lat: number
+          lng: number
+          name: string
+          source: string | null
+        }
+        Insert: {
+          approx?: boolean
+          id: string
+          kind: string
+          label: string
+          lat: number
+          lng: number
+          name: string
+          source?: string | null
+        }
+        Update: {
+          approx?: boolean
+          id?: string
+          kind?: string
+          label?: string
+          lat?: number
+          lng?: number
+          name?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
+      priority_weights: {
+        Row: {
+          community: number
+          danger: number
+          hazard: number
+          overdue: number
+          place: number
+          trust: number
+          updated_at: string
+          ward: number
+        }
+        Insert: {
+          community?: number
+          danger?: number
+          hazard?: number
+          overdue?: number
+          place?: number
+          trust?: number
+          updated_at?: string
+          ward: number
+        }
+        Update: {
+          community?: number
+          danger?: number
+          hazard?: number
+          overdue?: number
+          place?: number
+          trust?: number
+          updated_at?: string
+          ward?: number
+        }
+        Relationships: []
+      }
+      report_events: {
+        Row: {
+          actor: string | null
+          created_at: string | null
+          id: string
+          kind: string | null
+          note: string | null
+          photo_url: string | null
+          report_id: string | null
+        }
+        Insert: {
+          actor?: string | null
+          created_at?: string | null
+          id?: string
+          kind?: string | null
+          note?: string | null
+          photo_url?: string | null
+          report_id?: string | null
+        }
+        Update: {
+          actor?: string | null
+          created_at?: string | null
+          id?: string
+          kind?: string | null
+          note?: string | null
+          photo_url?: string | null
+          report_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_events_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "report_events_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reports: {
+        Row: {
+          address: string | null
+          ai_confidence: number | null
+          ai_json: Json | null
+          block_id: string | null
+          category: string
+          city_id: string | null
+          city_sr_number: string | null
+          created_at: string | null
+          crew_note: string | null
+          demo_key: string | null
+          department: string | null
+          expires_at: string | null
+          hazard_to: string | null
+          id: string
+          is_demo: boolean | null
+          kind: string | null
+          lat: number
+          lng: number
+          neighbors: number | null
+          on_arterial: boolean
+          parent_id: string | null
+          photo_url: string | null
+          plus_ones: number | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
+          segment: Json | null
+          severity: number | null
+          source: Database["public"]["Enums"]["report_source"]
+          sr_type: string | null
+          status: Database["public"]["Enums"]["report_status"]
+          title: string | null
+          until_label: string | null
+          ward: number | null
+        }
+        Insert: {
+          address?: string | null
+          ai_confidence?: number | null
+          ai_json?: Json | null
+          block_id?: string | null
+          category: string
+          city_id?: string | null
+          city_sr_number?: string | null
+          created_at?: string | null
+          crew_note?: string | null
+          demo_key?: string | null
+          department?: string | null
+          expires_at?: string | null
+          hazard_to?: string | null
+          id?: string
+          is_demo?: boolean | null
+          kind?: string | null
+          lat: number
+          lng: number
+          neighbors?: number | null
+          on_arterial?: boolean
+          parent_id?: string | null
+          photo_url?: string | null
+          plus_ones?: number | null
+          priority_brief?: string | null
+          priority_brief_hash?: string | null
+          segment?: Json | null
+          severity?: number | null
+          source: Database["public"]["Enums"]["report_source"]
+          sr_type?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+          title?: string | null
+          until_label?: string | null
+          ward?: number | null
+        }
+        Update: {
+          address?: string | null
+          ai_confidence?: number | null
+          ai_json?: Json | null
+          block_id?: string | null
+          category?: string
+          city_id?: string | null
+          city_sr_number?: string | null
+          created_at?: string | null
+          crew_note?: string | null
+          demo_key?: string | null
+          department?: string | null
+          expires_at?: string | null
+          hazard_to?: string | null
+          id?: string
+          is_demo?: boolean | null
+          kind?: string | null
+          lat?: number
+          lng?: number
+          neighbors?: number | null
+          on_arterial?: boolean
+          parent_id?: string | null
+          photo_url?: string | null
+          plus_ones?: number | null
+          priority_brief?: string | null
+          priority_brief_hash?: string | null
+          segment?: Json | null
+          severity?: number | null
+          source?: Database["public"]["Enums"]["report_source"]
+          sr_type?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+          title?: string | null
+          until_label?: string | null
+          ward?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "reports_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      request_types: {
+        Row: {
+          category: string | null
+          city_id: string
+          department: string | null
+          sr_type: string
+        }
+        Insert: {
+          category?: string | null
+          city_id: string
+          department?: string | null
+          sr_type: string
+        }
+        Update: {
+          category?: string | null
+          city_id?: string
+          department?: string | null
+          sr_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_types_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      type_close_times: {
+        Row: {
+          fetched: string | null
+          median_days: number
+          n: number | null
+          source: string
+          sr_type: string
+        }
+        Insert: {
+          fetched?: string | null
+          median_days: number
+          n?: number | null
+          source?: string
+          sr_type: string
+        }
+        Update: {
+          fetched?: string | null
+          median_days?: number
+          n?: number | null
+          source?: string
+          sr_type?: string
+        }
+        Relationships: []
+      }
+      unit_costs: {
+        Row: {
+          item: string
+          source: string | null
+          unit: string | null
+          unit_cost: number | null
+        }
+        Insert: {
+          item: string
+          source?: string | null
+          unit?: string | null
+          unit_cost?: number | null
+        }
+        Update: {
+          item?: string
+          source?: string | null
+          unit?: string | null
+          unit_cost?: number | null
+        }
+        Relationships: []
+      }
+      verifications: {
+        Row: {
+          created_at: string | null
+          device_id: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          photo_url: string
+          report_id: string | null
+          verdict: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          device_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          photo_url: string
+          report_id?: string | null
+          verdict?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          device_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          photo_url?: string
+          report_id?: string | null
+          verdict?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "report_priority"
+            referencedColumns: ["report_id"]
+          },
+          {
+            foreignKeyName: "verifications_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ward_budgets: {
+        Row: {
+          menu_total: number | null
+          plan_status: string | null
+          ward: number
+          year: number
+        }
+        Insert: {
+          menu_total?: number | null
+          plan_status?: string | null
+          ward: number
+          year: number
+        }
+        Update: {
+          menu_total?: number | null
+          plan_status?: string | null
+          ward?: number
+          year?: number
+        }
+        Relationships: []
+      }
+      weather_alerts: {
+        Row: {
+          expires_at: string
+          headline: string
+          id: string
+          is_demo: boolean | null
+          severity: string | null
+          source: string | null
+          starts_at: string | null
+        }
+        Insert: {
+          expires_at: string
+          headline: string
+          id?: string
+          is_demo?: boolean | null
+          severity?: string | null
+          source?: string | null
+          starts_at?: string | null
+        }
+        Update: {
+          expires_at?: string
+          headline?: string
+          id?: string
+          is_demo?: boolean | null
+          severity?: string | null
+          source?: string | null
+          starts_at?: string | null
+        }
+        Relationships: []
+      }
+      work_orders: {
+        Row: {
+          actual_total: number | null
+          block_id: string | null
+          completed_at: string | null
+          crew: string | null
+          days_on_site: number | null
+          estimate_high: number | null
+          estimate_low: number | null
+          estimate_total: number | null
+          id: string
+          is_demo: boolean | null
+          line_items: Json | null
+          scheduled_month: string | null
+          status: string | null
+          treatment: string | null
+          ward: number | null
+          work_window: string | null
+        }
+        Insert: {
+          actual_total?: number | null
+          block_id?: string | null
+          completed_at?: string | null
+          crew?: string | null
+          days_on_site?: number | null
+          estimate_high?: number | null
+          estimate_low?: number | null
+          estimate_total?: number | null
+          id?: string
+          is_demo?: boolean | null
+          line_items?: Json | null
+          scheduled_month?: string | null
+          status?: string | null
+          treatment?: string | null
+          ward?: number | null
+          work_window?: string | null
+        }
+        Update: {
+          actual_total?: number | null
+          block_id?: string | null
+          completed_at?: string | null
+          crew?: string | null
+          days_on_site?: number | null
+          estimate_high?: number | null
+          estimate_low?: number | null
+          estimate_total?: number | null
+          id?: string
+          is_demo?: boolean | null
+          line_items?: Json | null
+          scheduled_month?: string | null
+          status?: string | null
+          treatment?: string | null
+          ward?: number | null
+          work_window?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_orders_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "blocks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      ai_calls_per_report: {
+        Row: {
+          brief_calls: number | null
+          cache_read_input_tokens: number | null
+          calls: number | null
+          failed_calls: number | null
+          input_tokens: number | null
+          intake_calls: number | null
+          output_tokens: number | null
+          report_id: string | null
+        }
+        Relationships: []
+      }
+      report_priority: {
+        Row: {
+          address: string | null
+          alert_active: boolean | null
+          category: string | null
+          components: Json | null
+          days_open: number | null
+          demo_key: string | null
+          hazard_to: string | null
+          lat: number | null
+          lng: number | null
+          near_place: string | null
+          neighbors: number | null
+          points: Json | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
+          reasons: Json | null
+          report_id: string | null
+          score: number | null
+          severity: number | null
+          signatures: number | null
+          sr_type: string | null
+          status: Database["public"]["Enums"]["report_status"] | null
+          still_broken: number | null
+          title: string | null
+          typical_days: number | null
+          urgent: boolean | null
+          urgent_rules: Json | null
+          ward: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      [_ in never]: never
+      fix311_distance_m: {
+        Args: { lat1: number; lat2: number; lng1: number; lng2: number }
+        Returns: number
+      }
+      fix311_n: { Args: { x: number }; Returns: string }
+      nearby_open_reports: {
+        Args: {
+          p_category: string
+          p_lat: number
+          p_lng: number
+          p_radius_m: number
+        }
+        Returns: {
+          address: string | null
+          ai_confidence: number | null
+          ai_json: Json | null
+          block_id: string | null
+          category: string
+          city_id: string | null
+          city_sr_number: string | null
+          created_at: string | null
+          crew_note: string | null
+          demo_key: string | null
+          department: string | null
+          expires_at: string | null
+          hazard_to: string | null
+          id: string
+          is_demo: boolean | null
+          kind: string | null
+          lat: number
+          lng: number
+          neighbors: number | null
+          on_arterial: boolean
+          parent_id: string | null
+          photo_url: string | null
+          plus_ones: number | null
+          priority_brief: string | null
+          priority_brief_hash: string | null
+          segment: Json | null
+          severity: number | null
+          source: Database["public"]["Enums"]["report_source"]
+          sr_type: string | null
+          status: Database["public"]["Enums"]["report_status"]
+          title: string | null
+          until_label: string | null
+          ward: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "reports"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
     }
     Enums: {
-      [_ in never]: never
+      report_source: "photo" | "voice" | "shortcut" | "demo" | "imported_311"
+      report_status:
+        | "reported"
+        | "crew_assigned"
+        | "city_complete"
+        | "verified_fixed"
+        | "disputed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +925,15 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      report_source: ["photo", "voice", "shortcut", "demo", "imported_311"],
+      report_status: [
+        "reported",
+        "crew_assigned",
+        "city_complete",
+        "verified_fixed",
+        "disputed",
+      ],
+    },
   },
 } as const
