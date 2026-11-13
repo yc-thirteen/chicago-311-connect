@@ -1,12 +1,14 @@
 /**
- * Server-only Claude Messages API call with an 8 s timeout and per-call logging.
- * Uses fetch (no SDK dependency, works in the Cloudflare Worker runtime). ANTHROPIC_API_KEY is
- * read from the server environment (Lovable Cloud secret); it never reaches browser code.
+ * Server-only Claude Messages API call via the Lovable AI gateway, with an 8 s timeout and
+ * per-call logging. Uses fetch (no SDK dependency, works in the Cloudflare Worker runtime).
+ * LOVABLE_API_KEY is read from the server environment (managed Lovable secret); it never
+ * reaches browser code. The gateway speaks the Anthropic Messages format, so request and
+ * response shapes are unchanged — only the URL and auth header differ.
  */
 import { AI_TIMEOUT_MS, type AiCallInfo, type AiFunctionName } from "./models";
 import { logAiCall } from "./log.server";
 
-const API_URL = "https://api.anthropic.com/v1/messages";
+const API_URL = "https://ai.gateway.lovable.dev/v1/messages";
 
 type TextBlock = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
 type ImageBlock = { type: "image"; source: { type: "base64"; media_type: string; data: string } };
