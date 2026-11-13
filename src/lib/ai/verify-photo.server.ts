@@ -118,6 +118,10 @@ export async function runVerifyPhoto(rawInput: VerifyInput, ctx: { origins: stri
 
   if (noPhoto) {
     aiFallback = "no_photo"; // "Confirm without photo": no AI call
+  } else if (input.photo === "demo" && input.demo_photo) {
+    const cached = demoVerifyFallback(input.demo_photo, report.category);
+    if (cached) ai = { ...cached, source: "cached" };
+    aiFallback = "demo_saved";
   } else {
     const original = originalPhotoSrc(report);
     const originalBlock: ImageBlock | null = original

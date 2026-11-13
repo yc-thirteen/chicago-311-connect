@@ -36,7 +36,7 @@ function AiTestPage() {
         {result ? <div className="mt-3" data-testid={`result-${job.id}`}>
           <p className="flex flex-wrap items-center gap-2 text-caption" role="status">{result.pass ? <CheckCircle2 className="size-4 text-fixed-green" /> : <XCircle className="size-4 text-flag-red" />}<strong>{result.pass ? 'PASS' : 'FAIL'}</strong><span>{result.model}</span><span>{result.ms.toLocaleString('en-US')} ms</span><span>ai_calls: {result.logged ? 'logged' : 'missing'}</span></p>
           {result.error ? <p className="mt-2 text-caption text-flag-red">{result.error}</p> : null}
-          <details className="mt-3" open><summary className="text-caption text-steel">Raw output</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-button bg-muted p-3 text-[12px]">{typeof result.raw === 'string' ? result.raw : JSON.stringify(result.raw, null, 2)}</pre></details>
+          <details className="mt-3" open><summary className="text-caption text-steel">Raw output</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-[12px]">{typeof result.raw === 'string' ? result.raw : JSON.stringify(result.raw, null, 2)}</pre></details>
           <details className="mt-2"><summary className="text-caption text-steel">Parsed result</summary><pre className="mt-2 whitespace-pre-wrap break-all text-caption">{result.parsed}</pre></details>
         </div> : null}
       </section>;

@@ -327,7 +327,7 @@ describe("verify-photo", () => {
     expect(writes.find((w) => w.table === "verifications")!.row).toMatchObject({ verdict: "still_broken", device_id: "device-123", ai_label: null });
   });
 
-  it("compares the photos with Haiku vision and saves the AI label", async () => {
+  it("compares the photos with Sonnet 5 vision and saves the AI label", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
     db["reports"] = [hero];
     const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -357,5 +357,17 @@ describe("verify-photo", () => {
     expect(res.ai?.label).toBe("pothole still visible");
     expect(modelCalls(m)).toHaveLength(0);
     expect(writes).toHaveLength(0);
+  });
+});
+
+
+describe('demo verification photos', () => {
+  it('uses the saved result without an AI call', async () => {
+    db['reports'] = [{ id: 'c8a1a1d2-3b4c-4d5e-8f60-718293a4b5c6', demo_key: 'm1', lat: 41.78962, lng: -87.59642, photo_url: null, category: 'pothole' }];
+    const network = mockModel({});
+    const result = await runVerifyPhoto({ report_id: 'm1', verdict: 'still_broken', device_id: 'demo-test', photo: 'demo', demo_photo: 'tilePothole' }, { origins: [] });
+    expect(result.call).toBeNull();
+    expect(modelCalls(network)).toHaveLength(0);
+    expect(result.ai?.source).toBe('cached');
   });
 });

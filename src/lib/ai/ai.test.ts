@@ -170,8 +170,8 @@ describe('requested intake confidence retry', () => {
     vi.stubGlobal('fetch', m);
     const res = await runAnalyzePhoto(photo);
     expect(m).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(m.mock.calls[0][1].body).model).toBe('anthropic/claude-haiku-4-5');
-    expect(JSON.parse(m.mock.calls[1][1].body).model).toBe('anthropic/claude-sonnet-5');
+    expect(JSON.parse(m.mock.calls[0]?.[1]?.body).model).toBe('anthropic/claude-haiku-4-5');
+    expect(JSON.parse(m.mock.calls[1]?.[1]?.body).model).toBe('anthropic/claude-sonnet-5');
     expect(res.result.confidence).toBe(0.9);
   });
   it('does not retry at exactly 0.6', async () => {
