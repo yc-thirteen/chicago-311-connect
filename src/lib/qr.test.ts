@@ -4,7 +4,7 @@
  *
  * Regenerate after changing PUBLIC_APP_URL in src/lib/config.ts (pip install segno; error level M,
  * ink #14213D on white, quiet zone 2, viewBox only so it scales to 112 px, crispEdges):
- *   python3 -c "import segno;p='public/qr-resident.svg';segno.make('https://chicago-311-connect.lovable.app/resident',error='m').save(p,kind='svg',scale=1,border=2,dark='#14213D',light='#FFFFFF',xmldecl=False,svgns=True,nl=False,omitsize=True);s=open(p).read().replace(' class=\"segno\"',' shape-rendering=\"crispEdges\" class=\"segno\"');open(p,'w').write(s)"
+ *   python3 -c "import segno;p='public/qr-resident.svg';segno.make('https://chi-ward-connect.lovable.app/resident',error='m').save(p,kind='svg',scale=1,border=2,dark='#14213D',light='#FFFFFF',xmldecl=False,svgns=True,nl=False,omitsize=True);s=open(p).read().replace(' class=\"segno\"',' shape-rendering=\"crispEdges\" class=\"segno\"');open(p,'w').write(s)"
  *
  * The test rasterizes the SVG itself (segno's stroked-path output, plus plain <rect>s) into a
  * pixel matrix in pure JS (no canvas) and decodes it with jsqr.
@@ -89,6 +89,7 @@ describe("public/qr-resident.svg", () => {
     const { px, side } = rasterize(svgToGrid(svg));
     const code = jsQR(px, side, side);
     expect(code?.data).toBe(RESIDENT_APP_URL);
+    expect(code?.data).toBe("https://chi-ward-connect.lovable.app/resident");
   });
 
   it("points at the published site, never localhost or the editor preview", () => {

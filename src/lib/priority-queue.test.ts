@@ -173,7 +173,8 @@ describe("Why is this urgent? (project brief)", () => {
   it("falls back to a formula sentence from the components when the AI is unavailable", async () => {
     const res = await runPriorityBrief(input);
     expect(res.source).toBe("fallback");
-    expect(res.call).toBeNull();
+    // The gateway SDK helper logs a failed attempt when no key is set (or makes no call).
+    expect(res.call === null || res.call.ok === false).toBe(true);
     expect(res.sentence).toBe(
       `S Woodlawn Ave, 58th–59th ranks #1 of ${queue.length} with 81 of 100 points: marked complete but still broken (10 pts), severe damage in photos (20 pts) and ${queue[0]!.input.reports} reports (20 pts).`,
     );

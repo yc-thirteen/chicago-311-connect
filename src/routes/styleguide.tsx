@@ -29,6 +29,10 @@ import { ChicagoStar } from "@/components/fix311/ChicagoStar";
 export const Route = createFileRoute("/styleguide")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Styleguide — Fix311" },
+      { property: "og:description", content: "Fix311 design tokens and core components." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Styleguide — Fix311" },
       { name: "description", content: "Fix311 tokens and core components." },
       { name: "robots", content: "noindex" },

@@ -1,6 +1,6 @@
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
-import type { Figure, Point, Source } from "@/content/about";
-import { FigureTile, PointItem, Section, SourceLink } from "./primitives";
+import type { Point, Source } from "@/content/about";
+import { PointItem, Section, SourceLink } from "./primitives";
 
 /**
  * Business: why governments pay (three points), why investors invest (proof that cities already
@@ -13,7 +13,7 @@ export function Business({
   audit,
 }: {
   governments: Point[];
-  investors: { figures: Figure[]; aiNative: string[] };
+  investors: { dek: string; points: { title: string; body: string; sources: Source[] }[]; aiNative: string[] };
   audit: Source;
 }) {
   return (
@@ -32,14 +32,25 @@ export function Business({
       </p>
 
       <h3 className="mt-16 text-title-2 text-ink">Why investors invest</h3>
-      <p className="mt-1 text-body text-steel">Cities already pay for 311 software, and investors pay for the companies that sell it.</p>
-      <ul className="mt-6 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {investors.figures.map((f) => (
-          <li key={f.label}>
-            <FigureTile figure={f} />
+      <p className="mt-1 text-body text-steel">{investors.dek}</p>
+      <ol className="mt-6 grid gap-x-10 gap-y-10 lg:grid-cols-3">
+        {investors.points.map((pt, i) => (
+          <li key={pt.title} className="border-t-2 border-ink pt-5">
+            <p className="text-[40px] leading-none font-extrabold tracking-[-0.03em] text-ink" aria-hidden="true">
+              {i + 1}
+            </p>
+            <h4 className="mt-3 text-title-2 text-ink">{pt.title}</h4>
+            <p className="mt-2 text-body text-steel">{pt.body}</p>
+            {pt.sources.length ? (
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                {pt.sources.map((src) => (
+                  <SourceLink key={src.url} source={src} />
+                ))}
+              </p>
+            ) : null}
           </li>
         ))}
-      </ul>
+      </ol>
 
       <div className="mt-12 flex flex-col gap-4 rounded-card bg-ink p-5 text-white sm:flex-row sm:items-center sm:gap-8 sm:p-6">
         <p className="flex shrink-0 items-center gap-2 text-title-2">

@@ -112,12 +112,14 @@ export async function runVerifyPhoto(rawInput: VerifyInput, ctx: { origins: stri
   const neighborBlock: ImageBlock | null =
     input.photo === "device" && input.image_base64 && input.media_type
       ? { type: "image", source: { type: "base64", media_type: input.media_type, data: input.image_base64 } }
-      : input.photo === "demo" && input.demo_photo
-        ? await imageBlockFromUrl(PHOTOS[input.demo_photo].src, [...ctx.origins, PUBLISHED_URL])
-        : null;
+      : null;
 
   if (noPhoto) {
     aiFallback = "no_photo"; // "Confirm without photo": no AI call
+  } else if (input.photo === "demo" && input.demo_photo) {
+    const cached = demoVerifyFallback(input.demo_photo, report.category);
+    if (cached) ai = { ...cached, source: "cached" };
+    aiFallback = "demo_saved";
   } else {
     const original = originalPhotoSrc(report);
     const originalBlock: ImageBlock | null = original
