@@ -22,7 +22,10 @@ export function SiteNav({ className }: { className?: string | undefined }) {
           className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-button px-2 text-[17px] font-bold tracking-[-0.01em] text-ink"
         >
           <ChicagoStar className="size-[18px] text-flag-red" />
-          Fix311
+          <span>
+            <span className="block">Fix311</span>
+            <span className="hidden text-[11px] leading-4 font-normal tracking-normal text-steel lg:block">One photo. One shared report. Real accountability.</span>
+          </span>
         </Link>
         <nav aria-label="Site" className="flex items-stretch gap-0.5 self-stretch sm:gap-2">
           {LINKS.map((l) => (

@@ -6,6 +6,7 @@
  * Every row is is_demo = true (hackathon rule: nothing is filed with the real 311).
  */
 import { VoiceInputSchema, type VoiceInput, type VoiceResponse } from "./input";
+import { runDuplicateCheck } from "@/lib/ai/duplicate.server";
 import { classifyVoice, type ClassifyOutcome } from "./classify.server";
 import { reverseGeocode, type Place } from "./geocode.server";
 import { VOICE_DEDUPE_RADIUS_M } from "./models";
@@ -36,6 +37,7 @@ export type VoiceDeps = {
   geocode: (lat: number, lng: number) => Promise<Place>;
   db: VoiceDb;
   now?: () => Date;
+  sameProblem?: (input: Parameters<typeof runDuplicateCheck>[0]) => ReturnType<typeof runDuplicateCheck>;
 };
 
 /** Start of "today" in Chicago, as an ISO timestamp. */
@@ -62,13 +64,20 @@ export async function handleVoiceReport(input: VoiceInput, source: "shortcut" | 
   const routedToState = !!place.expressway;
   const department = routedToState ? "IDOT" : DEPARTMENT[cls.category];
 
-  const dup = inChicago(input.lat, input.lng)
+  let dup = inChicago(input.lat, input.lng)
     ? findDuplicate(
         await deps.db.nearby(input.lat, input.lng, VOICE_DEDUPE_RADIUS_M),
         { lat: input.lat, lng: input.lng, category: cls.category },
         VOICE_DEDUPE_RADIUS_M,
       )
     : null;
+
+  if (dup && deps.sameProblem) {
+    const decision = await deps.sameProblem({ category: cls.category, description: cls.crew_note,
+      candidate: { id: dup.report.demo_key ?? dup.report.id, category: dup.report.category, description: dup.report.category },
+      distance_m: dup.distanceM, radius_m: VOICE_DEDUPE_RADIUS_M });
+    if (decision.probability < 0.5) dup = null;
+  }
 
   const aiJson = { source: cls.source, urgency: cls.urgency, text: input.text, routed_to_state: routedToState };
   const common = {
@@ -156,6 +165,7 @@ export async function defaultVoiceDeps(): Promise<VoiceDeps> {
   const reports = () => db.from("reports" as never) as unknown as Q;
   return {
     classify: (text) => classifyVoice(text),
+    sameProblem: runDuplicateCheck,
     geocode: (lat, lng) => reverseGeocode(lat, lng),
     db: {
       async nearby(lat, lng, radiusM) {

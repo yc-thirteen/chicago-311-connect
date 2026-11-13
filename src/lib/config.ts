@@ -19,11 +19,10 @@ export const BASEMAP_ATTRIBUTION = "© OpenStreetMap contributors © CARTO";
 /**
  * Public (published) site URL. The "Open on your phone" QR encodes PUBLIC_APP_URL + "/resident".
  * Never localhost or the Lovable editor preview URL (that one needs a Lovable login).
- * UNCONFIRMED: assumed Lovable domain (returned "Project not found" on 2026-11-13, i.e. not
- * published yet or a different slug). If it changes, update it here and regenerate the QR.
+ * Verified against the project publishing address. Regenerate the QR if this address changes.
  */
-export const PUBLIC_APP_URL = "https://chicago-311-connect.lovable.app";
-export const PUBLIC_APP_URL_CONFIRMED = false;
+export const PUBLIC_APP_URL = "https://chi-ward-connect.lovable.app";
+export const PUBLIC_APP_URL_CONFIRMED = true;
 /** @deprecated use PUBLIC_APP_URL */
 export const PUBLISHED_URL = PUBLIC_APP_URL;
 /** What the QR on the desktop resident page opens. */

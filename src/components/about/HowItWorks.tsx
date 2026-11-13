@@ -1,3 +1,4 @@
+import { AI_JOBS } from "@/lib/ai/jobs";
 import type { Point } from "@/content/about";
 import { PointItem, Section } from "./primitives";
 import { Screenshot } from "./Screenshot";
@@ -53,6 +54,13 @@ export function HowItWorks({
             ))}
           </ul>
         </div>
+      </div>
+      <div className="mt-12 overflow-x-auto">
+        <table className="w-full text-left text-caption">
+          <caption className="mb-3 text-left text-title-2 text-ink">AI models</caption>
+          <thead><tr className="border-b border-hairline"><th className="py-3 pr-4">Job</th><th className="py-3">Model</th></tr></thead>
+          <tbody>{AI_JOBS.map(job => <tr key={job.id} className="border-b border-hairline"><td className="py-3 pr-4">{job.label}</td><td className="py-3 text-steel">{job.modelLabel}</td></tr>)}</tbody>
+        </table>
       </div>
     </Section>
   );
