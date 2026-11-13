@@ -26,12 +26,18 @@ export function DemoPhoto({
 }) {
   const p = PHOTOS[photo];
   const [failed, setFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
   const img = useRef<HTMLImageElement>(null);
-  // SSR'd <img> can fail before React hydrates and attaches onError; check once on mount.
+  // One retry with a fresh URL before showing the placeholder: covers a stale cached 404 and a
+  // request that failed before hydration (when onError wasn't attached yet).
+  const onFail = () => (retried ? setFailed(true) : setRetried(true));
   useEffect(() => {
     const el = img.current;
-    if (el && el.complete && el.naturalWidth === 0) setFailed(true);
+    if (el && el.complete && el.naturalWidth === 0) onFail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const base = src ?? p.src;
+  const url = retried && !src ? `${base}${base.includes("?") ? "&" : "?"}retry=1` : base;
   if (failed && !src) {
     return (
       <div
@@ -51,10 +57,10 @@ export function DemoPhoto({
   return (
     <img
       ref={img}
-      src={src ?? p.src}
+      src={url}
       alt={p.alt}
       draggable={draggable}
-      onError={() => setFailed(true)}
+      onError={onFail}
       className={cn("object-cover", className)}
     />
   );

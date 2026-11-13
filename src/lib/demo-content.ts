@@ -7,19 +7,23 @@
  */
 import { DEMO_POINT } from "./config";
 
+// Bump when files in public/demo/ change. These URLs 404'd before the photos existed, and
+// browsers and the Lovable preview cache those 404s; a new query string sidesteps the stale cache.
+const V = "?v=2";
+
 export const PHOTOS = {
-  potholeBefore: { src: "/demo/pothole-before.webp", alt: "Pothole in the curb lane on S Woodlawn Ave", label: "Pothole, before" },
-  potholeAfter: { src: "/demo/pothole-after.webp", alt: "The same spot on S Woodlawn Ave, freshly patched", label: "Pothole, patched" },
-  neighbor1: { src: "/demo/neighbor-1.webp", alt: "Neighbor's photo of the same pothole, closer", label: "Neighbor photo" },
-  neighbor2: { src: "/demo/neighbor-2.webp", alt: "Neighbor's photo of the pothole at night", label: "Neighbor photo" },
-  neighbor3: { src: "/demo/neighbor-3.webp", alt: "Neighbor's photo of a car swerving around the pothole", label: "Neighbor photo" },
-  tilePothole: { src: "/demo/tile-pothole.webp", alt: "Pothole with broken edges in a residential street", label: "Pothole" },
-  tileStreetlight: { src: "/demo/tile-streetlight.webp", alt: "A dark streetlight at dusk while the others are lit", label: "Streetlight out" },
-  tileTrash: { src: "/demo/tile-trash.webp", alt: "A mattress and garbage bags dumped in an alley", label: "Dumped trash" },
-  tileRats: { src: "/demo/tile-rats.webp", alt: "A rat next to a garbage cart in an alley", label: "Rats" },
-  tileIce: { src: "/demo/tile-ice.webp", alt: "Ice and slush across a residential intersection", label: "Ice on road" },
-  tileGraffiti: { src: "/demo/tile-graffiti.webp", alt: "Graffiti on a brick alley garage", label: "Graffiti" },
-  landingResident: { src: "/demo/landing-resident.webp", alt: "A resident's hand photographing a pothole with a phone", label: "Resident photo" },
+  potholeBefore: { src: `/demo/pothole-before.webp${V}`, alt: "Pothole in the curb lane on S Woodlawn Ave", label: "Pothole, before" },
+  potholeAfter: { src: `/demo/pothole-after.webp${V}`, alt: "The same spot on S Woodlawn Ave, freshly patched", label: "Pothole, patched" },
+  neighbor1: { src: `/demo/neighbor-1.webp${V}`, alt: "Neighbor's photo of the same pothole, closer", label: "Neighbor photo" },
+  neighbor2: { src: `/demo/neighbor-2.webp${V}`, alt: "Neighbor's photo of the pothole at night", label: "Neighbor photo" },
+  neighbor3: { src: `/demo/neighbor-3.webp${V}`, alt: "Neighbor's photo of a car swerving around the pothole", label: "Neighbor photo" },
+  tilePothole: { src: `/demo/tile-pothole.webp${V}`, alt: "Pothole with broken edges in a residential street", label: "Pothole" },
+  tileStreetlight: { src: `/demo/tile-streetlight.webp${V}`, alt: "A dark streetlight at dusk while the others are lit", label: "Streetlight out" },
+  tileTrash: { src: `/demo/tile-trash.webp${V}`, alt: "A mattress and garbage bags dumped in an alley", label: "Dumped trash" },
+  tileRats: { src: `/demo/tile-rats.webp${V}`, alt: "A rat next to a garbage cart in an alley", label: "Rats" },
+  tileIce: { src: `/demo/tile-ice.webp${V}`, alt: "Ice and slush across a residential intersection", label: "Ice on road" },
+  tileGraffiti: { src: `/demo/tile-graffiti.webp${V}`, alt: "Graffiti on a brick alley garage", label: "Graffiti" },
+  landingResident: { src: `/demo/landing-resident.webp${V}`, alt: "A resident's hand photographing a pothole with a phone", label: "Resident photo" },
 } as const;
 export type DemoPhotoKey = keyof typeof PHOTOS;
 
