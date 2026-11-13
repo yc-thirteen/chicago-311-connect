@@ -8,38 +8,100 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource-variable/public-sans";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design system definition.
+ * Fix311 design system. Rules: docs/DESIGN.md. All colors are oklch (hex noted beside each).
  *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
+ * Layers:
+ *   1. Palette     (:root, raw Chicago-flag tokens; never change per theme)
+ *   2. Themes      (.theme-resident / .theme-city set the shadcn variables, radii, type scale)
+ *   3. @theme      (maps both onto Tailwind utilities: bg-lake, text-title-1, rounded-sheet, ...)
  *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ * Blue = the City, marigold = neighbors, green = fixed together, red = a problem.
  */
 
 @theme inline {
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-civic: var(--civic);
-  --color-civic-foreground: var(--civic-foreground);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --font-sans: "Public Sans Variable", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Palette */
+  --color-lake: var(--lake);
+  --color-lake-deep: var(--lake-deep);
+  --color-flag-blue: var(--flag-blue);
+  --color-sky: var(--sky);
+  --color-flag-red: var(--flag-red);
+  --color-red-tint: var(--red-tint);
+  --color-marigold: var(--marigold);
+  --color-marigold-tint: var(--marigold-tint);
+  --color-marigold-ink: var(--marigold-ink);
+  --color-fixed-green: var(--fixed-green);
+  --color-green-tint: var(--green-tint);
+  --color-green-ink: var(--green-ink);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-steel: var(--steel);
+  --color-hairline: var(--hairline);
+  --color-paper: var(--paper);
+  --color-canvas: var(--canvas);
+
+  /* Status (map rings, tracker, tags) */
+  --color-status-reported: var(--flag-red);
+  --color-status-crew: var(--ink);
+  --color-status-done: var(--flag-blue);
+  --color-status-fixed: var(--fixed-green);
+  --color-status-disputed: var(--flag-red);
+  --color-status-hazard: var(--flag-blue);
+
+  /* Radius by hierarchy; values change per theme */
+  --radius-sheet: var(--r-sheet);
+  --radius-card: var(--r-card);
+  --radius-tile: var(--r-tile);
+  --radius-input: var(--r-input);
+  --radius-button: var(--r-button);
+  --radius-chip: var(--r-chip);
+  --radius-sm: var(--r-input);
+  --radius-md: var(--r-input);
+  --radius-lg: var(--r-card);
+  --radius-xl: var(--r-card);
+  --radius-2xl: var(--r-sheet);
+
+  /* One shadow, floating layers only */
+  --shadow-float: 0 1px 2px rgb(20 33 61 / 0.08), 0 12px 32px -8px rgb(20 33 61 / 0.22);
+
+  /* Type scale; values change per theme (text-display, text-title-1, ...) */
+  --text-display: var(--fs-display);
+  --text-display--line-height: var(--lh-display);
+  --text-display--letter-spacing: -0.025em;
+  --text-display--font-weight: 800;
+  --text-title-1: var(--fs-title-1);
+  --text-title-1--line-height: var(--lh-title-1);
+  --text-title-1--letter-spacing: var(--ls-title-1);
+  --text-title-1--font-weight: var(--fw-title-1);
+  --text-title-2: var(--fs-title-2);
+  --text-title-2--line-height: var(--lh-title-2);
+  --text-title-2--letter-spacing: var(--ls-title-2);
+  --text-title-2--font-weight: var(--fw-title-2);
+  --text-body: var(--fs-body);
+  --text-body--line-height: var(--lh-body);
+  --text-body-strong: var(--fs-body);
+  --text-body-strong--line-height: var(--lh-body);
+  --text-body-strong--font-weight: 600;
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: var(--lh-caption);
+  --text-caption--letter-spacing: var(--ls-caption);
+  --text-caption--font-weight: 500;
+  --text-data-xl: var(--fs-data-xl);
+  --text-data-xl--line-height: var(--lh-data-xl);
+  --text-data-xl--letter-spacing: var(--ls-data-xl);
+  --text-data-xl--font-weight: var(--fw-data-xl);
+  --text-data: var(--fs-data);
+  --text-data--line-height: var(--lh-data);
+  --text-data--font-weight: var(--fw-data);
+
+  /* shadcn mapping */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -75,77 +137,181 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* 1. Palette ------------------------------------------------------------------ */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0.004 240);
-  --foreground: oklch(0.2 0.03 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 250);
-  --primary: oklch(0.72 0.12 225);
-  --primary-foreground: oklch(0.18 0.03 250);
-  --civic: oklch(0.58 0.22 25);
-  --civic-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.01 240);
-  --secondary-foreground: oklch(0.2 0.03 250);
-  --muted: oklch(0.95 0.01 240);
-  --muted-foreground: oklch(0.5 0.03 250);
-  --accent: oklch(0.93 0.03 225);
-  --accent-foreground: oklch(0.2 0.03 250);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.9 0.01 240);
-  --input: oklch(0.9 0.01 240);
-  --ring: oklch(0.72 0.12 225);
-  --chart-1: oklch(0.72 0.12 225);
-  --chart-2: oklch(0.58 0.22 25);
-  --chart-3: oklch(0.4 0.07 250);
-  --chart-4: oklch(0.83 0.15 85);
-  --chart-5: oklch(0.65 0.15 150);
-  --sidebar: oklch(0.98 0.004 240);
-  --sidebar-foreground: oklch(0.2 0.03 250);
-  --sidebar-primary: oklch(0.72 0.12 225);
-  --sidebar-primary-foreground: oklch(0.18 0.03 250);
-  --sidebar-accent: oklch(0.95 0.01 240);
-  --sidebar-accent-foreground: oklch(0.2 0.03 250);
-  --sidebar-border: oklch(0.9 0.01 240);
-  --sidebar-ring: oklch(0.72 0.12 225);
+  --lake: oklch(0.512 0.11 238.4); /* #0E6E9E primary; white text 5.6:1 */
+  --lake-deep: oklch(0.438 0.093 238.2); /* #0A587F hover / pressed */
+  --flag-blue: oklch(0.731 0.123 229.5); /* #41B6E6 fills only, never white text */
+  --sky: oklch(0.961 0.018 227.3); /* #E6F5FC AI-filled rows, accents */
+  --flag-red: oklch(0.579 0.234 23.9); /* #E4002B problems only */
+  --red-tint: oklch(0.949 0.023 4.5); /* #FDE8EC */
+  --marigold: oklch(0.78 0.144 69.4); /* #F2A541 neighbors only */
+  --marigold-tint: oklch(0.968 0.025 78.9); /* #FEF3E2 */
+  --marigold-ink: oklch(0.494 0.109 66.9); /* #8A5300 */
+  --fixed-green: oklch(0.637 0.133 157.6); /* #2FA36B */
+  --green-tint: oklch(0.952 0.022 163.1); /* #E3F4EB */
+  --green-ink: oklch(0.515 0.11 157.5); /* #1E7A4E */
+  --ink: oklch(0.252 0.056 264); /* #14213D */
+  --ink-2: oklch(0.313 0.059 264.8); /* #22304F raised surface on the ink header */
+  --steel: oklch(0.523 0.041 257.4); /* #5B6B82 */
+  --hairline: oklch(0.913 0.012 252.1); /* #DDE3EA */
+  --paper: oklch(0.981 0.003 247.9); /* #F7F9FB */
+  --canvas: oklch(0.959 0.007 247.9); /* #EEF2F6 */
+  --white: oklch(1 0 0);
 }
 
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+/* 2. Themes --------------------------------------------------------------------
+ * :root falls back to the resident theme so the landing page and portals look right. */
+:root,
+.theme-resident {
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--white);
+  --card-foreground: var(--ink);
+  --popover: var(--white);
+  --popover-foreground: var(--ink);
+  --primary: var(--lake);
+  --primary-foreground: var(--white);
+  --secondary: var(--sky);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.955 0.006 247.9); /* #EEF1F5 */
+  --muted-foreground: var(--steel);
+  --accent: var(--sky);
+  --accent-foreground: var(--ink);
+  --destructive: var(--flag-red);
+  --destructive-foreground: var(--white);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--lake);
+  --chart-1: var(--flag-blue);
+  --chart-2: var(--marigold);
+  --chart-3: var(--fixed-green);
+  --chart-4: var(--flag-red);
+  --chart-5: var(--steel);
+  --sidebar: var(--white);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--lake);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--sky);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--lake);
+
+  /* Shape: soft, delivery-app */
+  --radius: 1.25rem;
+  --r-sheet: 1.75rem; /* 28 */
+  --r-card: 1.25rem; /* 20 */
+  --r-tile: 1rem; /* 16 */
+  --r-input: 0.75rem; /* 12 */
+  --r-button: 999px;
+  --r-chip: 999px;
+  --button-h: 3.5rem; /* 56 */
+  --button-px: 1.5rem;
+  --button-fs: 1.0625rem; /* 17 */
+
+  /* Type: base 16, ratio ~1.25 */
+  --fs-display: 2.5rem; /* 40 */
+  --lh-display: 2.75rem;
+  --fs-title-1: 1.75rem; /* 28 */
+  --lh-title-1: 2rem;
+  --ls-title-1: -0.02em;
+  --fw-title-1: 750;
+  --fs-title-2: 1.25rem; /* 20 */
+  --lh-title-2: 1.625rem;
+  --ls-title-2: -0.01em;
+  --fw-title-2: 700;
+  --fs-body: 1rem; /* 16 */
+  --lh-body: 1.5rem;
+  --fs-caption: 0.8125rem; /* 13 */
+  --lh-caption: 1.125rem;
+  --ls-caption: 0.005em;
+  --fs-data-xl: 3rem; /* 48 */
+  --lh-data-xl: 3rem;
+  --ls-data-xl: -0.03em;
+  --fw-data-xl: 800;
+  --fs-data: 1rem;
+  --lh-data: 1.25rem;
+  --fw-data: 650;
+}
+
+.theme-city {
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--white);
+  --card-foreground: var(--ink);
+  --popover: var(--white);
+  --popover-foreground: var(--ink);
+  --primary: var(--lake);
+  --primary-foreground: var(--white);
+  --secondary: oklch(0.934 0.01 247.9); /* #E4EAF0 */
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.934 0.01 247.9);
+  --muted-foreground: var(--steel);
+  --accent: var(--sky);
+  --accent-foreground: var(--ink);
+  --destructive: var(--flag-red);
+  --destructive-foreground: var(--white);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--lake);
+  --chart-1: var(--flag-blue);
+  --chart-2: var(--marigold);
+  --chart-3: var(--fixed-green);
+  --chart-4: var(--flag-red);
+  --chart-5: var(--steel);
+  --sidebar: var(--white);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--lake);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--sky);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--lake);
+
+  /* Shape: tight, console */
+  --radius: 0.5rem;
+  --r-sheet: 0.625rem; /* 10 */
+  --r-card: 0.5rem; /* 8 */
+  --r-tile: 0.375rem; /* 6 */
+  --r-input: 0.375rem; /* 6 */
+  --r-button: 0.5rem; /* 8 */
+  --r-chip: 0.25rem; /* 4 */
+  --button-h: 2.25rem; /* 36 */
+  --button-px: 0.875rem;
+  --button-fs: 0.875rem; /* 14 */
+
+  /* Type: base 14, ratio ~1.2, denser */
+  --fs-display: 2.25rem; /* not used in the console; kept for completeness */
+  --lh-display: 2.5rem;
+  --fs-title-1: 1.375rem; /* 22 */
+  --lh-title-1: 1.75rem;
+  --ls-title-1: -0.015em;
+  --fw-title-1: 700;
+  --fs-title-2: 1rem; /* 16 */
+  --lh-title-2: 1.375rem;
+  --ls-title-2: -0.005em;
+  --fw-title-2: 650;
+  --fs-body: 0.875rem; /* 14 */
+  --lh-body: 1.25rem;
+  --fs-caption: 0.75rem; /* 12 */
+  --lh-caption: 1rem;
+  --ls-caption: 0.01em;
+  --fs-data-xl: 2.25rem; /* 36 */
+  --lh-data-xl: 2.5rem;
+  --ls-data-xl: -0.025em;
+  --fw-data-xl: 750;
+  --fs-data: 0.8125rem; /* 13 */
+  --lh-data: 1.125rem;
+  --fw-data: 550;
+}
+
+/* Theme roots paint their own canvas and type so a themed <div> works anywhere. */
+.theme-resident,
+.theme-city {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
 }
 
 @layer base {
@@ -153,9 +319,48 @@
     border-color: var(--color-border);
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    /* Every number is tabular: money, counts, dates, time badges. */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Visible focus on everything; shadcn components that draw their own ring keep it. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* On the ink header, lake blue disappears; use flag blue. */
+  .on-ink :focus-visible {
+    outline-color: var(--flag-blue);
+  }
+}
+
+/* Map: keep attribution legible but quiet; markers own the shadow. */
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+/* Reduced motion: CSS-side kill switch. motion/react uses <MotionConfig reducedMotion="user">. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

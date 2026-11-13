@@ -21,16 +21,16 @@ function Index() {
       <div className="w-full max-w-xl text-center">
         <div className="mb-3 flex justify-center gap-1" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="text-2xl text-civic">✶</span>
+            <span key={i} className="text-2xl text-flag-red">✶</span>
           ))}
         </div>
         <h1 className="text-5xl font-extrabold tracking-tight">Fix311</h1>
         <p className="mt-3 text-lg text-muted-foreground">Chicago service requests, start to finish.</p>
         <div className="mt-10 grid gap-4">
-          <Button asChild size="xl">
+          <Button asChild size="lg">
             <Link to="/resident">I live in Chicago</Link>
           </Button>
-          <Button asChild size="xl" variant="civic">
+          <Button asChild size="lg" variant="ink">
             <Link to="/city">I work for a ward office</Link>
           </Button>
         </div>
