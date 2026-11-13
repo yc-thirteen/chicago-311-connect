@@ -14,6 +14,7 @@ import { MapLegend } from "./MapLegend";
 import { FilterMenu } from "./FilterMenu";
 import { DemoPhoto } from "./DemoPhoto";
 import { STATUS_LABEL } from "./MapMarker";
+import { useCityUpdates } from "./thread/use-updates";
 
 // Resident filters (SPEC §6.2). An empty selection means "All".
 const FILTERS: { value: string; label: string; icon: string; cats: Category[] }[] = [
@@ -62,7 +63,16 @@ function useHeight<T extends HTMLElement>() {
   return [ref, h] as const;
 }
 
-function MyReports({ mine, onPick }: { mine: DemoMarker[]; onPick: (id: string) => void }) {
+function MyReports({
+  mine,
+  updated,
+  onPick,
+}: {
+  mine: DemoMarker[];
+  /** Reports with an unseen "Update from the City". */
+  updated: ReadonlySet<string>;
+  onPick: (id: string) => void;
+}) {
   if (!mine.length) return null;
   return (
     <section aria-labelledby="mine-h" className="mt-2 border-t-8 border-muted pt-3">
@@ -80,10 +90,17 @@ function MyReports({ mine, onPick }: { mine: DemoMarker[]; onPick: (id: string) 
               <DemoPhoto photo={m.photo ?? "tilePothole"} showLabel={false} className="size-11 shrink-0 rounded-input" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-caption font-semibold text-ink">{m.title}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-steel">
-                  <span aria-hidden="true" className={cn("size-2 rounded-full", m.hazard ? "bg-flag-blue" : DOT[m.status])} />
-                  {m.hazard ? `Hazard, ${m.age}` : `${STATUS_LABEL[m.status]}, ${m.age}`}
-                </span>
+                {updated.has(m.id) ? (
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-lake">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-lake" />
+                    Update from the City
+                  </span>
+                ) : (
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-steel">
+                    <span aria-hidden="true" className={cn("size-2 rounded-full", m.hazard ? "bg-flag-blue" : DOT[m.status])} />
+                    {m.hazard ? `Hazard, ${m.age}` : `${STATUS_LABEL[m.status]}, ${m.age}`}
+                  </span>
+                )}
               </span>
               {m.neighbors > 0 ? (
                 <span className="shrink-0 rounded-chip bg-marigold-tint px-2 py-1 text-caption font-semibold text-marigold-ink">
@@ -118,7 +135,12 @@ export function ResidentHome() {
 
   const cats = filters.length ? FILTERS.filter((f) => filters.includes(f.value)).flatMap((f) => f.cats) : null;
   const visible = cats ? reports.filter((m) => cats.includes(m.category)) : reports;
-  const mine = reports.filter((m) => m.mine || m.joined);
+  const updates = useCityUpdates();
+  // Your reports: reported, +1'd, voted on or commented on; the ones with a City update first.
+  const updated = new Set(updates.byReport.keys());
+  const mine = reports
+    .filter((m) => m.mine || m.joined || updates.engaged.has(m.id))
+    .sort((a, b) => Number(updated.has(b.id)) - Number(updated.has(a.id)));
   const active = reports.find((m) => m.id === selected);
 
   const select = useCallback(
@@ -178,7 +200,12 @@ export function ResidentHome() {
               </Link>
             </Button>
           }
-          extra={<MyReports mine={mine} onPick={select} />}
+          extra={<MyReports mine={mine} updated={updated} onPick={select} />}
+          updates={
+            updates.latest
+              ? { count: updates.count, onOpen: () => select(updates.latest!.reportId) }
+              : undefined
+          }
         />
 
         {/* The map itself, last in tab order (markers are also reachable from Heads up). */}

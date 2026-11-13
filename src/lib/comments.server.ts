@@ -1,5 +1,5 @@
 /**
- * Server-only: insert an official official reply with the service role (bypasses RLS).
+ * Server-only: insert an official City reply with the service role (bypasses RLS).
  * Returns { ok: false } instead of throwing when the table, the report or the env is missing,
  * so the console keeps the reply locally and the demo never hangs.
  */
@@ -16,6 +16,7 @@ export type OfficialReplyRow = {
   verdict: null;
   ai_label: null;
   is_official: true;
+  notify_all: boolean;
   flagged: false;
   is_demo: true;
   demo_key: string | null;
@@ -24,7 +25,11 @@ export type OfficialReplyRow = {
 
 export type OfficialReplyResult = { ok: true; row: OfficialReplyRow } | { ok: false; reason: string; row: null };
 
-export async function insertOfficialReply(input: { report_id: string; body: string }): Promise<OfficialReplyResult> {
+export async function insertOfficialReply(input: {
+  report_id: string;
+  body: string;
+  notify_all?: boolean | undefined;
+}): Promise<OfficialReplyResult> {
   const err = validateCommentBody(input.body);
   if (err) return { ok: false, reason: "invalid", row: null };
   const [reports, comments] = await Promise.all([adminTable("reports"), adminTable("comments")]);
@@ -44,6 +49,7 @@ export async function insertOfficialReply(input: { report_id: string; body: stri
         body: input.body.trim(),
         photo_urls: [],
         is_official: true,
+        notify_all: input.notify_all !== false,
         flagged: false,
         is_demo: true,
       })

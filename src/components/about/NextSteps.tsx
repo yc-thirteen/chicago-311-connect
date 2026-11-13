@@ -1,71 +1,41 @@
-import type { ExpansionCity, RoadmapStage } from "@/content/about";
-import { cn } from "@/lib/utils";
+import type { ExpansionCity, Point, Source } from "@/content/about";
 import { ExpansionMapSlot } from "./ExpansionMapSlot";
-import { Section, SourceLink } from "./primitives";
+import { PhaseLegend } from "./ExpansionMapParts";
+import { PointItem, Section, SourceLink } from "./primitives";
 
-/** Chicago first, then cities that publish 311 data. Roadmap is a real sequence: Now → Later. */
+/**
+ * Next steps: three moves, then the expansion map. The map follows the Market plan exactly:
+ * Chicago (Year 1), Illinois mid-size cities (Years 2–3), large cities in other states
+ * (Years 4–5), New York and Los Angeles (Years 6–7).
+ */
 export function NextSteps({
-  roadmap,
+  steps,
   cities,
+  populationSource,
 }: {
-  roadmap: RoadmapStage[];
+  steps: Point[];
   cities: ExpansionCity[];
+  populationSource: Source;
 }) {
   return (
-    <Section
-      id="next"
-      title="Next steps"
-      dek="Pilot in Hyde Park, Chicago, then cities with open 311 data."
-    >
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
-        <ExpansionMapSlot cities={cities} />
+    <Section id="next" title="Next steps" dek="Prove it in Chicago, then grow city by city.">
+      <ul className="grid gap-8 md:grid-cols-3 md:gap-10">
+        {steps.map((s) => (
+          <li key={s.title}>
+            <PointItem point={s} tone="city" />
+          </li>
+        ))}
+      </ul>
 
-        {roadmap.length ? (
-          <ol className="relative">
-            {roadmap.map((s, i) => {
-              const now = s.when === "Now";
-              const last = i === roadmap.length - 1;
-              return (
-                <li
-                  key={s.when + s.title}
-                  className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-4 pb-7 last:pb-0"
-                >
-                  {last ? null : (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-5 bottom-0 left-[9px] w-0.5 bg-hairline"
-                    />
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "relative mt-0.5 size-5 rounded-full border-[3px]",
-                      now ? "border-lake bg-lake" : "border-lake bg-white",
-                    )}
-                  />
-                  <div className="min-w-0">
-                    <p
-                      className={cn("text-caption font-semibold", now ? "text-lake" : "text-steel")}
-                    >
-                      {s.when}
-                    </p>
-                    <p className="text-body-strong text-ink">{s.title}</p>
-                    <p className="mt-0.5 text-body text-steel line-clamp-2">{s.detail}</p>
-                    {s.sources?.length ? (
-                      <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2">
-                        {s.sources.map((src) => (
-                          <SourceLink key={src.url} source={src} />
-                        ))}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <p className="text-body text-steel">The roadmap is on its way.</p>
-        )}
+      <div className="mt-12">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <PhaseLegend className="hidden md:flex" />
+          <p className="flex flex-wrap items-baseline gap-x-2 text-caption text-steel">
+            <span>Populations:</span>
+            <SourceLink source={populationSource} />
+          </p>
+        </div>
+        <ExpansionMapSlot cities={cities} />
       </div>
     </Section>
   );

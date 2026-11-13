@@ -1,7 +1,8 @@
 /**
- * The City's 2027 plan (the console "cart", SPEC §7.4). One source of truth for both platforms:
- * the console adds/removes/publishes; the resident app reads `scheduledForMarker` (month + treatment,
- * never dollars) once a block's item is published.
+ * The City's repair schedule (the projects selected in the AI Priority Queue). One source of truth
+ * for both platforms: the console selects, removes and publishes; the resident app reads
+ * `scheduledForMarker` (month, treatment and predicted cost: repair costs are public) once a
+ * block's item is published. `amount` is the AI predicted cost (prediction costMid) at selection.
  *
  * Storage: Supabase `work_orders` (status 'in_plan' | 'published', sort_order, variant, month —
  * docs/sql/003_plan.sql) with a realtime subscription when the table exists. Fallback that always
@@ -16,15 +17,18 @@ import { BLOCKS, blockForMarker } from "./blocks";
 
 export type PlanItem = {
   blockId: string;
+  /** Predicted cost in dollars (prediction costMid when selected). */
   amount: number;
   quantities: Record<string, number>;
   sortOrder: number;
   status: "in_plan" | "published";
+  /** Scheduled month, e.g. "May 2027". */
   month: string;
+  /** Legacy column; the queue always schedules the full repair. */
   variant: "full" | "patch";
 };
 export type Plan = { items: PlanItem[]; publishedAt: number | null };
-/** What restorePlan() needs to undo a change (e.g. Fill by priority). */
+/** What restorePlan() needs to undo a change (e.g. AI auto-select). */
 export type PlanSnapshot = Plan;
 export type AddInput = Omit<PlanItem, "sortOrder" | "status"> & { status?: PlanItem["status"] | undefined };
 
@@ -239,17 +243,17 @@ export function clearPlan() {
   void demoteRemote(ids);
 }
 
-/** Checkout: every item becomes published; residents of those blocks see the scheduled month. */
+/** Publish the repair schedule: every item becomes published; residents of those blocks see it. */
 export function publishPlan() {
   const p = read();
   write({ items: p.items.map((i) => ({ ...i, status: "published" as const })), publishedAt: Date.now() }, { remote: "all" });
 }
 
 /**
- * Add several items one by one (150 ms apart, motion 5b) and return a snapshot for Undo.
- * The caller picks the items (src/lib/fill-by-priority.ts); no AI is involved.
+ * Add several items one by one (150 ms apart) and return a snapshot for Undo. Used by
+ * "AI auto-select urgent"; the caller picks the items (src/lib/priority-queue.ts), no AI involved.
  */
-export function fillByPriority(items: AddInput[], opts: { staggerMs?: number } = {}): PlanSnapshot {
+export function addManyToPlan(items: AddInput[], opts: { staggerMs?: number } = {}): PlanSnapshot {
   const snapshot = read();
   const stagger = opts.staggerMs ?? 150;
   items.forEach((item, i) => {
@@ -257,6 +261,15 @@ export function fillByPriority(items: AddInput[], opts: { staggerMs?: number } =
     else window.setTimeout(() => addToPlan(item), i * stagger);
   });
   return snapshot;
+}
+
+/** Remove several blocks at once (turning "AI auto-select urgent" off). */
+export function removeManyFromPlan(blockIds: string[]) {
+  if (!blockIds.length) return;
+  const p = read();
+  const drop = new Set(blockIds);
+  write({ ...p, items: p.items.filter((i) => !drop.has(i.blockId)) });
+  void demoteRemote(blockIds);
 }
 
 /** Undo: put the plan back exactly as it was. */
@@ -269,17 +282,17 @@ export function restorePlan(snapshot: PlanSnapshot) {
 }
 
 // ---------------------------------------------------------------------------
-// Resident side (status only, never dollars)
+// Resident side: "Scheduled by the City · Apr 2027 · predicted $112K"
 // ---------------------------------------------------------------------------
 
-/** Non-null only when the marker's block is in the published plan. */
-export function scheduledForMarker(plan: Plan, markerId: string): { month: string; treatmentLabel: string } | null {
+/** Non-null only when the marker's block is in the PUBLISHED schedule. `cost` = predicted dollars. */
+export function scheduledForMarker(plan: Plan, markerId: string): { month: string; treatmentLabel: string; cost: number } | null {
   const block = blockForMarker(markerId);
   if (!block) return null;
   const item = plan.items.find((i) => i.blockId === block.id && i.status === "published");
   if (!item) return null;
   const treatmentLabel = item.variant === "patch" ? "Patch repair" : block.draft.treatmentLabel;
-  return { month: item.month, treatmentLabel };
+  return { month: item.month, treatmentLabel, cost: item.amount };
 }
 
 export function plannedTotal(plan: Plan) {

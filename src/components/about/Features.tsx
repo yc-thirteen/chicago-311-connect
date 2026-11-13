@@ -43,7 +43,7 @@ export function Features({ features }: { features: Feature[] }) {
       {desktop.length ? (
         <div className={phone.length ? "mt-14" : undefined}>
           <h3 className="text-body-strong text-ink">For City government</h3>
-          <ul className="mt-4 grid gap-x-6 gap-y-8 sm:grid-cols-2">
+          <ul className="mt-4 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {desktop.map((f) => (
               <li key={f.caption + f.screenshot} className="min-w-0">
                 <Screenshot src={f.screenshot} alt={f.alt} aspect="desktop" />

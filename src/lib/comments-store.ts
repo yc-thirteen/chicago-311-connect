@@ -15,6 +15,12 @@
  *   "Still icy" / "Cleared") vote, so it shows in the thread.
  *   recordJoin — called wherever a +1 ("I'm on this too") happens, so it shows as a compact event.
  *
+ * City updates: an official reply posted with "Notify everyone on this report" (notifyAll, on by
+ * default) becomes an in-app update for every device that reported, +1'd, voted on or commented on
+ * that report (badge on its marker + "Update from the City" banner; targeting rules in
+ * thread-rules.ts, the hook in components/fix311/thread/use-updates.ts). Seen updates are kept
+ * in a per-device seen-set (localStorage), synced across tabs like the messages. No email or SMS.
+ *
  * Privacy: messages carry a display name (first name + last initial) and never a device id or a
  * location. Photos are re-encoded through a canvas (≤ 800 px JPEG), which also drops EXIF/GPS.
  * Browser APIs are touched only on first subscription and inside actions; SSR gets the seeds.
@@ -71,6 +77,8 @@ export type ThreadMessage = {
   /** What the AI photo check said ("pothole still visible"); shown with an AiChip. */
   aiLabel: string | null;
   official: boolean;
+  /** Official replies: "Notify everyone on this report" (badge + banner for everyone on it). */
+  notifyAll: boolean;
   flagged: boolean;
   createdAt: number;
   /** seed = thread-seed.ts; local = this browser only; db = public.comments. */
@@ -94,6 +102,7 @@ const SEEDS: ThreadMessage[] = SEED_MESSAGES.map((s) => ({
   verdict: s.verdict ?? null,
   aiLabel: s.aiLabel ?? null,
   official: s.kind === "official_reply",
+  notifyAll: s.kind === "official_reply",
   flagged: false,
   createdAt: Date.parse(s.at),
   source: "seed",
@@ -111,6 +120,7 @@ for (const s of SEEDS) SEEDS_BY_REPORT.set(s.reportId, [...(SEEDS_BY_REPORT.get(
 
 const KEY = "fix311.comments.v1";
 const NAME_KEY = "fix311.displayName.v1";
+const SEEN_KEY = "fix311.cityUpdatesSeen.v1";
 const CHANNEL = "fix311-comments";
 const MAX_LOCAL = 80;
 
@@ -174,6 +184,8 @@ type Row = {
   verdict: "fixed" | "still_broken" | null;
   ai_label: string | null;
   is_official: boolean | null;
+  /** 007: "Notify everyone on this report" (official replies; default true). */
+  notify_all?: boolean | null;
   flagged: boolean | null;
   is_demo: boolean | null;
   demo_key: string | null;
@@ -274,6 +286,7 @@ function fromRow(r: Row, mine: Set<string>): ThreadMessage {
     verdict: r.verdict,
     aiLabel: r.ai_label,
     official: !!r.is_official,
+    notifyAll: !!r.is_official && r.notify_all !== false,
     flagged: !!r.flagged,
     createdAt: Date.parse(r.created_at) || Date.now(),
     source: "db",
@@ -366,6 +379,19 @@ function computeThread(reportId: string): ThreadMessage[] {
   return out;
 }
 
+let allCache: { v: number; list: ThreadMessage[] } | null = null;
+
+/** Every message on every report (seeds, local, database), each thread merged as in useThread. */
+function computeAll(): ThreadMessage[] {
+  if (allCache && allCache.v === version) return allCache.list;
+  const ids = new Set<string>(SEEDS_BY_REPORT.keys());
+  for (const m of readLocal().messages) ids.add(m.reportId);
+  if (remoteState === "live") for (const r of remoteRows) ids.add(uuidToKey.get(r.report_id) ?? r.report_id);
+  const list = [...ids].flatMap((id) => computeThread(id));
+  allCache = { v: version, list: list.length ? list : EMPTY };
+  return allCache.list;
+}
+
 const listeners = new Set<() => void>();
 function changed() {
   version++;
@@ -380,6 +406,7 @@ function ensureStarted() {
     bc = new BroadcastChannel(CHANNEL);
     bc.onmessage = () => {
       local = null;
+      seen = null;
       changed();
     };
   } catch {
@@ -388,6 +415,9 @@ function ensureStarted() {
   window.addEventListener("storage", (e) => {
     if (e.key === KEY) {
       local = null;
+      changed();
+    } else if (e.key === SEEN_KEY) {
+      seen = null;
       changed();
     } else if (e.key === NAME_KEY) changed();
   });
@@ -415,6 +445,52 @@ export function useThread(reportId: string): ThreadMessage[] {
 export function getThread(reportId: string): ThreadMessage[] {
   ensureStarted();
   return computeThread(reportId);
+}
+
+/** Every message on every report (for City updates). SSR gets the seeds. */
+export function useAllMessages(): ThreadMessage[] {
+  return useSyncExternalStore(subscribe, computeAll, () => SEEDS);
+}
+
+// ---------------------------------------------------------------------------
+// City updates seen on this device (localStorage, synced across tabs)
+// ---------------------------------------------------------------------------
+
+const EMPTY_SEEN: ReadonlySet<string> = new Set();
+let seen: ReadonlySet<string> | null = null;
+
+function readSeen(): ReadonlySet<string> {
+  if (seen) return seen;
+  try {
+    const raw = window.localStorage.getItem(SEEN_KEY);
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    seen = new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    seen = new Set();
+  }
+  return seen;
+}
+
+/** Ids of official replies this device has already seen (badge cleared). Empty during SSR. */
+export function useSeenUpdates(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, readSeen, () => EMPTY_SEEN);
+}
+
+/** Mark City updates as seen (they stay in the thread; the badge and banner go). */
+export function markUpdatesSeen(ids: string[]): void {
+  if (typeof window === "undefined" || !ids.length) return;
+  ensureStarted();
+  const cur = readSeen();
+  if (ids.every((id) => cur.has(id))) return;
+  const next = [...cur, ...ids.filter((id) => !cur.has(id))].slice(-300);
+  seen = new Set(next);
+  try {
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+  } catch {
+    // Storage full: seen for this tab only.
+  }
+  bc?.postMessage("changed");
+  changed();
 }
 
 /** True once public.comments is live (otherwise everything is local mock data, tagged Simulated). */
@@ -498,6 +574,7 @@ function newMessage(p: Partial<ThreadMessage> & Pick<ThreadMessage, "reportId" |
     verdict: null,
     aiLabel: null,
     official: false,
+    notifyAll: false,
     flagged: false,
     createdAt: Date.now(),
     source: "local",
@@ -532,16 +609,22 @@ const AI_TIMEOUT_MS = 8000;
  * (the public can't insert official rows). Without the table or the service key, the reply stays
  * in this browser (and its other tabs), tagged Simulated like every official reply in the demo.
  */
-export async function postOfficialReply(input: { reportId: string; body: string }): Promise<PostResult> {
+export async function postOfficialReply(input: {
+  reportId: string;
+  body: string;
+  /** "Notify everyone on this report" (default on): in-app update for everyone on it. */
+  notifyAll?: boolean | undefined;
+}): Promise<PostResult> {
   ensureStarted();
   const err = validateCommentBody(input.body);
   if (err) return { ok: false, error: err };
   const body = input.body.trim();
+  const notifyAll = input.notifyAll !== false;
   if (remoteState === "live") {
     try {
       const { postOfficialReply: serverPost } = await import("@/server-fns/comments.functions");
       const res = await Promise.race([
-        serverPost({ data: { report_id: input.reportId, body } }),
+        serverPost({ data: { report_id: input.reportId, body, notify_all: notifyAll } }),
         new Promise<null>((r) => setTimeout(() => r(null), AI_TIMEOUT_MS)),
       ]);
       if (res && res.ok && res.row) {
@@ -555,7 +638,7 @@ export async function postOfficialReply(input: { reportId: string; body: string 
       // Fall through to the local copy.
     }
   }
-  addLocal(newMessage({ reportId: input.reportId, kind: "official_reply", author: "City of Chicago", body, official: true }));
+  addLocal(newMessage({ reportId: input.reportId, kind: "official_reply", author: "City of Chicago", body, official: true, notifyAll }));
   return { ok: true, saved: false };
 }
 
@@ -597,6 +680,8 @@ export function recordJoin(e: JoinEvent): void {
 /** For tests: reset module state. */
 export function __resetForTests() {
   local = null;
+  seen = null;
+  allCache = null;
   remoteRows = [];
   remoteState = "idle";
   started = false;

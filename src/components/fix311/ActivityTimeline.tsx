@@ -23,6 +23,7 @@ import { DemoPhoto } from "./DemoPhoto";
 import { HonestyTag } from "./HonestyTag";
 import { ThreadItem } from "./thread/ThreadItem";
 import { OfficialComposer, ResidentComposer } from "./thread/Composer";
+import { scheduledLine, scheduledMessage } from "./use-scheduled";
 
 type Audience = "resident" | "city";
 
@@ -75,7 +76,13 @@ function Step({
   );
 }
 
-export type TimelineScheduled = { month: string; treatment: string; daysOnSite: number };
+export type TimelineScheduled = {
+  month: string;
+  treatment: string;
+  daysOnSite: number;
+  /** Predicted cost from the published plan, "$112K" (public, like the month). */
+  cost?: string | null | undefined;
+};
 
 type Item = {
   key: string;
@@ -103,7 +110,7 @@ const HERO_FALLBACK = HYDE_PARK_MARKERS.find((m) => m.id === HERO_ID)!;
  * (reported, City marked it complete, disputed, scheduled) and the thread (neighbor comments
  * with photos, "Still broken" / "It's fixed" checks with the AI chip, +1s, official City replies)
  * in one vertical timeline, oldest first. Residents get the neighbor composer; the console gets
- * the official one. No dollar amounts: residents see status only.
+ * the official one. Once the City publishes its schedule, both see the month and the predicted cost.
  */
 export function ActivityTimeline({
   audience,
@@ -259,11 +266,12 @@ export function ActivityTimeline({
               reportId,
               kind: "official_reply",
               author: "City of Chicago",
-              body: `The City scheduled this repair for ${scheduled.month}.`,
+              body: scheduledMessage({ month: scheduled.month, costLabel: scheduled.cost ?? null }),
               photos: [],
               verdict: null,
               aiLabel: null,
               official: true,
+              notifyAll: false,
               flagged: false,
               createdAt: at,
               source: "local",
@@ -282,9 +290,9 @@ export function ActivityTimeline({
         node: "bg-ink text-white",
         body: (
           <>
-            <p className="text-body-strong text-ink">{scheduled.treatment} scheduled</p>
+            <p className="text-body-strong text-ink">{scheduledLine({ month: scheduled.month, costLabel: scheduled.cost ?? null })}</p>
             <p className="text-caption text-steel">
-              {scheduled.month}, {scheduled.daysOnSite} {scheduled.daysOnSite === 1 ? "day" : "days"} on site
+              {scheduled.treatment}, {scheduled.daysOnSite} {scheduled.daysOnSite === 1 ? "day" : "days"} on site
             </p>
           </>
         ),

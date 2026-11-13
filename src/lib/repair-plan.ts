@@ -1,9 +1,9 @@
 /**
- * Compatibility layer over src/lib/plan-store.ts (the 2027 plan "cart"). Older call sites use
+ * Compatibility layer over src/lib/plan-store.ts (the repair schedule). Older call sites use
  * these names; new code should use usePlan / addToPlan / scheduledForMarker directly.
  *
  * For residents, a block counts as scheduled only once its plan item is PUBLISHED, so `funded`
- * here lists published items (residents never see in-progress planning or dollars).
+ * here lists published items (residents never see in-progress selections).
  */
 import { useMemo } from "react";
 import { addToPlan, clearPlan, removeFromPlan, usePlan, type PlanItem } from "./plan-store";
@@ -32,7 +32,7 @@ export function resetPlan() {
   clearPlan();
 }
 
-/** The published block a resident report belongs to, if any (status only, never dollars). */
+/** The published block a resident report belongs to, if any. */
 export function scheduledBlockFor(plan: RepairPlan, markerId: string): Block | undefined {
   const block = blockForMarker(markerId);
   return block && plan.funded.some((f) => f.blockId === block.id) ? block : undefined;

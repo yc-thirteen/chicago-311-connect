@@ -56,7 +56,6 @@ export type ReportMapProps = {
   onSelectReport?: ((id: string) => void) | undefined;
   selectedBlockId?: string | null | undefined;
   onSelectBlock?: ((id: string | null) => void) | undefined;
-  onHoverBlock?: ((id: string | null) => void) | undefined;
   showDensity?: boolean | undefined;
   afterPlan?: boolean | undefined;
   planBlockIds?: string[] | undefined;
@@ -69,9 +68,12 @@ export type ReportMapProps = {
 };
 
 // Report density is what neighbors are saying, so it uses the marigold ramp (light → deep).
-// Blocks in the plan, in the "After plan" view, switch to flag blue: the City is acting.
+// Blocks in the plan, in the "After plan" view, switch to flag blue: the City is acting. Selected
+// projects always carry a lake-blue outline.
 const DENSITY = ["#FCE7C4", "#F7C77E", "#F2A541", "#D9822B"];
 const PLAN = "#41B6E6";
+/** Outline of a block whose project is selected in the AI Priority Queue (every view). */
+const PLAN_OUTLINE = "#0E6E9E";
 const FIT_PAD = 60;
 
 type LineKind = "damaged" | "work" | "ice";
@@ -106,10 +108,13 @@ function ensureLayers(
         type: "line",
         source: "blocks",
         paint: {
+          // Open block = ink; projects in the repair schedule = lake blue outline; hover = ink.
           "line-color": [
             "case",
             ["==", ["get", "selected"], 1],
             "#14213D",
+            ["==", ["get", "planned"], 1],
+            PLAN_OUTLINE,
             ["==", ["get", "hover"], 1],
             "#14213D",
             "#ffffff",
@@ -117,6 +122,8 @@ function ensureLayers(
           "line-width": [
             "case",
             ["==", ["get", "selected"], 1],
+            3.5,
+            ["==", ["get", "planned"], 1],
             3,
             ["==", ["get", "hover"], 1],
             2,
@@ -125,6 +132,8 @@ function ensureLayers(
           "line-opacity": [
             "case",
             ["==", ["get", "selected"], 1],
+            1,
+            ["==", ["get", "planned"], 1],
             1,
             ["==", ["get", "hover"], 1],
             0.6,
@@ -220,7 +229,6 @@ export default function ReportMapInner(props: ReportMapProps) {
     onSelectReport,
     selectedBlockId,
     onSelectBlock,
-    onHoverBlock,
     showDensity = true,
     afterPlan = false,
     planBlockIds,
@@ -286,11 +294,13 @@ export default function ReportMapInner(props: ReportMapProps) {
       features: BLOCKS.map((b) => {
         const [w, s, e, n] = b.bbox;
         const t = totalReports(b);
-        const inPlan = afterPlan && !!planBlockIds?.includes(b.id);
+        const planned = !!planBlockIds?.includes(b.id);
+        const inPlan = afterPlan && planned;
         return {
           type: "Feature" as const,
           properties: {
             id: b.id,
+            planned: planned ? 1 : 0,
             fill: inPlan ? PLAN : DENSITY[t > 20 ? 3 : t > 12 ? 2 : t > 6 ? 1 : 0]!,
             // Invisible but still clickable when the density layer is off.
             opacity: inPlan ? 0.6 : showDensity ? (b.id === hover ? 0.85 : 0.7) : 0.001,
@@ -552,15 +562,9 @@ export default function ReportMapInner(props: ReportMapProps) {
                 e: Parameters<NonNullable<React.ComponentProps<typeof Map>["onMouseMove"]>>[0],
               ) => {
                 const id = blockId(e);
-                if (id !== hover) {
-                  setHover(id);
-                  onHoverBlock?.(id);
-                }
+                if (id !== hover) setHover(id);
               },
-              onMouseLeave: () => {
-                setHover(null);
-                onHoverBlock?.(null);
-              },
+              onMouseLeave: () => setHover(null),
               onClick: (
                 e: Parameters<NonNullable<React.ComponentProps<typeof Map>["onClick"]>>[0],
               ) => onSelectBlock?.(blockId(e)),
@@ -607,6 +611,7 @@ export default function ReportMapInner(props: ReportMapProps) {
               age={m.age}
               hazard={m.hazard ?? false}
               label={`${m.title}, ${m.address}`}
+              updatesFor={city ? undefined : m.id}
               selected={m.id === selected}
               urgent={city && urgent.has(m.id)}
               arriving={arriving === m.id}

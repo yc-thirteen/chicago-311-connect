@@ -7,7 +7,12 @@
 --
 -- WHAT IT CREATES
 --   table     comments (id, report_id, kind, author_display, body, photo_urls, verdict, ai_label,
---             is_official, flagged, is_demo, demo_key, created_at)
+--             is_official, notify_all, flagged, is_demo, demo_key, created_at)
+--             notify_all = "Notify everyone on this report" on an official reply (the console's
+--             checkbox is on by default and the server function sends true; the column default is
+--             false so neighbor rows never carry it):
+--             every device that reported, +1'd, voted on or commented on the report gets an
+--             in-app update (marker badge + "Update from the City" banner). No email or SMS.
 --   function  fix311_comment_photos_ok(text[])  CHECK helper for photo_urls
 --             flag_comment(comment_id uuid)     SECURITY DEFINER: only sets flagged = true
 --   realtime  comments added to supabase_realtime (new messages show in both apps live)
@@ -16,14 +21,14 @@
 --
 -- SECURITY (RLS on)
 --   - anon/authenticated may SELECT every row (the thread is public, like the map) and INSERT
---     only rows with is_official = false, flagged = false, is_demo = true, demo_key null,
+--     only rows with is_official = false, notify_all = false, flagged = false, is_demo = true, demo_key null,
 --     kind comment/verification/join, a "First L." display name (or 'A neighbor'), and a
 --     created_at within 5 minutes of now. No UPDATE, no DELETE.
 --   - CHECKs on every row: body ≤ 500 characters, no links (http(s)://, www., bare domains),
 --     at most 2 photos, each a demo photo key or a small JPEG data URL; official rows are
 --     exactly the official replies.
 --   - Flagging goes through flag_comment(), which can only set flagged = true on a
---     non-official row. Official official replies are inserted by the server function
+--     non-official row. Official City replies are inserted by the server function
 --     src/server-fns/comments.functions.ts with the service role.
 --   - No personal data: first name + last initial only; no device ids, no locations (photos are
 --     re-encoded in the browser, which strips EXIF/GPS).
@@ -62,11 +67,15 @@ create table if not exists public.comments (
   verdict text,
   ai_label text,
   is_official boolean not null default false,
+  notify_all boolean not null default false,
   flagged boolean not null default false,
   is_demo boolean not null default false,
   demo_key text unique,
   created_at timestamptz not null default now()
 );
+
+-- Re-run safety (an earlier draft of this file had no notify_all column).
+alter table public.comments add column if not exists notify_all boolean not null default false;
 
 create index if not exists comments_report_created_idx on public.comments (report_id, created_at);
 
@@ -109,6 +118,10 @@ begin
     alter table public.comments add constraint comments_official_is_reply
       check (is_official = (kind = 'official_reply'));
   end if;
+  if not exists (select 1 from pg_constraint where conname = 'comments_notify_official_only') then
+    alter table public.comments add constraint comments_notify_official_only
+      check (not notify_all or is_official);
+  end if;
 end $$;
 
 -- 3. RLS: public read; public insert of neighbor rows only ---------------------------
@@ -124,6 +137,7 @@ create policy "neighbors add demo comments" on public.comments
   for insert to anon, authenticated
   with check (
     is_official = false
+    and notify_all = false
     and flagged = false
     and is_demo = true
     and demo_key is null
@@ -168,9 +182,9 @@ end $$;
 -- Fictional neighbors, demo photos (public/demo/), Chicago time. Shown with a "Simulated" tag.
 -- Official replies are authored "City of Chicago".
 insert into public.comments
-  (report_id, kind, author_display, body, photo_urls, verdict, ai_label, is_official, flagged, is_demo, demo_key, created_at)
+  (report_id, kind, author_display, body, photo_urls, verdict, ai_label, is_official, notify_all, flagged, is_demo, demo_key, created_at)
 select r.id, s.kind, s.author_display, s.body, s.photo_urls, s.verdict, s.ai_label,
-       s.kind = 'official_reply', false, true, s.demo_key, s.created_at
+       s.kind = 'official_reply', s.kind = 'official_reply', false, true, s.demo_key, s.created_at
 from public.reports r
 cross join (values
   ('m1-c1', 'comment', 'Dev P.',
@@ -208,6 +222,7 @@ on conflict (demo_key) do update set
   verdict = excluded.verdict,
   ai_label = excluded.ai_label,
   is_official = excluded.is_official,
+  notify_all = excluded.notify_all,
   flagged = false,
   is_demo = true,
   created_at = excluded.created_at;

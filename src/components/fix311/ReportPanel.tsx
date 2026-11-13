@@ -65,7 +65,7 @@ export function ReportPanel({ marker, onClose }: { marker: DemoMarker; onClose?:
               neighbors={marker.neighbors}
               scheduled={
                 scheduled
-                  ? { month: scheduled.month, treatment: scheduled.treatmentLabel, daysOnSite: scheduled.daysOnSite }
+                  ? { month: scheduled.month, treatment: scheduled.treatmentLabel, daysOnSite: scheduled.daysOnSite, cost: scheduled.costLabel }
                   : undefined
               }
             />

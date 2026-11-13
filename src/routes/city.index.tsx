@@ -8,34 +8,33 @@ import { money } from "@/lib/format";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { WARD_MENU_BUDGET, type Category } from "@/lib/demo-content";
+import type { Category } from "@/lib/demo-content";
 import { BLOCKS, type Block } from "@/lib/blocks";
 import { useReports } from "@/lib/reports-store";
-import { rankReports } from "@/lib/priority";
+import { isSafetyRisk, rankReports, URGENT_SCORE } from "@/lib/priority";
 import { priorityInputsFor } from "@/lib/priority-seed";
 import { usePriorityWeights } from "@/lib/priority-weights";
-import { blockOfReport, draftFor, useDraftsVersion, usePrecomputeDrafts, warmDrafts } from "@/lib/drafts";
-import { blockPriority, pickFill, type Candidate } from "@/lib/fill-by-priority";
-import { addToPlan, clearPlan, fillByPriority, getPlan, plannedTotal, publishPlan, removeFromPlan, restorePlan, usePlan } from "@/lib/plan-store";
+import { draftFor, useDraftsVersion, usePrecomputeDrafts, warmDrafts } from "@/lib/drafts";
+import { autoSelectIds, blockIdOf, buildQueue, selectionSummary, whySentences, type Project } from "@/lib/priority-queue";
+import { useRepairHistory, type RepairType } from "@/lib/repair-history";
+import { addManyToPlan, addToPlan, clearPlan, getPlan, publishPlan, removeFromPlan, removeManyFromPlan, restorePlan, usePlan } from "@/lib/plan-store";
 import { useAiCalls } from "@/lib/ai/client";
-import { BudgetBar } from "@/components/fix311/BudgetBar";
 import { ReportMap } from "@/components/fix311/ReportMap";
 import { WorkOrderPanel } from "@/components/fix311/WorkOrderPanel";
-import { ReportPanel } from "@/components/fix311/ReportPanel";
-import { PriorityList, type RankedRow } from "@/components/fix311/PriorityList";
-import { PlanCart } from "@/components/fix311/PlanCart";
-import { BlockPopover } from "@/components/fix311/BlockPopover";
 import { PublishDialog } from "@/components/fix311/PublishDialog";
-import { MonitorStrip } from "@/components/fix311/MonitorStrip";
 import { FilterMenu } from "@/components/fix311/FilterMenu";
+import { PriorityQueue, QueueSection } from "@/components/console/PriorityQueue";
+import { KpiStrip } from "@/components/console/KpiStrip";
+import { CompareCard, type CompareRow } from "@/components/console/CompareCard";
+import { PredictionAccuracyCard } from "@/components/console/PredictionAccuracyCard";
 
 export const Route = createFileRoute("/city/")({
   head: () => ({
     meta: [
       { title: "Government Console — Fix311 Government Console" },
-      { name: "description", content: "Rank what to fix, plan the year's repairs within budget, and publish the plan to residents." },
+      { name: "description", content: "Rank what to fix, plan the year's repairs, and publish the plan to residents." },
       { property: "og:title", content: "Government Console — Fix311 Government Console" },
-      { property: "og:description", content: "Rank what to fix, plan the year's repairs within budget, and publish the plan to residents." },
+      { property: "og:description", content: "Rank what to fix, plan the year's repairs, and publish the plan to residents." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -43,20 +42,22 @@ export const Route = createFileRoute("/city/")({
   component: Console,
 });
 
-const FILTERS: { key: string; label: string; icon: Category; cats: Category[] }[] = [
-  { key: "road", label: "Road", icon: "pothole", cats: ["pothole"] },
-  { key: "lights", label: "Streetlights", icon: "streetlight", cats: ["streetlight"] },
-  { key: "trees", label: "Trees", icon: "tree", cats: ["tree"] },
-  { key: "sidewalks", label: "Sidewalks", icon: "sidewalk", cats: ["sidewalk"] },
+/** Map filters. The first four are the repair project types the queue shows. */
+const FILTERS: { key: string; label: string; icon: Category; cats: Category[]; type?: RepairType }[] = [
+  { key: "road", label: "Road", icon: "pothole", cats: ["pothole"], type: "road" },
+  { key: "lights", label: "Streetlights", icon: "streetlight", cats: ["streetlight"], type: "streetlights" },
+  { key: "trees", label: "Trees", icon: "tree", cats: ["tree"], type: "trees" },
+  { key: "sidewalks", label: "Sidewalks", icon: "sidewalk", cats: ["sidewalk"], type: "sidewalks" },
   { key: "hazards", label: "Hazards", icon: "ice", cats: ["ice", "snow", "flooding"] },
   { key: "sanitation", label: "Sanitation", icon: "trash", cats: ["trash", "rodents", "graffiti"] },
 ];
 
-/**
- * Popover anchor: the block's north edge, a little past it, so the popup (placed above when it
- * fits) leaves the whole block and its markers visible below it (QA-W #4).
- */
-const northEdge = (b: Block) => ({ lng: (b.bbox[0] + b.bbox[2]) / 2, lat: b.bbox[3] + (b.bbox[3] - b.bbox[1]) * 0.12 });
+type View = "now" | "after" | "compare";
+const VIEWS: { value: View; label: string }[] = [
+  { value: "now", label: "Now" },
+  { value: "after", label: "After plan" },
+  { value: "compare", label: "Compare" },
+];
 
 function useReducedMotionSafe() {
   const [reduce, setReduce] = useState(false);
@@ -73,6 +74,7 @@ function useReducedMotionSafe() {
 function Console() {
   const reports = useReports();
   const weights = usePriorityWeights();
+  const history = useRepairHistory();
   const plan = usePlan();
   const reduce = useReducedMotionSafe();
   // AI drafts (draft-work-order) replace formula drafts as they arrive; precompute runs once.
@@ -83,168 +85,175 @@ function Console() {
 
   // Empty = All (FilterMenu convention).
   const [filters, setFilters] = useState<string[]>([]);
-  const [view, setView] = useState<"now" | "after">("now");
+  const [view, setView] = useState<View>("now");
   const [density, setDensity] = useState(true);
-  const [pop, setPop] = useState<{ blockId: string; reportId: string | null } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
   const [flyToId, setFlyToId] = useState<string | null>(null);
-  const [hoverBlock, setHoverBlock] = useState<string | null>(null);
-  const [details, setDetails] = useState<{ blockId: string; reportId: string | null } | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [autoOn, setAutoOn] = useState(false);
+  const [autoAdded, setAutoAdded] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(true);
 
-  // Seed time: draft every block once (no AI). The popover then opens instantly.
+  // Seed time: draft every block once (no AI), so the work order opens instantly.
   useEffect(() => {
     warmDrafts();
   }, []);
 
-  // Ranking: a public formula over every open report (no AI). Re-sorts live when weights change.
-  const rows: RankedRow[] = useMemo(() => {
-    const byId = new Map(reports.map((r) => [r.id, r]));
-    return rankReports(priorityInputsFor(reports), weights)
-      .map((r) => ({ ...r, report: byId.get(r.id)! }))
-      .filter((r) => r.report);
-  }, [reports, weights]);
-  const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-
-  // Block priority for Fill by priority: the block's best report (urgent first), else density.
-  const candidates: Candidate[] = useMemo(
-    () =>
-      BLOCKS.flatMap((b) => {
-        const d = draftFor(b);
-        if (!d) return [];
-        const inBlock = rows.filter((r) => blockOfReport(r.report)?.id === b.id);
-        return [{ ...blockPriority(b, inBlock), amount: d.estimate.total }];
-      }),
-    [rows],
+  const inputs = useMemo(() => priorityInputsFor(reports), [reports]);
+  // The queue: every repair project, ranked by the urgency formula (no AI), priced by the prediction.
+  const queue: Project[] = useMemo(
+    () => buildQueue({ blocks: BLOCKS, markers: reports, inputs, weights, history }),
+    [reports, inputs, weights, history],
   );
+  const types = filters.length ? FILTERS.filter((f) => filters.includes(f.key) && f.type).map((f) => f.type!) : [];
+  const shown = filters.length ? queue.filter((p) => types.includes(p.type)) : queue;
 
-  const planned = plannedTotal(plan);
-  const left = WARD_MENU_BUDGET - planned;
-  const planIds = plan.items.map((i) => i.blockId);
-  const blockName = (id: string) => {
+  const selected = useMemo(() => new Set(plan.items.map((i) => i.blockId)), [plan]);
+  const publishedIds = useMemo(() => new Set(plan.items.filter((i) => i.status === "published").map((i) => i.blockId)), [plan]);
+  const amountOf = (p: Project) => plan.items.find((i) => i.blockId === p.id)?.amount ?? p.prediction.costMid;
+  const summary = selectionSummary(queue, selected, amountOf);
+  const why = whySentences(queue, selected);
+  const urgentProjects = queue.filter((p) => p.urgency.urgent);
+  const status: "empty" | "draft" | "published" =
+    plan.items.length === 0 ? "empty" : plan.items.every((i) => i.status === "published") ? "published" : "draft";
+
+  // Map flags: markers on urgent projects, and reports that score 70+ themselves.
+  const reportScores = useMemo(() => rankReports(inputs, weights), [inputs, weights]);
+  const urgentBlockIds = new Set(urgentProjects.map((p) => p.id));
+  const urgentIds = reports
+    .filter((r) => urgentBlockIds.has(blockIdOf(r, BLOCKS) ?? "") || reportScores.some((s) => s.id === r.id && s.urgent))
+    .filter((r) => inputs.some((i) => i.id === r.id))
+    .map((r) => r.id);
+  // One badge per place: petition flags only on blocks where no marker already shows Urgent.
+  const petitionBlockIds = queue
+    .filter((p) => p.input.signatures > 0 && !reports.some((r) => urgentIds.includes(r.id) && blockIdOf(r, BLOCKS) === p.id))
+    .map((p) => p.id);
+  const visibleCats = (filters.length ? FILTERS.filter((f) => filters.includes(f.key)) : FILTERS).flatMap((f) => f.cats);
+
+  // Planning (select, auto-select, publish) never calls AI; the one-time precompute isn't planning.
+  const aiCallsWhilePlanning = aiCalls.filter((c) => c.at >= mountedAt.current && !c.report_id.startsWith("precompute")).length;
+
+  const nameOf = (id: string) => {
     const b = BLOCKS.find((x) => x.id === id);
     return b?.label ?? b?.name ?? id;
   };
-  const projects = plan.items.map((i) => ({ id: i.blockId, name: blockName(i.blockId), amount: i.amount }));
-  const previewBlock = hoverBlock && !planIds.includes(hoverBlock) ? hoverBlock : null;
-  const previewDraft = previewBlock ? draftFor(previewBlock) : null;
-  const preview = previewBlock && previewDraft ? { id: previewBlock, name: blockName(previewBlock), amount: previewDraft.estimate.total } : undefined;
-
-  const visibleCats = (filters.length ? FILTERS.filter((f) => filters.includes(f.key)) : FILTERS).flatMap((f) => f.cats);
-  const urgentIds = rows.filter((r) => r.urgent).map((r) => r.id);
-  // A petition block whose report is already flagged urgent shows ONE badge on that marker
-  // (QA-W #3); block flags remain for petitions without an urgent marker.
-  const petitionBlockIds = [
-    ...new Set(
-      reports
-        .filter((r) => r.petition && r.petition.signatures > 0 && !urgentIds.includes(r.id))
-        .map((r) => blockOfReport(r)?.id)
-        .filter((x): x is string => !!x),
-    ),
-  ];
-  // Planning (add, remove, fill, publish) never calls AI; the one-time precompute isn't planning.
-  const aiCallsWhilePlanning = aiCalls.filter((c) => c.at >= mountedAt.current && !c.report_id.startsWith("precompute")).length;
-
-  const openBlock = (blockId: string, reportId: string | null = null) => {
-    setPop({ blockId, reportId });
-    setSelectedReport(reportId);
+  const planInput = (p: Project, amount = p.prediction.costMid, quantities?: Record<string, number>) => {
+    const d = draftFor(p.block);
+    return {
+      blockId: p.id,
+      amount,
+      quantities: quantities ?? Object.fromEntries((d?.estimate.lines ?? []).map((l) => [l.key, l.qty])),
+      month: d?.month ?? p.block.draft.month,
+      variant: "full" as const,
+    };
   };
-  // From the list: fly to the report (it may be off screen). From the map: it's already in view,
-  // so don't move the map; the popup then opens above the block instead of covering it.
-  const selectReport = (id: string, fly = true) => {
+
+  const select = (id: string, on: boolean, amount?: number, quantities?: Record<string, number>) => {
+    const p = queue.find((x) => x.id === id);
+    if (!p) return;
+    if (on) {
+      addToPlan(planInput(p, amount, quantities));
+      toast(`Added to the repair schedule: ${nameOf(id)}`, { description: `AI predicted ${money(amount ?? p.prediction.costMid)}, ${planInput(p).month}` });
+    } else {
+      removeFromPlan(id);
+      setAutoAdded((a) => a.filter((x) => x !== id));
+    }
+  };
+
+  const auto = (on: boolean) => {
+    setAutoOn(on);
+    if (on) {
+      const ids = autoSelectIds(queue, selected);
+      if (!ids.length) {
+        toast(`Every project scoring ${URGENT_SCORE} or more is already selected`);
+        setAutoAdded([]);
+        return;
+      }
+      const items = ids.map((id) => planInput(queue.find((p) => p.id === id)!));
+      const snapshot = addManyToPlan(items, { staggerMs: reduce ? 0 : 150 });
+      setAutoAdded(ids);
+      toast(`AI selected ${ids.length.toLocaleString("en-US")} urgent ${ids.length === 1 ? "project" : "projects"}`, {
+        description: `${money(items.reduce((s, i) => s + i.amount, 0))} predicted. No AI calls: score ${URGENT_SCORE} or more.`,
+        duration: 8_000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            restorePlan(snapshot);
+            setAutoOn(false);
+            setAutoAdded([]);
+          },
+        },
+      });
+    } else {
+      removeManyFromPlan(autoAdded.filter((id) => selected.has(id)));
+      setAutoAdded([]);
+    }
+  };
+
+  const openProject = (id: string, fly = true) => {
+    setOpenId(id);
+    setSelectedReport(null);
+    if (fly) setFlyToId(id);
+  };
+  const selectReport = (id: string) => {
     const r = reports.find((x) => x.id === id);
     if (!r) return;
-    const b = blockOfReport(r);
     setSelectedReport(id);
-    if (fly) setFlyToId(id);
-    if (b) setPop({ blockId: b.id, reportId: id });
-    else setPop(null);
+    const b = blockIdOf(r, BLOCKS);
+    if (b) setOpenId(b);
   };
 
-  const add = (blockId: string, variant: "full" | "patch", amount?: number, quantities?: Record<string, number>) => {
-    const b = BLOCKS.find((x) => x.id === blockId);
-    const d = draftFor(blockId);
-    if (!b || !d) return;
-    const cost = amount ?? (variant === "patch" && d.patch ? d.patch.cost : d.estimate.total);
-    if (cost > WARD_MENU_BUDGET - plannedTotal(getPlan())) return; // never past 100%
-    addToPlan({
-      blockId,
-      amount: cost,
-      quantities: quantities ?? (variant === "patch" ? { patch: 1 } : Object.fromEntries(d.estimate.lines.map((l) => [l.key, l.qty]))),
-      month: d.month,
-      variant,
-    });
-    setHoverBlock(null);
-    toast(`Added to plan: ${blockName(blockId)}`, { description: `${variant === "patch" ? "Patch only, " : ""}${money(cost)}, ${d.month}` });
-  };
-
-  const fill = () => {
-    const pick = pickFill(candidates, new Set(planIds), left);
-    if (!pick.length) {
-      toast("Nothing else fits", { description: `${money(left)} left in the budget.` });
-      return;
-    }
-    const items = pick.map((c) => {
-      const d = draftFor(c.blockId)!;
-      return { blockId: c.blockId, amount: c.amount, quantities: Object.fromEntries(d.estimate.lines.map((l) => [l.key, l.qty])), month: d.month, variant: "full" as const };
-    });
-    const snapshot = fillByPriority(items, { staggerMs: reduce ? 0 : 150 });
-    const sum = pick.reduce((s, c) => s + c.amount, 0);
-    toast(`Added ${pick.length} ${pick.length === 1 ? "repair" : "repairs"} by priority`, {
-      description: `${money(sum)}. No AI calls.`,
-      // Fill animates in over ~1.5 s; leave time to undo after it settles.
-      duration: 10_000,
-      action: { label: "Undo", onClick: () => restorePlan(snapshot) },
-    });
-  };
-
-  const popBlock = pop ? BLOCKS.find((b) => b.id === pop.blockId) : undefined;
-  const popRow = pop?.reportId ? rowById.get(pop.reportId) : undefined;
-  const popReport = pop?.reportId ? reports.find((r) => r.id === pop.reportId) : undefined;
-  // Anchor on the block (it's a block popup); a report outside any block anchors on its pin.
-  const anchor = popBlock ? northEdge(popBlock) : popReport ? { lng: popReport.lng, lat: popReport.lat } : null;
-  const signaturesFor = (b: Block) =>
-    reports.filter((r) => blockOfReport(r)?.id === b.id).reduce((m, r) => Math.max(m, r.petition?.signatures ?? 0), 0);
-
-  // Escape closes the details panel wherever focus is (it covers the plan column).
+  // Escape closes the work order (it covers the queue column).
   useEffect(() => {
-    if (!details) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDetails(null);
+    if (!openId) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenId(null);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [details]);
-  const detailBlock = details ? BLOCKS.find((b) => b.id === details.blockId) : undefined;
-  const detailReport = details?.reportId ? reports.find((r) => r.id === details.reportId) : undefined;
-  const detailItem = detailBlock ? plan.items.find((i) => i.blockId === detailBlock.id) : undefined;
+  }, [openId]);
+  const openBlock: Block | undefined = openId ? BLOCKS.find((b) => b.id === openId) : undefined;
+  const openProjectRow = openId ? queue.find((p) => p.id === openId) : undefined;
+  const openItem = openBlock ? plan.items.find((i) => i.blockId === openBlock.id) : undefined;
+
+  // Compare: the effect of the selected projects (Now vs After plan), from the same data.
+  // Open reports = every report on a project block (block counts + new reports) + open reports elsewhere.
+  const outside = inputs.filter((i) => {
+    const r = reports.find((x) => x.id === i.id);
+    return r ? !blockIdOf(r, BLOCKS) : false;
+  }).length;
+  const openReports = queue.reduce((s, p) => s + p.input.reports, 0) + outside;
+  const fixedReports = queue.filter((p) => selected.has(p.id)).reduce((s, p) => s + p.input.reports, 0);
+  const compareRows: CompareRow[] = [
+    { label: "Open reports", now: openReports, after: Math.max(0, openReports - fixedReports) },
+    { label: `Urgent projects (${URGENT_SCORE}+)`, now: urgentProjects.length, after: urgentProjects.filter((p) => !selected.has(p.id)).length },
+    { label: "Safety-risk locations", now: queue.filter((p) => isSafetyRisk(p.input)).length, after: queue.filter((p) => isSafetyRisk(p.input) && !selected.has(p.id)).length },
+    { label: "Open neighbor petitions", now: summary.petitionsTotal, after: summary.petitionsTotal - summary.petitionsCovered },
+  ];
 
   return (
     <TooltipProvider delayDuration={100}>
       <main className="flex h-[calc(100dvh-3.5rem)] min-h-[640px] flex-col overflow-clip">
-        <h1 className="sr-only">Every repair, priced and prioritized by AI.</h1>
-        {/* Budget bar: always visible under the navy header (SPEC §7.1) */}
-        <div className="shrink-0 border-b border-hairline bg-card px-5 py-1">
-          <BudgetBar compact text total={WARD_MENU_BUDGET} projects={projects} preview={preview} />
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-b border-hairline bg-card px-4 py-2">
+          <h1 className="text-title-1 whitespace-nowrap text-ink">Every repair, priced and prioritized by AI.</h1>
+          <KpiStrip
+            openReports={openReports}
+            urgent={urgentProjects.length}
+            selected={summary.count}
+            cost={summary.cost}
+            crewDays={summary.crewDays}
+            status={status}
+          />
         </div>
 
         <div className="relative flex min-h-0 flex-1 overflow-clip">
-          <aside aria-label="Priorities" className="flex min-h-0 w-[280px] shrink-0 flex-col overflow-clip border-r border-hairline bg-card xl:w-[320px]">
-            <PriorityList
-              rows={rows}
-              selectedId={selectedReport}
-              onSelect={(r) => selectReport(r.id)}
-              onHover={(r) => setHoverBlock(r ? (blockOfReport(r.report)?.id ?? null) : null)}
-            />
-          </aside>
-
           <section aria-label="City map" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
-            {/* Toolbar above the map (not over it): live counts, then the map controls. */}
+            {/* Toolbar above the map (not over it). */}
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-canvas px-3 py-2">
-              <MonitorStrip reports={reports} className="mr-auto" />
               <FilterMenu
                 options={FILTERS.map((f) => ({ value: f.key, label: f.label, icon: `/icons/${f.icon}.png` }))}
                 value={filters}
                 onChange={setFilters}
-                allLabel="All reports"
+                allLabel="All types"
                 className="shadow-none ring-1 ring-hairline ring-inset"
               />
               <button
@@ -265,141 +274,133 @@ function Console() {
                 </span>
                 <span className="hidden xl:inline">Density</span>
               </button>
+              <span className="mr-auto hidden items-center gap-1.5 text-caption text-steel lg:inline-flex">
+                <span aria-hidden="true" className="h-3 w-4 rounded-[3px] ring-[2.5px] ring-lake ring-inset" />
+                Selected
+              </span>
               <ToggleGroup
                 type="single"
                 value={view}
-                onValueChange={(v) => v && setView(v as "now" | "after")}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  setView(v as View);
+                  if (v === "compare") setCompareOpen(true);
+                }}
                 aria-label="Map view"
-                className="h-11 gap-0 overflow-hidden rounded-button bg-white ring-1 ring-hairline ring-inset"
+                className="ml-auto h-11 gap-0 overflow-hidden rounded-button bg-white ring-1 ring-hairline ring-inset"
               >
-                {(["now", "after"] as const).map((v) => (
+                {VIEWS.map((v) => (
                   <ToggleGroupItem
-                    key={v}
-                    value={v}
+                    key={v.value}
+                    value={v.value}
                     className="h-11 min-w-11 rounded-none px-3 text-caption font-semibold text-steel data-[state=on]:bg-ink data-[state=on]:text-white"
                   >
-                    {v === "now" ? "Now" : "After plan"}
+                    {v.label}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
             </div>
-            {/* overflow-clip: markers and the popover never draw outside the map, and nothing can
-                scroll the layout when a control inside takes focus (QA-D #1). */}
+            {/* overflow-clip: markers never draw outside the map, and nothing can scroll the layout. */}
             <div className="relative min-h-0 flex-1 overflow-clip">
-            <ReportMap
-              mode="city"
-              className="absolute inset-0"
-              categories={visibleCats}
-              selectedReportId={selectedReport}
-              onSelectReport={(id) => selectReport(id, false)}
-              selectedBlockId={pop?.blockId ?? null}
-              onSelectBlock={(id) => (id ? openBlock(id) : (setPop(null), setSelectedReport(null)))}
-              onHoverBlock={setHoverBlock}
-              showDensity={density}
-              afterPlan={view === "after"}
-              planBlockIds={planIds}
-              urgentIds={urgentIds}
-              petitionBlockIds={petitionBlockIds}
-              flyToId={flyToId}
-              popover={
-                popBlock && anchor
-                  ? {
-                      ...anchor,
-                      content: (
-                        <BlockPopover
-                          key={`${popBlock.id}-${pop?.reportId ?? ""}`}
-                          block={popBlock}
-                          draft={draftFor(popBlock)}
-                          row={popRow}
-                          item={plan.items.find((i) => i.blockId === popBlock.id)}
-                          left={left}
-                          signatures={signaturesFor(popBlock)}
-                          onAdd={(variant) => add(popBlock.id, variant)}
-                          onRemove={() => removeFromPlan(popBlock.id)}
-                          onDetails={() => setDetails({ blockId: popBlock.id, reportId: pop?.reportId ?? null })}
-                          onPreview={(on) => setHoverBlock(on ? popBlock.id : null)}
-                          onClose={() => {
-                            setPop(null);
-                            setSelectedReport(null);
-                          }}
-                        />
-                      ),
-                    }
-                  : null
-              }
-            />
-
+              <ReportMap
+                mode="city"
+                className="absolute inset-0"
+                categories={visibleCats}
+                selectedReportId={selectedReport}
+                onSelectReport={selectReport}
+                selectedBlockId={openId}
+                onSelectBlock={(id) => (id ? openProject(id, false) : (setOpenId(null), setSelectedReport(null)))}
+                showDensity={density}
+                afterPlan={view !== "now"}
+                planBlockIds={[...selected]}
+                urgentIds={urgentIds}
+                petitionBlockIds={petitionBlockIds}
+                flyToId={flyToId}
+              />
+              {view === "compare" && compareOpen ? (
+                <div className="absolute top-3 left-3 z-20">
+                  <CompareCard rows={compareRows} onClose={() => setCompareOpen(false)} />
+                </div>
+              ) : null}
             </div>
           </section>
 
-          <aside aria-label="2027 plan" className="flex min-h-0 w-[300px] shrink-0 flex-col overflow-clip border-l border-hairline bg-card xl:w-[340px]">
-            <PlanCart
-              plan={plan}
-              selectedBlockId={pop?.blockId ?? null}
+          <aside aria-label="AI Priority Queue" className="relative flex min-h-0 w-[380px] shrink-0 flex-col overflow-clip border-l border-hairline bg-card xl:w-[440px]">
+            <PriorityQueue
+              projects={shown}
+              totalProjects={queue.length}
+              selected={selected}
+              publishedIds={publishedIds}
+              openId={openId}
+              summary={summary}
+              why={why}
+              autoOn={autoOn}
               aiCallsWhilePlanning={aiCallsWhilePlanning}
-              onOpen={(id) => {
-                openBlock(id);
-                setFlyToId(id);
-              }}
-              onRemove={removeFromPlan}
-              onHover={setHoverBlock}
-              onFill={fill}
+              status={status}
+              onToggle={(id, on) => select(id, on)}
+              onAuto={auto}
+              onOpen={(id) => openProject(id)}
               onPublish={() => setPublishOpen(true)}
               onClear={() => {
                 const snapshot = getPlan();
                 clearPlan();
-                toast("Plan cleared", { duration: 10_000, action: { label: "Undo", onClick: () => restorePlan(snapshot) } });
+                setAutoOn(false);
+                setAutoAdded([]);
+                toast("Repair schedule cleared", { duration: 10_000, action: { label: "Undo", onClick: () => restorePlan(snapshot) } });
               }}
+              footerSlot={
+                <QueueSection title="Prediction accuracy">
+                  <PredictionAccuracyCard />
+                </QueueSection>
+              }
             />
+
+            {/* Engineering work order: a panel over the queue column; the map stays usable.
+                Escape or × closes it and the queue is back. */}
+            <AnimatePresence>
+              {openBlock ? (
+                <motion.section
+                  key={openBlock.id}
+                  role="dialog"
+                  aria-label={`Work order: ${openBlock.label ?? openBlock.name}`}
+                  initial={reduce ? false : { x: 24, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute inset-0 z-40 flex flex-col bg-card"
+                >
+                  <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-1 pl-5">
+                    <p className="text-body-strong text-ink">Work order</p>
+                    <Button variant="ghost" className="h-11 gap-1 text-steel" aria-label="Close work order, back to the queue" onClick={() => setOpenId(null)}>
+                      Back to queue <X aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <WorkOrderPanel
+                      key={openBlock.id}
+                      block={openBlock}
+                      project={openProjectRow}
+                      item={openItem}
+                      onAdd={(amount, quantities) => select(openBlock.id, true, amount, quantities)}
+                      onRemove={() => select(openBlock.id, false)}
+                    />
+                  </div>
+                </motion.section>
+              ) : null}
+            </AnimatePresence>
           </aside>
-        {/* "Report details" / "Cost details": a non-modal panel over the plan column; the map,
-              list and budget bar stay usable. Escape or × closes it (QA-W #8). */}
-          <AnimatePresence>
-            {detailBlock ? (
-              <motion.section
-                key={detailBlock.id + (details?.reportId ?? "")}
-                role="dialog"
-                aria-label={detailReport ? `Report details: ${detailReport.title}` : `Cost details: ${detailBlock.name}`}
-                initial={reduce ? false : { x: 24, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                  className="absolute inset-y-0 right-0 z-40 flex w-[min(460px,100%)] flex-col border-l border-hairline bg-card shadow-float"
-              >
-                <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-1 pl-5">
-                  <p className="text-body-strong text-ink">{detailReport ? "Report details" : "Cost details"}</p>
-                  <Button variant="ghost" size="icon" aria-label="Close details" onClick={() => setDetails(null)}>
-                    <X />
-                  </Button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  {detailReport ? <ReportPanel marker={detailReport} /> : null}
-                  <WorkOrderPanel
-                    key={detailBlock.id}
-                    block={detailBlock}
-                    item={detailItem}
-                    left={left + (detailItem?.amount ?? 0)}
-                    onAdd={(amount, quantities, variant) => add(detailBlock.id, variant, amount, quantities)}
-                    onRemove={() => removeFromPlan(detailBlock.id)}
-                  />
-                </div>
-              </motion.section>
-            ) : null}
-          </AnimatePresence>
         </div>
 
         <PublishDialog
           open={publishOpen}
           onOpenChange={setPublishOpen}
           count={plan.items.length}
-          total={planned}
+          total={plan.items.reduce((s, i) => s + i.amount, 0)}
           onConfirm={() => {
             publishPlan();
-            toast("Plan published", { description: "Residents on these blocks now see the month of their repair." });
+            toast("Repair schedule published", { description: "Residents on these blocks now see the month and the predicted cost." });
           }}
         />
-
-
       </main>
     </TooltipProvider>
   );

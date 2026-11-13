@@ -1,37 +1,65 @@
-import type { ExpansionCity } from "@/content/about";
+import type { ExpansionCity, Phase, PhaseId } from "@/content/about";
+import { PHASES, phaseOf } from "@/content/about";
 import { cn } from "@/lib/utils";
-import { SourceLink } from "./primitives";
 
-/** One line under the city name: what the status means. Plain words. */
-const STATUS_LINE: Record<ExpansionCity["status"], string> = {
-  Pilot: "Live now: the Hyde Park pilot.",
-  Next: "Coming next: same app, their open 311 data.",
-};
-
-/** "Pilot" is lake blue, "Next" neutral. Always text, never color alone. */
-export function CityStatusBadge({
-  status,
+/**
+ * Phase badge: white chip, phase-color dot, ink text ("Years 2–3"). Text carries the meaning;
+ * the dot ties it to the map marker and the Market timeline. Never color alone.
+ */
+export function PhaseBadge({
+  phase,
+  short = false,
   className,
 }: {
-  status: ExpansionCity["status"];
+  phase: PhaseId;
+  /** "Year 1" instead of "Year 1 · Pilot". */
+  short?: boolean | undefined;
   className?: string | undefined;
 }) {
+  const p = phaseOf(phase);
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center rounded-chip px-1.5 text-[11px] leading-none font-semibold",
-        status === "Pilot"
-          ? "bg-lake text-white"
-          : "bg-white text-ink ring-1 ring-hairline ring-inset",
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-chip bg-white px-1.5 text-[11px] leading-none font-semibold whitespace-nowrap text-ink ring-1 ring-hairline ring-inset",
         className,
       )}
     >
-      {status}
+      <PhaseDot phase={p} className="size-2" />
+      {short ? p.label : p.badge}
     </span>
   );
 }
 
-/** Body shared by the map popover and the phone list: name + badge, status line, open data source. */
+export function PhaseDot({ phase, className }: { phase: Phase; className?: string | undefined }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("inline-block size-2.5 shrink-0 rounded-full", className)}
+      style={{ backgroundColor: phase.color }}
+    />
+  );
+}
+
+/** Small legend: one row per phase, dot + label. Sits under the map, not over it. */
+export function PhaseLegend({ className }: { className?: string | undefined }) {
+  return (
+    <ul className={cn("flex flex-wrap gap-x-5 gap-y-2", className)} aria-label="Map legend">
+      {PHASES.map((p) => (
+        <li key={p.id} className="flex items-center gap-1.5 text-caption text-ink">
+          <PhaseDot phase={p} className="size-3 ring-2 ring-white" />
+          {p.badge}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const fmtPop = (n: number) =>
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 })}M people`
+    : `${Math.round(n / 1_000).toLocaleString("en-US")}K people`;
+
+/** Body shared by the map popover and the phone list: name + badge, then population. */
 export function CityDetails({
   city,
   headingId,
@@ -43,15 +71,11 @@ export function CityDetails({
     <>
       <p className="flex flex-wrap items-center gap-2">
         <span id={headingId} className="text-body-strong text-ink">
-          {city.name}
+          {city.name}, {city.state}
         </span>
-        <CityStatusBadge status={city.status} />
+        <PhaseBadge phase={city.phase} />
       </p>
-      <p className="mt-0.5 text-caption text-steel">{STATUS_LINE[city.status]}</p>
-      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-caption font-semibold text-ink">311 data: open</span>
-        <SourceLink source={city.openData} />
-      </p>
+      <p className="mt-0.5 text-caption text-steel">{fmtPop(city.population)} (Census, 2024)</p>
     </>
   );
 }

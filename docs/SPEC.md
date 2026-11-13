@@ -255,6 +255,17 @@ The map is a **shared feature of both platforms**: same data, same markers, diff
 
 ---
 
+## 7. Government Console (`/city`) — Nov 13 rewrite (supersedes §7.1, §7.4 and the §7.8 weights below)
+
+- **Header:** "Fix311 Government Console · for City departments and staff", tabs Map / City Report, city switcher (same cities and phases as the About expansion map), account "City of Chicago · Department staff" (Simulated). Headline: "Every repair, priced and prioritized by AI."
+- **KPI strip** (one strip with dividers): Open reports · Urgent (≥70) · Selected projects · Predicted total cost · Predicted crew-days · Schedule (Draft/Published).
+- **AI Priority Queue** (right card): every candidate project (one per block) ranked by an urgency score 0–100 (`src/lib/priority.ts`, `src/lib/priority-queue.ts`, view `report_priority` in `docs/sql/011_urgency.sql`): severity from photos 25 · number of reports 20 (log-scaled, capped at 20) · days waiting 15 · safety risk 20 (school zone, dark crosswalk, bike lane, park, station, or the AI safety score) · neighbor petition 10 · "City said complete but still broken" 10. Weights are tunable (Weights panel). Rows: rank, type dot (Road / Streetlights / Trees / Sidewalks), location, score bar, AI predicted cost and time, one reason chip; expandable breakdown. "AI auto-select urgent" checks every project ≥ 70. Summary: "N projects selected · Total predicted cost $X · Total predicted crew time Y days". No budget, no cap. "Why the AI ranked these first": 3 sentences computed from data (not AI).
+- **Work order card** (block click): AI predicted cost and time (`src/lib/prediction.ts`: nearest neighbors over ~400 completed City repairs, `src/lib/repair-history.ts`, Simulated), confidence, basis and the 3 most similar past jobs; the engineering estimate (quantities × unit costs) below it; "Add to repair schedule" / "Remove"; road: "Send to CDOT for patching".
+- **Publish repair schedule** — "This is what the City will repair next, when, and what it will cost. — City of Chicago". Residents then see "Scheduled by the City · Apr 2027 · predicted $112K". Repair costs and timelines are public.
+- **Prediction accuracy** card: cost and time error per quarter computed from the history; "Mark a project completed" adds a demo completion and the model updates.
+- **City Report** tab (`/city/report`): year selector, KPIs, monthly spend, spend and construction time by type, most repaired areas (+ heat map), repeat locations, an AI summary ("Written by Claude", saved once per year, Simulated demo summary until generated; aggregates only), Export as PDF (print stylesheet).
+- **Official replies** in a report's thread can "Notify everyone on this report" (in-app badge + "Update from the City" banner for residents who reported, +1'd, voted or commented).
+
 ## 7. City console (`/city`)
 
 Light theme with an ink navy header branded "Fix311 Government Console", desktop-first (1440 wide), still usable at 1024. Staff reach it through `/city/sign-in`.

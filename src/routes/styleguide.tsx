@@ -4,12 +4,9 @@ import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
-  FUNDED_PROJECTS,
   HYDE_PARK_MARKERS,
   NEIGHBORS,
-  NEXT_PROJECT,
   POTHOLE_FIELDS,
-  WARD_MENU_BUDGET,
   YOU,
 } from "@/lib/demo-content";
 import { AiChip } from "@/components/fix311/AiChip";
@@ -19,7 +16,6 @@ import { MapMarker, STATUS_LABEL } from "@/components/fix311/MapMarker";
 import { ReportMap } from "@/components/fix311/ReportMap";
 import { ReportSheet } from "@/components/fix311/ReportSheet";
 import { BeforeAfter } from "@/components/fix311/BeforeAfter";
-import { BudgetBar } from "@/components/fix311/BudgetBar";
 import { StatFigure } from "@/components/fix311/StatFigure";
 import { HonestyTag } from "@/components/fix311/HonestyTag";
 import { NeighborStack } from "@/components/fix311/NeighborStack";
@@ -97,7 +93,6 @@ function Styleguide() {
   const ai = useReplay();
   const [trackerStep, setTrackerStep] = useState<0 | 1 | 2 | 3>(1);
   const [selected, setSelected] = useState<string | null>("m1");
-  const [funded, setFunded] = useState(false);
   const [joined, setJoined] = useState(false);
   const [flowKey, setFlowKey] = useState(0);
   const sel = HYDE_PARK_MARKERS.find((m) => m.id === selected);
@@ -282,20 +277,9 @@ function Styleguide() {
           </div>
         </Section>
 
-        <Section id="budget" title="Budget and savings" note="Money moves when you fund work. Every figure carries its source.">
+        <Section id="savings" title="Savings" note="Every figure carries its source.">
           <Frame theme="city">
-            <BudgetBar total={WARD_MENU_BUDGET} projects={funded ? [...FUNDED_PROJECTS, NEXT_PROJECT] : FUNDED_PROJECTS} />
-            <div className="mt-4 flex gap-2">
-              <Button onClick={() => setFunded(true)} disabled={funded}>
-                {funded ? "Funded" : "Fund $112K"}
-              </Button>
-              {funded ? (
-                <Button variant="ghost" onClick={() => setFunded(false)}>
-                  Undo
-                </Button>
-              ) : null}
-            </div>
-            <div className="mt-8 grid gap-8 border-t border-hairline pt-6 md:grid-cols-3">
+            <div className="grid gap-8 md:grid-cols-3">
               <StatFigure label="Crew trips saved" value={11} before={14} after={3} unit="trips" tag="assumption" />
               <StatFigure label="Reports staff triage" value={100} before={312} after={100} unit="a month" tag="simulated" />
               <StatFigure label="Staff hours saved" value={53} suffix=" h" before={78} after={25} unit="h a month" tag="assumption" />

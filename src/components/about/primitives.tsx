@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HonestyTag } from "@/components/fix311/HonestyTag";
-import type { Source, Tag } from "@/content/about";
+import type { Figure, MaybeSource, Point, Tag } from "@/content/about";
+import { AiChip } from "@/components/fix311/AiChip";
+import { ICONS } from "./icons";
 
 /** Same column as SiteNav: max 1120 px, 16 / 24 px gutters. */
 export const COLUMN = "mx-auto w-full max-w-[1120px] px-4 sm:px-6";
@@ -58,7 +60,7 @@ export function SourceLink({
   source,
   className,
 }: {
-  source: Source | { label: string; url?: undefined };
+  source: MaybeSource;
   className?: string | undefined;
 }) {
   if (!source.url) {
@@ -125,4 +127,93 @@ export function initialsOf(name: string) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+/**
+ * One short point: a lucide icon in a soft tile, a bold title, ≤ 2 lines of body, then optional
+ * "Why AI" line, fine print and sources. `tone` picks the tile tint (blue = the City, marigold =
+ * neighbors, per DESIGN §2).
+ */
+export function PointItem({
+  point,
+  tone = "city",
+  headingLevel = 3,
+  className,
+}: {
+  point: Point;
+  tone?: "city" | "community" | "neutral" | undefined;
+  headingLevel?: 3 | 4 | undefined;
+  className?: string | undefined;
+}) {
+  const Icon = ICONS[point.icon];
+  const H = headingLevel === 3 ? "h3" : "h4";
+  return (
+    <div className={cn("flex min-w-0 gap-3.5", className)}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "inline-flex size-10 shrink-0 items-center justify-center rounded-tile",
+          tone === "community" && "bg-marigold-tint text-marigold-ink",
+          tone === "city" && "bg-sky text-lake",
+          tone === "neutral" && "bg-muted text-ink",
+        )}
+      >
+        <Icon className="size-5" strokeWidth={2} />
+      </span>
+      <div className="min-w-0">
+        <H className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-strong text-ink">
+          {point.title}
+          {point.ai ? <AiChip /> : null}
+        </H>
+        <p className="mt-0.5 text-body text-steel text-pretty">{point.body}</p>
+        {point.why ? (
+          <p className="mt-1.5 text-caption text-ink text-pretty">
+            <span className="font-semibold text-lake">Why AI: </span>
+            {point.why}
+          </p>
+        ) : null}
+        {point.note ? <p className="mt-1 text-caption text-steel">{point.note}</p> : null}
+        {point.sources?.length ? (
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2">
+            {point.sources.map((s) => (
+              <SourceLink key={s.url} source={s} />
+            ))}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A big figure with its label, fine print, honesty tag and source links. Ruled on top in ink, so
+ * a row of them reads as a ledger, not a row of cards. `extra` renders last (e.g. the "How we
+ * got this" math popover).
+ */
+export function FigureTile({
+  figure,
+  extra,
+  className,
+}: {
+  figure: Figure;
+  extra?: ReactNode;
+  className?: string | undefined;
+}) {
+  const links = [...(figure.source ? [figure.source] : []), ...(figure.sources ?? [])];
+  return (
+    <div className={cn("min-w-0 border-t-2 border-ink pt-4", className)}>
+      <p className="text-data-xl text-ink">{figure.value}</p>
+      <p className="mt-1.5 max-w-[30ch] text-body-strong text-ink text-pretty">{figure.label}</p>
+      {figure.note ? <p className="mt-1 max-w-[40ch] text-caption text-steel text-pretty">{figure.note}</p> : null}
+      {figure.tag || links.length ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <ContentTag tag={figure.tag} />
+          {links.map((s) => (
+            <SourceLink key={s.url} source={s} />
+          ))}
+        </div>
+      ) : null}
+      {extra ? <div className="mt-2">{extra}</div> : null}
+    </div>
+  );
 }

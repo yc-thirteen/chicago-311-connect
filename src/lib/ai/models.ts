@@ -25,7 +25,13 @@ export const AI_TIMEOUT_MS = 8_000;
  */
 export const DRAFT_TIMEOUT_MS = 30_000;
 
-export type AiFunctionName = "analyze-photo" | "priority-brief" | "draft-work-order" | "safety-score" | "verify-photo";
+/**
+ * City Report yearly summary (Government Console → City Report). Same Sonnet as the drafts; written
+ * once per year on a staff click, saved, and reused, so it shares the drafts' 30 s budget.
+ */
+export const CITY_REPORT_MODEL = DRAFT_MODEL;
+
+export type AiFunctionName = "analyze-photo" | "priority-brief" | "draft-work-order" | "safety-score" | "verify-photo" | "city-report";
 
 /** What a server function reports back about the AI call it made (null = no AI call). */
 export type AiCallInfo = {

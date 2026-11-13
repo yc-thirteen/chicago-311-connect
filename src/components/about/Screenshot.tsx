@@ -19,7 +19,7 @@ export function aspectOf(item: {
   aspect?: ShotAspect | undefined;
 }): ShotAspect {
   if (item.aspect) return item.aspect;
-  return /city|console|plan|budget|priority|block/i.test(item.screenshot)
+  return /city|console|schedule|priority|block|work-order/i.test(item.screenshot)
     ? "desktop"
     : "phone";
 }
@@ -27,7 +27,7 @@ export function aspectOf(item: {
 /**
  * A real app screenshot in a quiet device frame: phone shots get the ink bezel the resident
  * desktop frame uses; desktop shots get a hairline window. When the file is missing or fails to
- * load (Phase 2 generates /about/*.webp), a neutral placeholder of the same ratio takes its place.
+ * load (console shots are captured after the rebuild), a neutral placeholder of the same ratio takes its place.
  */
 export function Screenshot({
   src,

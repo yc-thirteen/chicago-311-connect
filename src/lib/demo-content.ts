@@ -172,11 +172,3 @@ export const HYDE_PARK_MARKERS: DemoMarker[] = [
   }),
 ];
 
-export type BudgetProject = { id: string; name: string; amount: number };
-export const WARD_MENU_BUDGET = 1_500_000;
-export const FUNDED_PROJECTS: BudgetProject[] = [
-  { id: "p1", name: "E 57th St resurfacing", amount: 412_000 },
-  { id: "p2", name: "S Kimbark Ave ADA ramps", amount: 96_000 },
-  { id: "p3", name: "E 55th St lane markings", amount: 28_000 },
-];
-export const NEXT_PROJECT: BudgetProject = { id: "p4", name: "S Dorchester Ave, 5600 block", amount: 112_000 };

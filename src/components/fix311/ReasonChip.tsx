@@ -1,21 +1,22 @@
 import type { Reason } from "@/lib/priority";
+import { cn } from "@/lib/utils";
 import { AiChip } from "./AiChip";
 
 /**
- * One reason with its source. Only reasons whose value came from an AI call carry the AiChip
- * (danger, read from the photo or the safety check); every other reason says where the fact comes
- * from. Wraps to 2 lines at most; the full sentence is in the tooltip.
+ * One reason chip: "Safety risk", "Petition · 8 neighbors", "Waiting 23 days", "Marked complete but
+ * still broken". Only reasons whose value came from an AI call (photo severity, AI safety score)
+ * carry the AiChip. The detail and the source are in the tooltip and the accessible name.
  */
-export function ReasonChip({ reason }: { reason: Reason }) {
+export function ReasonChip({ reason, className }: { reason: Reason; className?: string | undefined }) {
+  const full = `${reason.text}${reason.detail ? `: ${reason.detail}` : ""} (${reason.sourceLabel})`;
   return (
     <span
-      title={`${reason.text} (${reason.sourceLabel})`}
-      className="flex max-w-full items-start gap-1.5 rounded-chip bg-muted px-2 py-1 text-[11px] leading-[15px]"
+      title={full}
+      className={cn("inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-chip bg-muted px-2 text-[11px] leading-none font-semibold text-ink", className)}
     >
-      {reason.ai ? <AiChip className="mt-px h-4 shrink-0 px-1 text-[10px]" /> : null}
-      <span className="line-clamp-2 min-w-0">
-        <span className="text-ink">{reason.text}</span> <span className="text-steel">{reason.sourceLabel}</span>
-      </span>
+      {reason.ai ? <AiChip className="h-4 shrink-0 px-1 text-[10px]" /> : null}
+      <span className="truncate">{reason.text}</span>
+      <span className="sr-only">{`${reason.detail ? `, ${reason.detail}` : ""}, ${reason.sourceLabel}`}</span>
     </span>
   );
 }

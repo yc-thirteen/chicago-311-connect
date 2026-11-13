@@ -1,22 +1,21 @@
-import { ABOUT, type Source } from "@/content/about";
+import { ABOUT } from "@/content/about";
 import { cn } from "@/lib/utils";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
 import { Features } from "./Features";
-import { AiSection } from "./AiSection";
-import { Finance } from "./Finance";
+import { WhoFor } from "./WhoFor";
+import { Vision } from "./Vision";
+import { Business } from "./Business";
+import { Market } from "./Market";
 import { Competitors } from "./Competitors";
 import { Team } from "./Team";
 import { NextSteps } from "./NextSteps";
 import { COLUMN } from "./primitives";
 
-/** Hide unfilled "TODO(...)" strings from the skeleton instead of printing them. */
-const filled = (s: string) => (/^\s*TODO\b/.test(s) ? "" : s);
-
 /**
  * "/" — the About page: the whole product on one page. Left-aligned editorial layout in the
- * SiteNav column (1120 px). Renders whatever is in src/content/about.ts; every section copes
- * with empty arrays.
+ * SiteNav column (1120 px). Order: Summary, How it works · Why AI, Features, Who it's for,
+ * Vision, Business, Market, Competitors, Team, Next steps. Content: src/content/about.ts.
  */
 export function AboutPage({ content = ABOUT }: { content?: typeof ABOUT }) {
   const c = content;
@@ -25,28 +24,56 @@ export function AboutPage({ content = ABOUT }: { content?: typeof ABOUT }) {
       <main id="main">
         <Hero
           headline={c.hero.headline}
-          problem={filled(c.hero.problem)}
-          problemSource={(c.hero as { problemSource?: Source | undefined }).problemSource}
+          problem={c.hero.problem}
+          problemSource={c.hero.problemSource}
           figures={c.hero.figures}
           ctaResident={c.hero.ctaResident}
           ctaGov={c.hero.ctaGov}
         />
-        <HowItWorks steps={c.howItWorks} />
+        <HowItWorks
+          residents={c.howItWorks.residents}
+          government={c.howItWorks.government}
+          residentShot={c.howItWorks.residentShot}
+        />
         <Features features={c.features} />
-        <AiSection
-          touchpoints={c.ai.touchpoints}
-          perReport={c.ai.perReport}
-          perReportNote={(c.ai as { perReportNote?: string | undefined }).perReportNote}
-          principle={c.ai.principle}
+        <WhoFor residents={c.whoFor.residents} government={c.whoFor.government} />
+        <Vision points={c.vision.points} trail={c.vision.trail} />
+        <Business
+          governments={c.business.governments}
+          investors={c.business.investors}
+          audit={c.business.audit}
         />
-        <Finance
-          figures={c.finance.figures}
-          assumptions={c.finance.assumptions}
-          businessModel={filled(c.finance.businessModel)}
+        <Market
+          headline={c.market.headline}
+          problem={c.market.problem}
+          problemQuote={c.market.problemQuote}
+          problemSource={c.market.problemSource}
+          figures={c.market.figures}
+          market={c.market.market}
+          tiers={c.market.tiers}
+          included={c.market.included}
+          noFees={c.market.noFees}
+          whyTiers={c.market.whyTiers}
+          phases={c.market.phases}
+          targets={c.market.targets}
+          targetsSource={c.market.targetsSource}
+          softwareOnly={c.market.softwareOnly}
+          censusSource={c.nextSteps.populationSource}
         />
-        <Competitors asOf={c.competitors.asOf} rows={c.competitors.rows} />
+        <Competitors
+          title={c.competitors.title}
+          asOf={c.competitors.asOf}
+          footnote={c.competitors.footnote}
+          profiles={c.competitors.profiles}
+          rows={c.competitors.rows}
+          wins={c.competitors.wins}
+        />
         <Team members={c.team.members} />
-        <NextSteps roadmap={c.nextSteps.roadmap} cities={c.nextSteps.cities} />
+        <NextSteps
+          steps={c.nextSteps.steps}
+          cities={c.nextSteps.cities}
+          populationSource={c.nextSteps.populationSource}
+        />
       </main>
       <footer className="border-t border-hairline py-8">
         <p className={cn(COLUMN, "text-caption text-steel")}>

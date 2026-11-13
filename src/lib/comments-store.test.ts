@@ -3,13 +3,27 @@ import { DB_FEATURES } from "./config";
 import {
   __resetForTests,
   getThread,
+  markUpdatesSeen,
   mergeThread,
   postComment,
+  postOfficialReply,
   recordJoin,
   setDisplayName,
   type ThreadMessage,
 } from "./comments-store";
-import { formatDisplayName, formatThreadTime, hasLink, validateCommentBody, MAX_COMMENT_CHARS } from "./thread-rules";
+import {
+  engagementByReport,
+  formatDisplayName,
+  formatThreadTime,
+  hasLink,
+  unseenUpdates,
+  validateCommentBody,
+  MAX_COMMENT_CHARS,
+  UPDATE_CLOCK_SLACK_MS,
+} from "./thread-rules";
+import { deviceActivity } from "@/components/fix311/thread/use-updates";
+import type { Report } from "./reports-store";
+import type { MyReport } from "./my-reports";
 
 describe("comment validation", () => {
   it("accepts plain text up to 500 characters", () => {
@@ -79,6 +93,7 @@ const msg = (p: Partial<ThreadMessage>): ThreadMessage => ({
   verdict: null,
   aiLabel: null,
   official: false,
+  notifyAll: false,
   flagged: false,
   createdAt: 0,
   source: "seed",
@@ -160,5 +175,77 @@ describe("mock mode (no comments table): local store and cross-tab sync", () => 
     recordJoin({ reportId: "m4", neighborsNow: 9 });
     const j = getThread("m4")[0]!;
     expect(j).toMatchObject({ kind: "join", author: "A neighbor", body: "9 neighbors now" });
+  });
+});
+
+describe("notify everyone: who gets the City update", () => {
+  const T = Date.parse("2026-11-13T10:00:00-06:00");
+  const reply = (p: Partial<ThreadMessage>) => msg({ kind: "official_reply", official: true, notifyAll: true, author: "City of Chicago", ...p });
+
+  it("targets devices that reported, +1'd, voted or commented, from when they got involved", () => {
+    const report = (p: Partial<Report>) => ({ id: "r", mine: false, joined: false, createdAt: 0, ...p }) as Report;
+    const device: MyReport[] = [
+      { id: "new-1", kind: "new", createdAt: T, category: "pothole", title: "", address: "", lat: 0, lng: 0, srNumber: "", neighbors: 0 },
+      { id: "p1", kind: "plus_one", parentId: "m1", createdAt: T + 10, category: "pothole", title: "", address: "", lat: 0, lng: 0, srNumber: "", neighbors: 9 },
+    ];
+    const reports = [
+      report({ id: "new-1", mine: true, createdAt: T }),
+      report({ id: "m1", joined: true }),
+      report({ id: "m5", joined: true, myVerification: { reportId: "m5", verdict: "still_broken", photo: "none", stored: false, at: T + 20 } }),
+      report({ id: "m9" }),
+    ];
+    const messages = [
+      msg({ id: "c1", reportId: "m3", mine: true, createdAt: T + 30 }), // a comment from this device
+      reply({ id: "own-reply", reportId: "m9", mine: true, createdAt: T + 40 }), // the City's own reply (console tab) is no engagement
+    ];
+    const engaged = engagementByReport(deviceActivity(reports, device, messages));
+    expect([...engaged.keys()].sort()).toEqual(["m1", "m3", "m5", "new-1"]);
+    expect(engaged.get("m1")).toBe(T + 10);
+  });
+
+  it("only official replies with Notify everyone on, after joining, not yet seen", () => {
+    const engaged = new Map([
+      ["m1", T],
+      ["m3", T],
+    ]);
+    const messages = [
+      reply({ id: "a", reportId: "m1", createdAt: T + 60_000 }), // yes
+      reply({ id: "b", reportId: "m1", createdAt: T + 120_000, notifyAll: false }), // checkbox off
+      reply({ id: "c", reportId: "m1", createdAt: T - UPDATE_CLOCK_SLACK_MS - 1 }), // before this device joined (seeded history)
+      reply({ id: "d", reportId: "m2", createdAt: T + 60_000 }), // a report this device isn't on
+      msg({ id: "e", reportId: "m1", createdAt: T + 60_000 }), // a neighbor comment, not the City
+      reply({ id: "f", reportId: "m3", createdAt: T + 30_000 }), // seen already
+      { ...reply({ id: "g", reportId: "m3", createdAt: T + 90_000 }), notifyAll: undefined as unknown as boolean }, // older local copies: on by default
+    ];
+    const out = unseenUpdates(messages, engaged, new Set(["f"]));
+    expect([...out.entries()].map(([k, v]) => [k, v.map((m) => m.id)])).toEqual([
+      ["m1", ["a"]],
+      ["m3", ["g"]],
+    ]);
+  });
+});
+
+describe("official reply in mock mode", () => {
+  const saved = DB_FEATURES.comments;
+  beforeEach(() => {
+    Object.defineProperty(window, "localStorage", { configurable: true, value: memoryStorage() });
+    DB_FEATURES.comments = "mock";
+    window.localStorage.clear();
+    __resetForTests();
+  });
+  afterEach(() => {
+    DB_FEATURES.comments = saved;
+  });
+
+  it("stores Notify everyone on the message (default on) and keeps a seen-set", async () => {
+    expect(await postOfficialReply({ reportId: "m3", body: "Crew on Monday." })).toEqual({ ok: true, saved: false });
+    expect(await postOfficialReply({ reportId: "m3", body: "FYI only.", notifyAll: false })).toEqual({ ok: true, saved: false });
+    const replies = getThread("m3").filter((m) => m.kind === "official_reply");
+    expect(replies.map((m) => [m.body, m.notifyAll, m.author])).toEqual([
+      ["Crew on Monday.", true, "City of Chicago"],
+      ["FYI only.", false, "City of Chicago"],
+    ]);
+    markUpdatesSeen([replies[0]!.id]);
+    expect(JSON.parse(window.localStorage.getItem("fix311.cityUpdatesSeen.v1")!)).toEqual([replies[0]!.id]);
   });
 });

@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import {
   postComment,
@@ -216,9 +217,15 @@ export function ResidentComposer({ reportId, empty = false }: { reportId: string
   );
 }
 
-/** Government Console composer: official replies only (residents never get this one). */
+/**
+ * Government Console composer: official replies only (residents never get this one).
+ * "Notify everyone on this report" (on by default) turns the reply into an in-app update for
+ * everyone who reported, +1'd, voted on or commented on it: a badge on the map marker and an
+ * "Update from the City" banner. No email or SMS.
+ */
 export function OfficialComposer({ reportId, people }: { reportId: string; people: string }) {
   const [text, setText] = useState("");
+  const [notifyAll, setNotifyAll] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -232,7 +239,7 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
       return;
     }
     setBusy(true);
-    const res = await postOfficialReply({ reportId, body: text });
+    const res = await postOfficialReply({ reportId, body: text, notifyAll });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -240,7 +247,9 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
     }
     setText("");
     setError(null);
-    toast("Reply posted", { description: `${people} see it now.` });
+    toast("Reply posted", {
+      description: notifyAll ? `${people} get an update in the app.` : "It's in the conversation for everyone to read.",
+    });
   };
 
   return (
@@ -254,7 +263,7 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
           <HonestyTag kind="simulated" />
         </span>
       </div>
-      <p className="text-caption text-steel">Posts as City of Chicago. Everyone on this report sees it.</p>
+      <p className="text-caption text-steel">Posts as City of Chicago, in the report's public conversation.</p>
       <textarea
         id={`${id}-t`}
         value={text}
@@ -268,6 +277,21 @@ export function OfficialComposer({ reportId, people }: { reportId: string; peopl
         aria-describedby={error ? `${id}-e` : undefined}
         className={cn(field, "block resize-y py-2")}
       />
+      <label htmlFor={`${id}-n`} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-body text-ink">
+        <Checkbox
+          id={`${id}-n`}
+          checked={notifyAll}
+          onCheckedChange={(v) => setNotifyAll(v === true)}
+          aria-describedby={`${id}-nh`}
+          className="size-5"
+        />
+        <span className="min-w-0">
+          <span className="block leading-tight">Notify everyone on this report</span>
+          <span id={`${id}-nh`} className="block text-caption text-steel">
+            In-app update for {people}
+          </span>
+        </span>
+      </label>
       <div className="flex items-center gap-2">
         <Counter length={text.trim().length} />
         <Button type="submit" className="ml-auto" disabled={busy || text.trim().length > MAX_COMMENT_CHARS}>

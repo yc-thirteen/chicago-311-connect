@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { money } from "@/lib/format";
 
-/** Checkout (SPEC §7.4): "Publish 6 repairs, $1.38M, to residents?" */
+/** Publish the repair schedule: what the City will repair next, when, and what it will cost. */
 export function PublishDialog({
   open,
   onOpenChange,
@@ -28,16 +28,19 @@ export function PublishDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="rounded-card">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-title-1">
-            Publish {count.toLocaleString("en-US")} {count === 1 ? "repair" : "repairs"}, {money(total)}, to residents?
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-body text-steel">
-            Every report on these blocks gets a reply from the City with the month of the repair. Residents see the month, never the cost.
+          <AlertDialogTitle className="text-title-1">Publish repair schedule?</AlertDialogTitle>
+          <AlertDialogDescription className="text-body text-ink">
+            This is what the City will repair next, when, and what it will cost. — City of Chicago
           </AlertDialogDescription>
+          <p className="text-caption text-steel">
+            {count.toLocaleString("en-US")} {count === 1 ? "project" : "projects"}, {money(total)} predicted. Residents on these blocks see the month and the predicted cost.
+          </p>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11">Not yet</AlertDialogCancel>
-          <AlertDialogAction className="h-11" onClick={onConfirm}>Publish plan</AlertDialogAction>
+          <AlertDialogAction className="h-11" onClick={onConfirm}>
+            Publish repair schedule
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

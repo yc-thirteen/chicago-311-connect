@@ -16,6 +16,7 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import type { Category, ReportStatus } from "@/lib/demo-content";
+import { useReportUpdates } from "./thread/use-updates";
 
 // Glossy icon set (SPEC §11) lives in public/icons/<category>.png; lucide is the fallback.
 export const CATEGORY_ICON: Record<Category, LucideIcon> = {
@@ -50,6 +51,8 @@ export const STATUS_LABEL: Record<ReportStatus, string> = {
 /**
  * 44 px glossy disc + 3 px status ring + time badge (DESIGN §6b).
  * Hazards get a dashed blue ring; disputed markers pulse and carry a "!" badge.
+ * Resident map: pass `updatesFor` (the report id) and a lake dot with a count shows unseen
+ * "Update from the City" replies on a report this device is on (top left, never over the red badge).
  */
 export function MapMarker({
   category,
@@ -60,6 +63,7 @@ export function MapMarker({
   urgent = false,
   arriving = false,
   label,
+  updatesFor,
   onClick,
 }: {
   category: Category;
@@ -72,8 +76,11 @@ export function MapMarker({
   /** Just arrived from the other platform: drop in with one subtle pulse (motion #15). */
   arriving?: boolean | undefined;
   label: string;
+  /** Resident map only: the report id, to badge unseen City updates on it. */
+  updatesFor?: string | undefined;
   onClick?: (() => void) | undefined;
 }) {
+  const updates = useReportUpdates(updatesFor).length;
   const Icon = CATEGORY_ICON[category];
   const [iconFailed, setIconFailed] = useState(false);
   const reduce = useReducedMotion();
@@ -97,7 +104,7 @@ export function MapMarker({
       <button
         type="button"
         onClick={onClick}
-        aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}${urgent ? ". Urgent" : ""}${disputed ? ", neighbors dispute the City's fix" : ""}`}
+        aria-label={`${label}. ${hazard ? "Hazard" : STATUS_LABEL[status]}, ${age}${urgent ? ". Urgent" : ""}${disputed ? ", neighbors dispute the City's fix" : ""}${updates ? `, ${updates} new ${updates === 1 ? "update" : "updates"} from the City` : ""}`}
         aria-pressed={selected}
         className={cn(
           "group relative block rounded-full transition-[width,height] duration-[180ms] ease-out",
@@ -157,6 +164,16 @@ export function MapMarker({
             className="absolute -top-1 -right-1 inline-flex size-5 items-center justify-center rounded-full bg-flag-red text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
           >
             {urgent ? <Flag className="size-3" strokeWidth={2.75} /> : "!"}
+          </span>
+        ) : null}
+        {/* Unseen update from the City on a report you're on: lake = the City. */}
+        {updates ? (
+          <span
+            aria-hidden="true"
+            data-testid="city-update-badge"
+            className="absolute -top-1 -left-1 inline-flex size-5 items-center justify-center rounded-full bg-lake text-[11px] leading-none font-extrabold text-white ring-2 ring-white"
+          >
+            {updates > 9 ? "9+" : updates.toLocaleString("en-US")}
           </span>
         ) : null}
       </button>

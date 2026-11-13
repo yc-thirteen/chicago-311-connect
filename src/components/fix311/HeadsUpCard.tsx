@@ -99,7 +99,8 @@ function IssueRow({ r, d, onPick }: { r: DemoMarker; d: number; onPick: (id: str
  * "Heads up near you" as a bottom sheet docked over the map (SPEC §6.2), with the "Report a
  * problem" button riding on its top edge so the sheet can never cover it.
  * Snaps: peek (64 px bar), half (the 3 nearest), full (everything + your reports).
- * Drag the bar, or tap it, to change snap. Built on motion rather than vaul: vaul computes snap
+ * Drag the bar, or tap it, to change snap. Unseen "Update from the City" replies on your reports
+ * show as a small lake pill in the bar (no extra floating element); tapping it opens that report. Built on motion rather than vaul: vaul computes snap
  * offsets from window.innerHeight, which is wrong inside the desktop phone frame.
  */
 export function HeadsUpSheet({
@@ -112,6 +113,7 @@ export function HeadsUpSheet({
   containerHeight,
   action,
   extra,
+  updates,
   onVisibleHeight,
 }: {
   reports: DemoMarker[];
@@ -126,6 +128,8 @@ export function HeadsUpSheet({
   action: ReactNode;
   /** Shown at the bottom of the full list (e.g. "Your reports"). */
   extra?: ReactNode;
+  /** Unseen City updates on reports this device is on, and how to open the newest one. */
+  updates?: { count: number; onOpen: () => void } | undefined;
   /** Height of the docked UI (sheet + button), so the map can lift its attribution. */
   onVisibleHeight?: ((px: number) => void) | undefined;
 }) {
@@ -244,6 +248,23 @@ export function HeadsUpSheet({
             </span>
             <span className="min-w-0 flex-1 truncate text-body-strong text-ink">{peekLabel}</span>
           </button>
+          {updates && updates.count > 0 ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={updates.onOpen}
+              aria-label={`${updates.count} new ${updates.count === 1 ? "update" : "updates"} from the City. Open`}
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-caption font-semibold text-lake hover:bg-sky"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lake px-1 text-[11px] leading-none font-extrabold text-white"
+              >
+                {updates.count > 9 ? "9+" : updates.count.toLocaleString("en-US")}
+              </span>
+              {updates.count === 1 ? "Update" : "Updates"}
+            </button>
+          ) : null}
           {snap === "half" && n > halfRows ? (
             <button
               type="button"

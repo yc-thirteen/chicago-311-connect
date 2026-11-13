@@ -42,6 +42,17 @@ export type Block = {
   residents: number;
   /** Demo markers inside this block; links the console to resident reports. */
   markerIds: string[];
+  /**
+   * Urgency inputs for the block as a whole (Simulated): the worst severity analyze-photo read from
+   * the block's resident photos (1–5), safety facts from map data, neighbor petition signatures and
+   * whether the City marked part of it complete while neighbors say it is still broken. Live
+   * reports on the block add to these (src/lib/priority-queue.ts).
+   */
+  photoSeverity?: number;
+  bikeLane?: boolean;
+  darkCrosswalk?: boolean;
+  petitionSignatures?: number;
+  disputed?: boolean;
   draft: {
     treatment: Treatment;
     treatmentLabel: string;
@@ -67,6 +78,8 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 14,
     residents: 410,
     markerIds: ["m1"],
+    photoSeverity: 4,
+    bikeLane: true,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface the block",
@@ -90,6 +103,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 31,
     residents: 280,
     markerIds: ["m3"],
+    photoSeverity: 4,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface the block",
@@ -113,6 +127,8 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 12,
     residents: 230,
     markerIds: ["m2"],
+    photoSeverity: 2,
+    darkCrosswalk: true,
     draft: {
       treatment: "patch",
       treatmentLabel: "Patch and restripe",
@@ -136,6 +152,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 6,
     residents: 520,
     markerIds: ["m4"],
+    photoSeverity: 2,
     draft: {
       treatment: "patch",
       treatmentLabel: "Patch only",
@@ -159,6 +176,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 9,
     residents: 190,
     markerIds: ["m7"],
+    photoSeverity: 3,
     draft: {
       treatment: "ramps",
       treatmentLabel: "Replace 2 corner ramps",
@@ -182,6 +200,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 4,
     residents: 640,
     markerIds: ["m6"],
+    photoSeverity: 3,
     draft: {
       treatment: "patch",
       treatmentLabel: "Patch only",
@@ -193,8 +212,8 @@ export const BLOCKS: Block[] = [
       month: "Apr 2027",
     },
   },
-  // Larger corridor blocks without a seeded marker (Simulated). They make the $1.50M menu budget a
-  // real constraint in the console: everything together costs more than can be funded at once.
+  // Larger corridor blocks without a seeded marker (Simulated), so the console has bigger
+  // repairs to rank and plan alongside the seeded ones.
   {
     id: "b-55th-ellis-woodlawn",
     name: "E 55th St, Ellis to Woodlawn",
@@ -207,6 +226,8 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 18,
     residents: 900,
     markerIds: [],
+    photoSeverity: 3,
+    bikeLane: true,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface 2 blocks",
@@ -230,6 +251,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 16,
     residents: 260,
     markerIds: [],
+    photoSeverity: 4,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface the block",
@@ -253,6 +275,8 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 12,
     residents: 1_150,
     markerIds: [],
+    photoSeverity: 3,
+    petitionSignatures: 8,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface 2 blocks of 53rd St",
@@ -276,6 +300,7 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 10,
     residents: 310,
     markerIds: [],
+    photoSeverity: 3,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface the block",
@@ -299,6 +324,8 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 15,
     residents: 380,
     markerIds: [],
+    photoSeverity: 3,
+    bikeLane: true,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface along the Midway",
@@ -322,6 +349,9 @@ export const BLOCKS: Block[] = [
     avgDaysWaiting: 20,
     residents: 700,
     markerIds: [],
+    photoSeverity: 4,
+    darkCrosswalk: true,
+    disputed: true,
     draft: {
       treatment: "resurface",
       treatmentLabel: "Resurface 3 blocks of Stony Island",
@@ -350,6 +380,12 @@ export type Estimate = {
 
 export const UNIT_KEYS = Object.keys(UNIT_COSTS) as UnitKey[];
 export const TREATMENTS: Treatment[] = ["resurface", "patch", "ramps"];
+/** Who does the work, by treatment (shown on the work order). */
+export const CREW: Record<Treatment, string> = {
+  resurface: "CDOT paving crew",
+  patch: "CDOT pothole crew",
+  ramps: "CDOT concrete crew",
+};
 export const TREATMENT_LABEL: Record<Treatment, string> = {
   resurface: "Resurface the block",
   patch: "Patch only",

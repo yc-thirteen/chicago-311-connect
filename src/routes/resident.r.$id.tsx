@@ -7,7 +7,8 @@ import { Progress } from "@/components/ui/progress";
 import { NEIGHBORS, YOU, type DemoMarker, type DemoPhotoKey } from "@/lib/demo-content";
 import { useReports } from "@/lib/reports-store";
 import { VerifyButtons, verifyWords } from "@/components/fix311/VerifyButtons";
-import { useScheduledForMarker } from "@/components/fix311/use-scheduled";
+import { scheduledLine, scheduledMessage, useScheduledForMarker } from "@/components/fix311/use-scheduled";
+import { CityUpdateBanner } from "@/components/fix311/thread/CityUpdateBanner";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { StatusTracker, trackerProps } from "@/components/fix311/StatusTracker";
 import { NeighborStack } from "@/components/fix311/NeighborStack";
@@ -87,7 +88,7 @@ function Tracker() {
     );
   }
 
-  // A published plan schedules the repair; residents see status only, never dollar amounts.
+  // A published plan schedules the repair: residents see the month and the predicted cost.
   const isHero = m.id === "m1";
   const joined = m.joined;
   const neighbors = m.neighbors; // includes +1s (reports-store)
@@ -150,6 +151,8 @@ function Tracker() {
           </p>
         </div>
 
+        <CityUpdateBanner reportId={m.id} />
+
         {scheduled ? (
           <div className="space-y-3">
             <div className="flex gap-3 rounded-card bg-sky p-3.5">
@@ -160,9 +163,7 @@ function Tracker() {
                 <Landmark className="size-4.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-body-strong text-ink">
-                  The City scheduled this repair for {scheduled.month}.
-                </p>
+                <p className="text-body-strong text-ink">{scheduledLine(scheduled)}</p>
                 <p className="text-caption text-steel">
                   {scheduled.treatmentLabel}, {scheduled.daysOnSite}{" "}
                   {scheduled.daysOnSite === 1 ? "day" : "days"} on site
@@ -173,7 +174,7 @@ function Tracker() {
             {isHero ? null : (
               <CityReply
                 time="Today"
-                message={`The City scheduled this repair for ${scheduled.month}.`}
+                message={scheduledMessage(scheduled)}
               />
             )}
           </div>
@@ -297,6 +298,7 @@ function Tracker() {
                     month: scheduled.month,
                     treatment: scheduled.treatmentLabel,
                     daysOnSite: scheduled.daysOnSite,
+                    cost: scheduled.costLabel,
                   }
                 : undefined
             }

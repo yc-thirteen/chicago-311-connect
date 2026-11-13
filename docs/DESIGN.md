@@ -195,7 +195,7 @@ Score bar component colors: a **categorical set**, used only for the six score c
 - Thin stacked bar, 6 px, fully rounded ends, 1 px white gaps between segments, widths proportional to points. All six colors are at least 3:1 on white (validator: all checks pass, adjacent CVD ΔE ≥ 8.2), and the bar still ships with hover/focus tooltips ("Danger 21 pts") so identity never relies on color alone.
 - **Urgent flag:** a small `flag-red` pill with a white flag glyph and the word "Urgent", `text-caption` semibold. On the map, a marker shows ONE red badge at its top-right: the flag when urgent (console), otherwise "!" when disputed; both reasons are in its accessible name.
 - **Reason chips:** `bg-muted`, `text-caption`, the reason in `ink` plus its source label in `steel`: "AI read the photo" (danger only, with `AiChip`), "Neighbors", "City of Chicago data", "Map data", "Weather alert". Top 2 per row.
-- **Copy:** caption under the list, exactly "Ranked by a public formula. AI only reads photos." Settings panel title "Priority weights", tagged "Your settings". Button "Why is this urgent?" (never auto-runs).
+- **Copy:** caption under the queue: "Ranked by a public formula" (AI supplies inputs: photo severity, the safety score, and cost/time predictions; it never sets the order) Settings panel title "Priority weights", tagged "Your settings". Button "Why is this urgent?" (never auto-runs).
 
 ## 3. Type
 
@@ -356,7 +356,7 @@ Checked the plan against common tells of AI-generated design. Where the first dr
 - Plain verbs, sentence case, no filler. Write for a resident standing on a curb.
 - ≤ 2 lines of body text per card; captions ≤ 8 words.
 - Buttons say exactly what happens, and the result uses the same verb: "Send to 311" → "Sent to 311". "Add my +1" → "You're on it with 8 neighbors". "Add to plan" → "Remove from plan"; "Fill by priority" (with an "Undo" toast); "Publish plan" → "Plan published" (confirm with "Publish plan" / "Not yet"); "Clear plan"; "See details". Over budget: "Over by $42K", and if it fits, "Add patch only, $2.1K". Budget bar text: "$1.50M budget", "$412K planned", "$1.09M left". "Still broken" / "It's fixed". "Sign in" (staff demo account).
-- Dollars belong to the console only. On resident surfaces, say what happens and when: "The City scheduled this repair for May 2027." Never "funded $112K".
+- Repair costs and timelines are public (Nov 13): residents see "Scheduled by the City · Apr 2027 · predicted $112K". Earlier rule, superseded: "funded $112K".
 - Name things the way residents do: "City request type", not "sr_type"; "City government", not "admin".
 - Numbers are figures, not words: "8 neighbors", "23 days", and in the console "$1.21M left".
 - Honesty tags, exact wording: "Simulated", "Assumption", "City of Chicago data". Tag every simulated or assumed number, record, or image.

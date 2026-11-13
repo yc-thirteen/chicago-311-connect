@@ -88,3 +88,57 @@ export function joinBody(n: number): string {
   const c = Math.max(1, Math.round(n));
   return `${c.toLocaleString("en-US")} ${c === 1 ? "neighbor" : "neighbors"} now`;
 }
+
+// ---------------------------------------------------------------------------
+// "Notify everyone on this report": who gets an official reply as an in-app update
+// ---------------------------------------------------------------------------
+
+/** Something this device did on a report: reported it, added a +1, voted, or posted in its thread. */
+export type DeviceActivity = { reportId: string; at: number };
+
+/**
+ * Updates count from the first time this device got involved, minus this slack (device clocks vs
+ * database time), so replies older than your +1 don't show up as news.
+ */
+export const UPDATE_CLOCK_SLACK_MS = 5 * 60_000;
+
+/** reportId → when this device first got involved with it. */
+export function engagementByReport(acts: Iterable<DeviceActivity>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const a of acts) {
+    const at = Number.isFinite(a.at) ? a.at : 0;
+    const cur = out.get(a.reportId);
+    if (cur === undefined || at < cur) out.set(a.reportId, at);
+  }
+  return out;
+}
+
+export type UpdateCandidate = {
+  id: string;
+  reportId: string;
+  kind: string;
+  /** Official replies only: "Notify everyone on this report" (missing = on, the default). */
+  notifyAll?: boolean | undefined;
+  createdAt: number;
+};
+
+/**
+ * Unseen City updates per report, oldest first: official replies posted with "Notify everyone"
+ * on a report this device reported, +1'd, voted on or commented on, after it got involved, and
+ * not marked seen yet. In-app only (no email, no SMS).
+ */
+export function unseenUpdates<T extends UpdateCandidate>(
+  messages: Iterable<T>,
+  engaged: ReadonlyMap<string, number>,
+  seen: ReadonlySet<string>,
+): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const m of messages) {
+    if (m.kind !== "official_reply" || m.notifyAll === false || seen.has(m.id)) continue;
+    const since = engaged.get(m.reportId);
+    if (since === undefined || m.createdAt < since - UPDATE_CLOCK_SLACK_MS) continue;
+    out.set(m.reportId, [...(out.get(m.reportId) ?? []), m]);
+  }
+  for (const list of out.values()) list.sort((a, b) => a.createdAt - b.createdAt);
+  return out;
+}

@@ -1,0 +1,191 @@
+// Browser-only: imported lazily by AreasMap through <ClientOnly>, so maplibre never runs during SSR.
+//
+// Same setup as the app's other maps (ReportMapInner, ExpansionMapInner): CARTO basemap from config,
+// maplibre-gl v6 worker by URL, and the heat layer added through the map API (not <Source>/<Layer>
+// JSX), re-added on every `styledata`.
+import { useEffect, useMemo, useRef, useState } from "react";
+import Map, { AttributionControl, Marker, type MapRef } from "react-map-gl/maplibre";
+import { setWorkerUrl, type GeoJSONSource, type Map as MaplibreMap } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import type { FeatureCollection, Point } from "geojson";
+import { BASEMAP_STYLE, DEMO_POINT } from "@/lib/config";
+import type { AreaRow } from "@/lib/city-report";
+import { cn } from "@/lib/utils";
+
+setWorkerUrl(workerUrl);
+
+const HEAT_ID = "city-report-heat";
+const PADDING = { top: 28, bottom: 28, left: 28, right: 28 };
+/** Map size while printing (inside the A4/Letter content width). */
+const PRINT_MAP = { w: 640, h: 300 };
+
+function toGeo(areas: AreaRow[]): FeatureCollection<Point> {
+  return {
+    type: "FeatureCollection",
+    features: areas.map((a) => ({
+      type: "Feature" as const,
+      properties: { repairs: a.repairs },
+      geometry: { type: "Point" as const, coordinates: [a.lng, a.lat] },
+    })),
+  };
+}
+
+function ensureHeat(map: MaplibreMap, data: FeatureCollection<Point>, maxRepairs: number) {
+  try {
+    const src = map.getSource(HEAT_ID) as GeoJSONSource | undefined;
+    if (!src) map.addSource(HEAT_ID, { type: "geojson", data });
+    else src.setData(data);
+    if (!map.getLayer(HEAT_ID)) {
+      map.addLayer({
+        id: HEAT_ID,
+        type: "heatmap",
+        source: HEAT_ID,
+        paint: {
+          "heatmap-weight": ["interpolate", ["linear"], ["get", "repairs"], 0, 0, Math.max(2, maxRepairs), 1],
+          "heatmap-intensity": 1.6,
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 12, 26, 14, 48, 16, 80],
+          "heatmap-opacity": 0.8,
+          // One hue, light to dark (sequential): sky → flag blue → lake → lake deep.
+          "heatmap-color": [
+            "interpolate",
+            ["linear"],
+            ["heatmap-density"],
+            0,
+            "rgba(230,245,252,0)",
+            0.12,
+            "rgba(230,245,252,0.75)",
+            0.35,
+            "#41B6E6",
+            0.65,
+            "#0E6E9E",
+            1,
+            "#0A587F",
+          ],
+        },
+      });
+    } else {
+      map.setPaintProperty(HEAT_ID, "heatmap-weight", ["interpolate", ["linear"], ["get", "repairs"], 0, 0, Math.max(2, maxRepairs), 1]);
+    }
+  } catch {
+    // The style is mid-swap; the next styledata adds it.
+  }
+}
+
+function boundsOf(areas: AreaRow[]): [[number, number], [number, number]] {
+  if (!areas.length) return [[DEMO_POINT.lng - 0.01, DEMO_POINT.lat - 0.01], [DEMO_POINT.lng + 0.01, DEMO_POINT.lat + 0.01]];
+  const lngs = areas.map((a) => a.lng);
+  const lats = areas.map((a) => a.lat);
+  return [
+    [Math.min(...lngs), Math.min(...lats)],
+    [Math.max(...lngs), Math.max(...lats)],
+  ];
+}
+
+export default function AreasMapInner({ areas, top }: { areas: AreaRow[]; top: AreaRow[] }) {
+  const ref = useRef<MapRef>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [painted, setPainted] = useState(false);
+  const data = useMemo(() => toGeo(areas), [areas]);
+  const maxRepairs = useMemo(() => Math.max(0, ...areas.map((a) => a.repairs)), [areas]);
+  const bounds = useMemo(() => boundsOf(areas), [areas]);
+  const latest = useRef({ data, maxRepairs });
+  latest.current = { data, maxRepairs };
+
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    if (!map || !loaded) return;
+    const onStyle = () => ensureHeat(map, latest.current.data, latest.current.maxRepairs);
+    onStyle();
+    map.on("styledata", onStyle);
+    return () => {
+      map.off("styledata", onStyle);
+    };
+  }, [loaded]);
+
+  // New year → new data and bounds.
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    if (!map || !loaded) return;
+    ensureHeat(map, data, maxRepairs);
+    map.fitBounds(bounds, { padding: PADDING, animate: false, maxZoom: 15 });
+  }, [data, maxRepairs, bounds, loaded]);
+
+  // Keep the area fitted when the panel resizes (window resize, print layout).
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    if (!map || !loaded) return;
+    const onResize = () => map.fitBounds(bounds, { padding: PADDING, animate: false, maxZoom: 15 });
+    map.on("resize", onResize);
+    return () => {
+      map.off("resize", onResize);
+    };
+  }, [bounds, loaded]);
+
+  // "Export as PDF": no script runs while the print layout is active, so before printing the map
+  // gets a fixed print size (fits A4/Letter), is refitted and redrawn synchronously; restored after.
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    const box = boxRef.current;
+    if (!map || !box || !loaded) return;
+    const refit = () => {
+      map.resize();
+      map.fitBounds(bounds, { padding: PADDING, animate: false, maxZoom: 15 });
+      map.redraw();
+    };
+    const before = () => {
+      box.style.width = `${PRINT_MAP.w}px`;
+      box.style.height = `${PRINT_MAP.h}px`;
+      refit();
+    };
+    const after = () => {
+      box.style.width = "";
+      box.style.height = "";
+      refit();
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, [bounds, loaded]);
+
+  return (
+    <div ref={boxRef} className="relative size-full">
+      <Map
+        ref={ref}
+        onLoad={() => setLoaded(true)}
+        onIdle={() => setPainted(true)}
+        initialViewState={{ bounds, fitBoundsOptions: { padding: PADDING, maxZoom: 15 } }}
+        mapStyle={BASEMAP_STYLE}
+        attributionControl={false}
+        interactive={false}
+        // Keeps the WebGL frame so the map shows up in "Export as PDF".
+        canvasContextAttributes={{ preserveDrawingBuffer: true }}
+        style={{ width: "100%", height: "100%" }}
+      >
+        <AttributionControl compact position="bottom-right" />
+        {top.map((a, i) => (
+          <Marker key={a.areaId} longitude={a.lng} latitude={a.lat} anchor="center" style={{ zIndex: 20 - i }}>
+            <span
+              aria-hidden="true"
+              className="flex size-6 items-center justify-center rounded-full bg-white text-[11px] font-bold text-ink shadow-float ring-2 ring-ink"
+            >
+              {i + 1}
+            </span>
+          </Marker>
+        ))}
+      </Map>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-0 z-[15] flex items-center justify-center bg-[#E9EEF2] transition-opacity duration-300",
+          painted ? "opacity-0" : "opacity-100",
+        )}
+      >
+        {painted ? null : <span className="rounded-chip bg-white/90 px-3 py-1.5 text-caption font-semibold text-steel">Loading map…</span>}
+      </div>
+    </div>
+  );
+}

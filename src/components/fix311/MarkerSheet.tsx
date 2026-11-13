@@ -12,8 +12,9 @@ import { StatusTracker, trackerProps } from "./StatusTracker";
 import { HonestyTag } from "./HonestyTag";
 import { STATUS_LABEL } from "./MapMarker";
 import { VerifyButtons } from "./VerifyButtons";
-import { useScheduledForMarker } from "./use-scheduled";
+import { scheduledLine, useScheduledForMarker } from "./use-scheduled";
 import { ThreadPreview } from "./thread/ThreadPreview";
+import { CityUpdateBanner } from "./thread/CityUpdateBanner";
 
 /** Apple Maps opens the native app on iOS and maps.apple.com elsewhere. No routing in Fix311. */
 export function openInMapsUrl(m: { lat: number; lng: number; address: string }) {
@@ -21,7 +22,8 @@ export function openInMapsUrl(m: { lat: number; lng: number; address: string }) 
 }
 
 /**
- * Bottom sheet for a tapped marker on the resident map (SPEC §6.2). No dollar amounts.
+ * Bottom sheet for a tapped marker on the resident map (SPEC §6.2). Shows the City's public
+ * schedule (month + predicted cost) and, on a report you're on, an "Update from the City" banner.
  * Truly non-modal: no overlay, no focus trap, nothing hidden from screen readers, and the map
  * above it stays pannable and zoomable (vaul always runs its Radix dialog as modal, which set
  * body pointer-events: none and aria-hidden on the map, so this sheet uses motion instead).
@@ -123,7 +125,7 @@ export function MarkerSheet({
               dragFrom.current = e.clientY;
             }}
             onPointerUp={(e) => {
-              // A short upward swipe on the content expands; the handle drags down to close.
+              // A short swipe up on the content expands; the handle drags down to close.
               if (dragFrom.current !== null && dragFrom.current - e.clientY > 32) setExpanded(true);
               dragFrom.current = null;
             }}
@@ -175,9 +177,11 @@ export function MarkerSheet({
               </button>
             </div>
 
+            <CityUpdateBanner reportId={m.id} className="mt-3" />
+
             {scheduled ? (
               <p className="mt-3 rounded-card bg-sky px-3.5 py-2.5 text-body-strong text-ink">
-                The City scheduled this repair for {scheduled.month}
+                {scheduledLine(scheduled)}
               </p>
             ) : null}
 

@@ -4,9 +4,8 @@
  * source of truth. `severity` + `hazardTo` stand in for what analyze-photo reads at intake.
  *
  * Demo story: m1, the disputed pothole at S Woodlawn Ave & E 58th St (next to Harper Center), is
- * the top urgent item: City marked it complete, 3 neighbors sent "still broken" photos, and it has
- * been open 23 days when potholes here usually close in 7. The ice on S Lake Park Ave is the
- * second urgent item: a main road during the (simulated) winter weather advisory.
+ * the top urgent report: City marked it complete, 3 neighbors sent "still broken" photos, it sits
+ * in a bike lane, and it has been open 23 days.
  */
 import type { Category, DemoMarker, ReportStatus } from "./demo-content";
 import { placesNear } from "./places";
@@ -92,7 +91,7 @@ export function priorityInputsFor(
         status,
         severity: base?.severity ?? null,
         hazardTo: base?.hazardTo ?? null,
-        // Saved by safety-score on the report row (null until scored); the danger input.
+        // Saved by safety-score on the report row (null until scored); feeds the safety component.
         safetyScore: (m as DemoMarker & { safetyScore?: number | null }).safetyScore ?? null,
         srType,
         daysOpen,

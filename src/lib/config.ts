@@ -35,7 +35,8 @@ export const RESIDENT_APP_URL = `${PUBLIC_APP_URL}/resident`;
  * "mock": always use mock data. "db": always use the database (errors surface).
  */
 export type DbMode = "auto" | "mock" | "db";
-export const DB_FEATURES: { comments: DbMode; verifyWithoutPhoto: DbMode } = {
+export const DB_FEATURES: { comments: DbMode; verifyWithoutPhoto: DbMode; repairHistory: DbMode } = {
   comments: "auto", // docs/sql/007_comments.sql
   verifyWithoutPhoto: "auto", // docs/sql/008_verify_no_photo.sql
+  repairHistory: "auto", // docs/sql/009_repair_history.sql
 };

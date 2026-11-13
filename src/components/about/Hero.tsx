@@ -3,10 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
-import type { Figure as BaseFigure, Source } from "@/content/about";
-
-/** about.ts may add an optional one-line `note` under a figure. */
-type Figure = BaseFigure & { note?: string | undefined };
+import type { Figure, Source } from "@/content/about";
 import { COLUMN, ContentTag, SourceLink } from "./primitives";
 import { Screenshot } from "./Screenshot";
 

@@ -1,16 +1,22 @@
 import { useState } from "react";
-import { Check, Clock, Users, X } from "lucide-react";
+import { Check, Clock, HardHat, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DemoPhotoKey } from "@/lib/demo-content";
-import { CALIBRATION, CONTINGENCY, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
+import { CALIBRATION, CONTINGENCY, CREW, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
 import { useBlockDraft } from "@/lib/drafts";
 import type { PlanItem } from "@/lib/plan-store";
+import { chipReason } from "@/lib/priority";
+import { formatCostRange, formatTime, usePrediction, type Prediction } from "@/lib/prediction";
+import { predictionInputFor, type Project } from "@/lib/priority-queue";
 import { AiChip } from "./AiChip";
 import { HonestyTag } from "./HonestyTag";
 import { DemoPhoto } from "./DemoPhoto";
+import { ReasonChip } from "./ReasonChip";
+import { UrgentFlag } from "./UrgentFlag";
+import { TypeLabel } from "@/components/console/TypeLabel";
 
 const PHOTO_STRIP: Record<string, DemoPhotoKey[]> = {
   "b-woodlawn-5800": ["potholeBefore", "neighbor1", "neighbor2", "neighbor3"],
@@ -29,31 +35,34 @@ const CATEGORY_LABEL: Record<string, string> = {
   graffiti: "Graffiti",
   rodents: "Rats",
   ice: "Ice",
+  tree: "Trees",
 };
 
+const CONFIDENCE: Record<Prediction["confidence"], string> = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
+
+const monthYear = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
 /**
- * "Cost details": the full work-order panel (SPEC §7.3a). Reads the block's saved draft: the AI
- * draft (treatment + quantities, AiChip) when one exists, else the formula draft (no AiChip).
- * Prices always come from the unit cost table; the range from calibration. Quantities are
- * editable; "Add to plan" / "Remove from plan" use the edited quantities.
+ * Engineering work order card (opens on block click). On top, the AI predicted cost and time from
+ * similar past City repairs (src/lib/prediction.ts) with its basis and the 3 most similar jobs.
+ * Below, the engineering estimate: quantities × unit costs (prices from the unit cost table, never
+ * from a model), crew, days on site and work window. Quantities are editable; editing them
+ * re-predicts and marks the AI values "Edited".
  */
 export function WorkOrderPanel({
   block,
+  project,
   item,
-  left,
   onAdd,
   onRemove,
-  onClose,
 }: {
   block: Block;
+  project?: Project | undefined;
   item: PlanItem | undefined;
-  /** Budget left before this block. */
-  left: number;
-  onAdd: (amount: number, quantities: Record<string, number>, variant: "full" | "patch") => void;
+  onAdd: (amount: number, quantities: Record<string, number>) => void;
   onRemove: () => void;
-  onClose?: (() => void) | undefined;
 }) {
-  const funded = item;
   const draft = useBlockDraft(block.id);
   const ai = draft?.source === "ai";
   const treatment = draft?.treatment ?? block.draft.treatment;
@@ -61,42 +70,47 @@ export function WorkOrderPanel({
     ? Object.fromEntries(draft.estimate.lines.map((l) => [l.key, l.qty]))
     : block.draft.quantities;
   const [qty, setQty] = useState<Partial<Record<UnitKey, number>>>(
-    (funded?.quantities as Partial<Record<UnitKey, number>> | undefined) ?? baseQty,
+    (item?.quantities as Partial<Record<UnitKey, number>> | undefined) ?? baseQty,
   );
   const edited = (Object.keys(qty) as UnitKey[]).some((k) => qty[k] !== baseQty[k]);
   const est = estimate(treatment, qty);
   const cal = CALIBRATION[treatment];
-  const over = !funded && est.total > left;
-  const patch = draft?.patch ?? (block.draft.alternative.label.toLowerCase().startsWith("patch") ? block.draft.alternative : null);
-  const patchFits = !!patch && patch.cost <= left;
-  const alternative = draft?.patch ?? block.draft.alternative;
   const rationale = ai && draft ? draft.rationale : block.draft.rationale;
   const photos = PHOTO_STRIP[block.id] ?? [];
+  const prediction = usePrediction(predictionInputFor(block, edited ? qty : undefined));
+  const daysOnSite = draft?.daysOnSite ?? block.draft.daysOnSite;
+  const isRoad = project?.type === "road" || treatment !== "ramps";
+  const reason = project ? chipReason(project.urgency) : undefined;
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 pt-4 pb-4">
-        <div className="min-w-0">
-          <h2 className="text-title-1 text-ink">{block.name}</h2>
-          <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-caption text-steel">
-            <li className="flex items-center gap-1">
-              <span className="font-semibold text-ink">{totalReports(block)}</span> reports
-            </li>
-            <li className="flex items-center gap-1">
-              <Clock className="size-3.5" aria-hidden="true" />
-              <span className="font-semibold text-ink">{block.avgDaysWaiting} days</span> avg wait
-            </li>
-            <li className="flex items-center gap-1">
-              <Users className="size-3.5" aria-hidden="true" />
-              <span className="font-semibold text-ink">{block.residents}</span> residents
-            </li>
-          </ul>
+    <div className="flex min-h-full flex-col">
+      <div className="border-b border-hairline px-5 pt-3 pb-3">
+        <h2 className="text-title-1 text-ink">{block.label ?? block.name}</h2>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          {project ? (
+            <>
+              <TypeLabel type={project.type} />
+              <span className="text-caption text-steel">
+                Score <span className="font-semibold text-ink tabular-nums">{project.urgency.score.toLocaleString("en-US")}</span> of 100
+              </span>
+              {project.urgency.urgent ? <UrgentFlag /> : null}
+              {reason ? <ReasonChip reason={reason} /> : null}
+            </>
+          ) : null}
         </div>
-        {onClose ? (
-          <Button variant="ghost" size="icon" aria-label="Close cost details" onClick={onClose}>
-            <X />
-          </Button>
-        ) : null}
+        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-caption text-steel">
+          <li>
+            <span className="font-semibold text-ink">{totalReports(block).toLocaleString("en-US")}</span> reports
+          </li>
+          <li className="flex items-center gap-1">
+            <Clock className="size-3.5" aria-hidden="true" />
+            <span className="font-semibold text-ink">{block.avgDaysWaiting.toLocaleString("en-US")} days</span> avg wait
+          </li>
+          <li className="flex items-center gap-1">
+            <Users className="size-3.5" aria-hidden="true" />
+            <span className="font-semibold text-ink">{block.residents.toLocaleString("en-US")}</span> residents
+          </li>
+        </ul>
       </div>
 
       <div className="space-y-5 px-5 py-4">
@@ -121,139 +135,208 @@ export function WorkOrderPanel({
           ) : null}
         </div>
 
-        <div className="rounded-card bg-sky p-3.5">
+        {/* AI predicted: nearest neighbors over completed City repairs (a model output). */}
+        {prediction ? (
+          <section aria-labelledby="ai-predicted" className="rounded-card bg-sky p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <p id="ai-predicted" className="text-caption font-semibold text-steel">
+                AI predicted cost and time
+              </p>
+              <span className="flex shrink-0 items-center gap-1">
+                <HonestyTag kind="simulated" />
+                <AiChip edited={edited} />
+              </span>
+            </div>
+            <p className="mt-0.5 text-data-xl text-ink tabular-nums">{formatCostRange(prediction)}</p>
+            <p className="text-body text-ink">
+              Most likely <span className="font-semibold">{money(prediction.costMid)}</span>, {formatTime(prediction)}
+            </p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-steel">
+              <span
+                className={cn(
+                  "inline-flex h-5 items-center rounded-chip px-1.5 text-[11px] font-semibold",
+                  prediction.confidence === "high" ? "bg-white text-lake" : "bg-white text-steel",
+                )}
+              >
+                {CONFIDENCE[prediction.confidence]}
+              </span>
+              {prediction.basis}
+            </p>
+            {prediction.similar.length ? (
+              <table className="mt-2.5 w-full table-fixed text-caption">
+                <caption className="mb-1 text-left text-[11px] font-semibold text-steel">Most similar past repairs</caption>
+                <colgroup>
+                  <col />
+                  <col className="w-[64px]" />
+                  <col className="w-[60px]" />
+                </colgroup>
+                <thead className="sr-only">
+                  <tr>
+                    <th>Location and completion month</th>
+                    <th>Actual cost</th>
+                    <th>Actual days on site</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {prediction.similar.map((r) => (
+                    <tr key={r.id} className="border-t border-white">
+                      <td className="py-1.5 pr-2 text-ink">
+                        <span className="block truncate" title={r.location}>
+                          {r.location}
+                        </span>
+                        <span className="block text-[11px] text-steel">Completed {monthYear(r.completedOn)}</span>
+                      </td>
+                      <td className="py-1.5 text-right font-semibold whitespace-nowrap text-ink tabular-nums">{money(r.actualCost)}</td>
+                      <td className="py-1.5 text-right whitespace-nowrap text-steel tabular-nums">
+                        {r.actualDays.toLocaleString("en-US")} {r.actualDays === 1 ? "day" : "days"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section aria-labelledby="eng-estimate">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-caption text-steel">
-                {ai
-                  ? `Drafted from ${block.residentPhotos.toLocaleString("en-US")} resident photos + ${block.cityReports.toLocaleString("en-US")} City reports`
-                  : "From the formula: this block's treatment and quantities"}
+              <p id="eng-estimate" className="text-caption font-semibold text-steel">
+                Engineering estimate (unit costs)
               </p>
               <p className="mt-0.5 text-title-2 text-ink">{draft?.treatmentLabel ?? block.draft.treatmentLabel}</p>
             </div>
             {ai ? <AiChip edited={edited} /> : null}
           </div>
-          <ul className="mt-2 space-y-0.5">
+          <p className="text-[11px] text-steel">
+            {ai
+              ? `AI picked the treatment and quantities from ${block.residentPhotos.toLocaleString("en-US")} resident photos + ${block.cityReports.toLocaleString("en-US")} City reports`
+              : "Treatment and quantities from the formula draft"}
+          </p>
+          <ul className="mt-1.5 space-y-0.5">
             {rationale.map((r) => (
-              <li key={r} className="flex gap-2 text-body text-ink">
-                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-lake" />
+              <li key={r} className="flex gap-2 text-caption text-ink">
+                <span aria-hidden="true" className="mt-1.5 size-1 shrink-0 rounded-full bg-lake" />
                 {r}
               </li>
             ))}
           </ul>
-        </div>
 
-        <table className="w-full text-body">
-          <caption className="sr-only">Line items</caption>
-          <thead>
-            <tr className="border-b border-hairline text-left text-caption text-steel">
-              <th className="pb-1.5 font-medium">Item</th>
-              <th className="pb-1.5 text-right font-medium">Qty</th>
-              <th className="pb-1.5 text-right font-medium">Unit cost</th>
-              <th className="pb-1.5 text-right font-medium">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {est.lines.map((l) => (
-              <tr key={l.key} className="border-b border-hairline">
-                <td className="py-2 pr-2 text-ink">{l.label}</td>
-                <td className="py-1.5 text-right">
-                  <label className="sr-only" htmlFor={`q-${l.key}`}>
-                    {l.label} quantity, {l.unit}
-                  </label>
-                  <input
-                    id={`q-${l.key}`}
-                    type="number"
-                    min={0}
-                    inputMode="numeric"
-                    disabled={!!funded}
-                    value={l.qty}
-                    onChange={(e) => setQty((q) => ({ ...q, [l.key]: Math.max(0, Number(e.target.value) || 0) }))}
-                    className={cn(
-                      "h-11 w-20 rounded-input border px-2 text-right text-data text-ink disabled:bg-transparent disabled:border-transparent",
-                      qty[l.key] !== baseQty[l.key] ? "border-lake bg-white" : "border-hairline bg-sky/60",
-                    )}
-                  />
-                  <span className="block text-[11px] text-steel">{l.unit}</span>
-                </td>
-                <td className="py-2 text-right text-data text-steel">${l.unitCost.toLocaleString("en-US")}</td>
-                <td className="py-2 text-right text-data text-ink">${l.total.toLocaleString("en-US")}</td>
+          <table className="mt-2 w-full text-body">
+            <caption className="sr-only">Line items: quantity times unit cost</caption>
+            <thead>
+              <tr className="border-b border-hairline text-left text-caption text-steel">
+                <th className="pb-1.5 font-medium">Item</th>
+                <th className="pb-1.5 text-right font-medium">Qty</th>
+                <th className="pb-1.5 text-right font-medium">Unit cost</th>
+                <th className="pb-1.5 text-right font-medium">Total</th>
               </tr>
-            ))}
-            <tr className="border-b border-hairline text-steel">
-              <td className="py-2" colSpan={3}>
-                Contingency {Math.round(CONTINGENCY * 100)}%
-              </td>
-              <td className="py-2 text-right text-data">${est.contingency.toLocaleString("en-US")}</td>
-            </tr>
-            <tr className="text-steel">
-              <td className="py-2" colSpan={3}>
-                Calibration from {cal.jobs} finished jobs
-              </td>
-              <td className="py-2 text-right text-data">×{cal.factor.toFixed(2)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="-mt-3 flex items-center gap-2 text-caption text-steel">
-          Prices: {UNIT_COST_SOURCE.toLowerCase()} <HonestyTag kind="assumption" />
-        </p>
+            </thead>
+            <tbody>
+              {est.lines.map((l) => (
+                <tr key={l.key} className="border-b border-hairline">
+                  <td className="py-2 pr-2 text-ink">{l.label}</td>
+                  <td className="py-1.5 text-right">
+                    <label className="sr-only" htmlFor={`q-${l.key}`}>
+                      {l.label} quantity, {l.unit}
+                    </label>
+                    <input
+                      id={`q-${l.key}`}
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      disabled={!!item}
+                      value={l.qty}
+                      onChange={(e) => setQty((q) => ({ ...q, [l.key]: Math.max(0, Number(e.target.value) || 0) }))}
+                      className={cn(
+                        "h-11 w-20 rounded-input border px-2 text-right text-data text-ink disabled:border-transparent disabled:bg-transparent",
+                        qty[l.key] !== baseQty[l.key] ? "border-lake bg-white" : "border-hairline bg-sky/60",
+                      )}
+                    />
+                    <span className="block text-[11px] text-steel">{l.unit}</span>
+                  </td>
+                  <td className="py-2 text-right text-data text-steel">${l.unitCost.toLocaleString("en-US")}</td>
+                  <td className="py-2 text-right text-data text-ink">${l.total.toLocaleString("en-US")}</td>
+                </tr>
+              ))}
+              <tr className="border-b border-hairline text-steel">
+                <td className="py-2" colSpan={3}>
+                  Contingency {Math.round(CONTINGENCY * 100)}%
+                </td>
+                <td className="py-2 text-right text-data">${est.contingency.toLocaleString("en-US")}</td>
+              </tr>
+              <tr className="border-b border-hairline text-steel">
+                <td className="py-2" colSpan={3}>
+                  Calibration from {cal.jobs.toLocaleString("en-US")} finished jobs
+                </td>
+                <td className="py-2 text-right text-data">×{cal.factor.toFixed(2)}</td>
+              </tr>
+              <tr>
+                <td className="py-2 font-semibold text-ink" colSpan={3}>
+                  Engineering estimate
+                </td>
+                <td className="py-2 text-right text-data font-semibold whitespace-nowrap text-ink">
+                  {money(est.low)}–{money(est.high)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-1 flex items-center gap-2 text-caption text-steel">
+            Prices: {UNIT_COST_SOURCE.toLowerCase()} <HonestyTag kind="assumption" />
+          </p>
+        </section>
 
-        <div>
-          <p className="text-caption text-steel">Estimate</p>
-          <p className="text-data-xl text-ink">
-            {money(est.low)}–{money(est.high)}
-          </p>
-          <p className="text-body text-ink">
-            Most likely <span className="font-semibold">{money(est.total)}</span>, {draft?.daysOnSite ?? block.draft.daysOnSite}{" "}
-            {(draft?.daysOnSite ?? block.draft.daysOnSite) === 1 ? "day" : "days"} on site, {draft?.window ?? block.draft.window} window
-          </p>
-        </div>
-
-        <div className="rounded-card border border-hairline px-3.5 py-3">
-          <p className="text-body-strong text-ink">
-            {alternative.label} ≈ {money(alternative.cost)}
-          </p>
-          <p className="text-caption text-steel">{alternative.note}</p>
-        </div>
+        <dl className="grid grid-cols-3 gap-2 rounded-card border border-hairline px-3.5 py-2.5">
+          <div className="min-w-0">
+            <dt className="text-[11px] text-steel">Crew</dt>
+            <dd className="flex items-center gap-1 text-caption font-semibold text-ink">
+              <HardHat className="size-3.5 shrink-0 text-steel" aria-hidden="true" />
+              <span className="truncate" title={CREW[treatment]}>
+                {CREW[treatment]}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-steel">On site</dt>
+            <dd className="text-caption font-semibold text-ink">
+              {daysOnSite.toLocaleString("en-US")} {daysOnSite === 1 ? "day" : "days"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] text-steel">Window</dt>
+            <dd className="text-caption font-semibold text-ink">
+              {draft?.window ?? block.draft.window}, {item?.month ?? draft?.month ?? block.draft.month}
+            </dd>
+          </div>
+        </dl>
       </div>
 
       <div className="sticky bottom-0 mt-auto space-y-2 border-t border-hairline bg-card px-5 py-3">
-        {funded ? (
-          <div className="flex items-center justify-between gap-3 rounded-card bg-sky px-3.5 py-2.5">
+        {item ? (
+          <div className="flex items-center justify-between gap-3 rounded-card bg-sky py-1 pr-1 pl-3.5">
             <p className="flex items-center gap-2 text-body-strong text-ink">
               <Check className="size-4 text-lake" strokeWidth={3} aria-hidden="true" />
-              In the 2027 plan, {funded.month}
+              In the repair schedule, {item.month}
             </p>
-            <Button variant="ghost" onClick={onRemove}>
-              Remove from plan
+            <Button variant="ghost" className="h-11" onClick={onRemove}>
+              Remove
             </Button>
           </div>
-        ) : over ? (
-          <>
-            <Button className="w-full" disabled>
-              Add to plan
-            </Button>
-            <p className="text-caption font-semibold text-flag-red">Over by {money(est.total - left)}</p>
-            {patchFits && patch ? (
-              <Button variant="outline" className="w-full" onClick={() => onAdd(patch.cost, { patch: 1 }, "patch")}>
-                Add patch only, {money(patch.cost)}
-              </Button>
-            ) : null}
-          </>
         ) : (
-          <Button className="w-full" onClick={() => onAdd(est.total, qty as Record<string, number>, "full")}>
-            Add to plan
+          <Button className="h-11 w-full" disabled={!prediction} onClick={() => prediction && onAdd(prediction.costMid, qty as Record<string, number>)}>
+            Add to repair schedule
           </Button>
         )}
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => toast("Asked CDOT to patch now", { description: "Simulated. No real request was sent." })}
-        >
-          Ask CDOT to patch now
-        </Button>
+        {isRoad ? (
+          <Button
+            variant="outline"
+            className="h-11 w-full"
+            onClick={() => toast("Sent to CDOT for patching", { description: "Simulated. No real request was sent." })}
+          >
+            Send to CDOT for patching
+          </Button>
+        ) : null}
       </div>
-
     </div>
   );
 }

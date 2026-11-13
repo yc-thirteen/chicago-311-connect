@@ -1,61 +1,265 @@
 /**
- * Priority score (SPEC §7.8). A transparent formula with NO AI calls. Its only AI input is the
- * danger component: the report's `safetyScore` (0–1, safety-score, read once when the report is
- * created), or, before that exists, `severity` + `hazardTo` read once from the photo at intake.
- * The SQL view `report_priority` (docs/sql/006_ai_features.sql) computes exactly the same numbers.
+ * Urgency score (AI Priority Queue). A transparent formula with NO AI calls at ranking time. Its
+ * only AI inputs were read ONCE when a report came in: the photo severity (analyze-photo) and the
+ * safety score (safety-score, the team's "Jev"). The SQL view `report_priority`
+ * (docs/sql/011_urgency.sql) computes the same numbers per report.
  *
- * score 0–100 = Σ weight[c] × component[c], with weights normalized to sum to 100 and every
- * component normalized to 0..1:
- *   danger    = min(1, safetyScore × hazard multiplier)  pedestrians 1.3, bikes 1.2, cars 1.0
- *               (falls back to min(1, severity/5 × multiplier) while safetyScore is null)
- *   place     = kind weight of the nearest sensitive place within 150 m (school 1, park 0.8, station 0.7)
- *   trust     = 1 if the report is disputed (City said done, neighbors say no)
- *   overdue   = min(daysOpen / typicalDays, 3) / 3
- *   community = min(1, ln(1 + neighbors + signatures) / ln(1 + COMMUNITY_CAP))
- *   hazard    = 1 if ice/snow while a weather alert is active
- * Urgent (hard rules, independent of the score): severity 5 with pedestrians at risk; ≥3 distinct
- * "still broken" verifications on a City-complete or disputed report; ice/snow on an arterial
- * during an active alert; open more than 2× the typical days for its type.
+ * score 0–100 = Σ weight[c] × component[c], weights normalized to sum to 100, each component 0..1:
+ *   severity  25  = severity / 5, read from the photos (1–5)
+ *   reports   20  = min(1, ln(1 + reports) / ln(1 + REPORTS_CAP))   log-scaled and capped, so one
+ *                   very active block can't dominate (20 reports already scores the full 20 points)
+ *   waiting   15  = min(1, days waiting / WAITING_CAP_DAYS)
+ *   safety    20  = the strongest safety signal: school zone 1, dark crosswalk 0.9, bike lane 0.8,
+ *                   park 0.8, station 0.7 (places within 150 m, src/lib/places.ts), or the AI
+ *                   safety score (0–1) when that is higher
+ *   petition  10  = min(1, neighbor signatures / PETITION_FULL)
+ *   disputed  10  = 1 if the City said complete but neighbors say it is still broken
+ * Urgent = score ≥ URGENT_SCORE (70). The same formula ranks single reports (src/lib/priority-seed.ts)
+ * and whole repair projects (src/lib/priority-queue.ts).
  */
 import type { Category, ReportStatus } from "./demo-content";
 import { PLACE_KIND_WEIGHT, type NearPlace } from "./places";
-import { usuallyLabel } from "./typical-days";
 
 export type HazardTo = "cars" | "bikes" | "pedestrians";
-export type Component = "danger" | "trust" | "overdue" | "place" | "community" | "hazard";
+export type Component = "severity" | "reports" | "waiting" | "safety" | "petition" | "disputed";
 export type Weights = Record<Component, number>;
-export type ReasonSource = "ai_photo" | "city_data" | "neighbors" | "places" | "weather" | "status";
+export type ReasonSource = "ai_photo" | "ai_safety" | "city_data" | "neighbors" | "places" | "status";
 
-export const COMPONENTS: Component[] = ["danger", "trust", "overdue", "place", "community", "hazard"];
+export const COMPONENTS: Component[] = ["severity", "reports", "waiting", "safety", "petition", "disputed"];
 
-/** Default weights (priority_weights table). */
-export const DEFAULT_WEIGHTS: Weights = { danger: 30, trust: 20, overdue: 20, place: 15, community: 10, hazard: 5 };
+/** Default weights (priority_weights table, docs/sql/011_urgency.sql). They sum to 100. */
+export const DEFAULT_WEIGHTS: Weights = { severity: 25, reports: 20, waiting: 15, safety: 20, petition: 10, disputed: 10 };
 
-export const HAZARD_MULTIPLIER: Record<HazardTo, number> = { pedestrians: 1.3, bikes: 1.2, cars: 1.0 };
-/** Neighbors + signatures at which the community component saturates. */
-export const COMMUNITY_CAP = 20;
-export const OVERDUE_CAP = 3;
-export const URGENT_STILL_BROKEN = 3;
-export const URGENT_OVERDUE_RATIO = 2;
+export const URGENT_SCORE = 70;
+/** Reports at which the reports component saturates (log scale below it). */
+export const REPORTS_CAP = 20;
+/** Days waiting at which the waiting component saturates. */
+export const WAITING_CAP_DAYS = 60;
+/** Signatures for a full petition (SPEC §7.7: petitions are sent at 8). */
+export const PETITION_FULL = 8;
+
+/** Safety signal strengths (0–1). Kids walking to school count most. */
+export const SAFETY_SIGNAL = { school: PLACE_KIND_WEIGHT.school, darkCrosswalk: 0.9, bikeLane: 0.8, park: PLACE_KIND_WEIGHT.park, station: PLACE_KIND_WEIGHT.station } as const;
+
+/** Label and where the fact comes from. Severity and the AI safety score are the AI-read inputs. */
+export const COMPONENT_META: Record<Component, { label: string; short: string; source: ReasonSource; sourceLabel: string }> = {
+  severity: { label: "Severity from photos", short: "Severity", source: "ai_photo", sourceLabel: "AI read the photo" },
+  reports: { label: "Number of reports", short: "Reports", source: "city_data", sourceLabel: "Residents + City of Chicago data" },
+  waiting: { label: "Days waiting", short: "Waiting", source: "city_data", sourceLabel: "City of Chicago data" },
+  safety: { label: "Safety risk", short: "Safety", source: "places", sourceLabel: "Map data" },
+  petition: { label: "Neighbor petition", short: "Petition", source: "neighbors", sourceLabel: "Neighbors" },
+  disputed: { label: "Said complete, still broken", short: "Disputed", source: "status", sourceLabel: "Neighbor photos" },
+};
+
+/** What the urgency formula needs, for a single report or a whole repair project. */
+export type UrgencyInput = {
+  id: string;
+  /** 1–5 read from the photos at intake; null when no photo was read. */
+  severity: number | null;
+  /** Open reports (a project: every report on the block; a report: the neighbors on it). */
+  reports: number;
+  /** Days the oldest open report has waited. */
+  daysWaiting: number;
+  /** Sensitive places within 150 m, nearest first. */
+  places: NearPlace[];
+  bikeLane: boolean;
+  darkCrosswalk: boolean;
+  /** 0–1 from the safety score; null until scored. */
+  safetyScore: number | null;
+  signatures: number;
+  /** City said complete, neighbors say still broken. */
+  disputed: boolean;
+  /** Distinct "still broken" photos (for the wording only). */
+  stillBroken: number;
+};
+
+export type Reason = {
+  component: Component;
+  points: number;
+  /** Chip text: "Safety risk", "Petition · 8 neighbors", "Waiting 23 days". */
+  text: string;
+  /** One more detail for the tooltip / breakdown: "Bike lane", "Near Ray school". */
+  detail: string;
+  source: ReasonSource;
+  sourceLabel: string;
+  /** True when the value came from an AI call: only these reasons carry the AiChip. */
+  ai: boolean;
+};
+
+export type UrgencyResult = {
+  id: string;
+  score: number;
+  /** Points per component (weight × value), one decimal; they sum to ≈ score. */
+  points: Record<Component, number>;
+  /** Max points per component under the current weights (the normalized weights). */
+  max: Record<Component, number>;
+  components: Record<Component, number>;
+  urgent: boolean;
+  /** Reasons with points > 0, biggest first. */
+  reasons: Reason[];
+};
+
+const clamp01 = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
+const round1 = (x: number) => Math.round(x * 10) / 10;
+const n = (x: number) => Math.round(x).toLocaleString("en-US");
+
+/** Words for a 0–1 safety score: High ≥ 0.75, Moderate ≥ 0.4, else Low. */
+export function safetyLevel(score: number): "High" | "Moderate" | "Low" {
+  return score >= 0.75 ? "High" : score >= 0.4 ? "Moderate" : "Low";
+}
+
+/** Scale weights so they sum to 100 (negative weights count as 0). */
+export function normalizeWeights(w: Weights): Weights {
+  const pos = Object.fromEntries(COMPONENTS.map((c) => [c, Math.max(0, Number(w[c]) || 0)])) as Weights;
+  const total = COMPONENTS.reduce((s, c) => s + pos[c], 0);
+  if (total === 0) return Object.fromEntries(COMPONENTS.map((c) => [c, 0])) as Weights;
+  return Object.fromEntries(COMPONENTS.map((c) => [c, (pos[c] * 100) / total])) as Weights;
+}
+
+type SafetySignal = { value: number; detail: string; ai: boolean };
+
+/** Every safety signal on the input, strongest first. */
+export function safetySignals(u: UrgencyInput): SafetySignal[] {
+  const out: SafetySignal[] = [];
+  for (const p of u.places) {
+    const value = PLACE_KIND_WEIGHT[p.kind];
+    out.push({ value, detail: p.kind === "school" ? `School zone: ${p.label}` : `Near ${p.label}`, ai: false });
+  }
+  if (u.darkCrosswalk) out.push({ value: SAFETY_SIGNAL.darkCrosswalk, detail: "Dark crosswalk", ai: false });
+  if (u.bikeLane) out.push({ value: SAFETY_SIGNAL.bikeLane, detail: "Bike lane", ai: false });
+  if (u.safetyScore != null && Number.isFinite(u.safetyScore) && u.safetyScore > 0)
+    out.push({ value: clamp01(u.safetyScore), detail: `${safetyLevel(u.safetyScore)} risk in the AI safety check`, ai: true });
+  // Stable: strongest first; on a tie, map facts before the AI score.
+  return out.sort((a, b) => b.value - a.value || Number(a.ai) - Number(b.ai));
+}
+
+/** A safety-risk location: a school zone, a bike lane, a dark crosswalk, or a High AI safety score. */
+export function isSafetyRisk(u: UrgencyInput): boolean {
+  return u.places.some((p) => p.kind === "school") || u.bikeLane || u.darkCrosswalk || (u.safetyScore ?? 0) >= 0.75;
+}
+
+export function componentsFor(u: UrgencyInput): Record<Component, number> {
+  return {
+    severity: clamp01((u.severity ?? 0) / 5),
+    reports: clamp01(Math.log(1 + Math.max(0, u.reports)) / Math.log(1 + REPORTS_CAP)),
+    waiting: clamp01(Math.max(0, u.daysWaiting) / WAITING_CAP_DAYS),
+    safety: safetySignals(u)[0]?.value ?? 0,
+    petition: clamp01(Math.max(0, u.signatures) / PETITION_FULL),
+    disputed: u.disputed ? 1 : 0,
+  };
+}
+
+function waitingText(days: number) {
+  if (days < 1) {
+    const h = Math.max(1, Math.round(days * 24));
+    return `Waiting ${n(h)} ${h === 1 ? "hour" : "hours"}`;
+  }
+  const d = Math.round(days);
+  return `Waiting ${n(d)} ${d === 1 ? "day" : "days"}`;
+}
+
+function reasonFor(c: Component, u: UrgencyInput): { text: string; detail: string; ai: boolean; sourceLabel: string } {
+  const meta = COMPONENT_META[c];
+  switch (c) {
+    case "severity": {
+      const s = u.severity ?? 0;
+      return {
+        text: s >= 4 ? "Severe damage in photos" : s >= 3 ? "Moderate damage in photos" : "Minor damage in photos",
+        detail: `Severity ${n(s)} of 5`,
+        ai: true,
+        sourceLabel: meta.sourceLabel,
+      };
+    }
+    case "reports":
+      return { text: `${n(u.reports)} ${Math.round(u.reports) === 1 ? "report" : "reports"}`, detail: "Residents and City records", ai: false, sourceLabel: meta.sourceLabel };
+    case "waiting":
+      return { text: waitingText(u.daysWaiting), detail: "Oldest open report", ai: false, sourceLabel: meta.sourceLabel };
+    case "safety": {
+      const top = safetySignals(u)[0];
+      return {
+        text: "Safety risk",
+        detail: top?.detail ?? "",
+        ai: !!top?.ai,
+        sourceLabel: top?.ai ? "AI safety check" : meta.sourceLabel,
+      };
+    }
+    case "petition":
+      return {
+        text: `Petition · ${n(u.signatures)} ${Math.round(u.signatures) === 1 ? "neighbor" : "neighbors"}`,
+        detail: `${n(u.signatures)} of ${n(PETITION_FULL)} signatures`,
+        ai: false,
+        sourceLabel: meta.sourceLabel,
+      };
+    case "disputed":
+      return {
+        text: "Marked complete but still broken",
+        detail:
+          u.stillBroken > 0
+            ? `${n(u.stillBroken)} "still broken" ${u.stillBroken === 1 ? "photo" : "photos"} from neighbors`
+            : "Neighbors say it is still broken",
+        ai: false,
+        sourceLabel: meta.sourceLabel,
+      };
+  }
+}
+
+export function scoreUrgency(u: UrgencyInput, weights: Weights = DEFAULT_WEIGHTS): UrgencyResult {
+  const w = normalizeWeights(weights);
+  const components = componentsFor(u);
+  const raw = Object.fromEntries(COMPONENTS.map((c) => [c, w[c] * components[c]])) as Record<Component, number>;
+  const points = Object.fromEntries(COMPONENTS.map((c) => [c, round1(raw[c])])) as Record<Component, number>;
+  const score = Math.round(COMPONENTS.reduce((s, c) => s + raw[c], 0));
+  const reasons: Reason[] = COMPONENTS.filter((c) => raw[c] > 0)
+    .sort((a, b) => raw[b] - raw[a] || COMPONENTS.indexOf(a) - COMPONENTS.indexOf(b))
+    .map((c) => ({ component: c, points: points[c], source: COMPONENT_META[c].source, ...reasonFor(c, u) }))
+    .map((r) => (r.component === "safety" && r.ai ? { ...r, source: "ai_safety" as const } : r));
+  return { id: u.id, score, points, max: w, components, urgent: score >= URGENT_SCORE, reasons };
+}
 
 /**
- * How each component is shown: label, a design-token color for the stacked bar, and where the
- * fact comes from. Only `danger` comes from AI ("AI read the photo"); the UI puts the AiChip on it.
+ * The ONE reason chip a queue row shows: the most telling fact, not just the biggest number.
+ * In order: still broken after "complete", a petition, a safety risk, severe damage (4–5 of 5),
+ * a long wait (30+ days); otherwise the reason with the most points.
  */
-export const COMPONENT_META: Record<Component, { label: string; color: string; source: ReasonSource; sourceLabel: string }> = {
-  danger: { label: "Danger", color: "var(--flag-red)", source: "ai_photo", sourceLabel: "AI read the photo" },
-  trust: { label: "Disputed", color: "var(--ink)", source: "status", sourceLabel: "Neighbor photos" },
-  overdue: { label: "Overdue", color: "var(--steel)", source: "city_data", sourceLabel: "City of Chicago data" },
-  place: { label: "Near a school or park", color: "var(--lake)", source: "places", sourceLabel: "Nearby places" },
-  community: { label: "Neighbors", color: "var(--marigold)", source: "neighbors", sourceLabel: "Neighbors" },
-  hazard: { label: "Weather hazard", color: "var(--flag-blue)", source: "weather", sourceLabel: "Weather alert" },
-};
+export function chipReason(res: Pick<UrgencyResult, "reasons" | "components">): Reason | undefined {
+  const find = (c: Component) => res.reasons.find((r) => r.component === c);
+  return (
+    find("disputed") ??
+    find("petition") ??
+    find("safety") ??
+    (res.components.severity >= 0.8 ? find("severity") : undefined) ??
+    (res.components.waiting >= 0.5 ? find("waiting") : undefined) ??
+    res.reasons[0]
+  );
+}
+
+/** The reason as a clause for "ranks first … mainly because {clause}". */
+export function becauseClause(r: Reason): string {
+  switch (r.component) {
+    case "disputed":
+      return "the City marked it complete but neighbors say it is still broken";
+    case "petition":
+      return `${r.text.replace(/^Petition · /, "")} signed a petition`;
+    case "safety":
+      return r.detail ? `it is a safety risk (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})` : "it is a safety risk";
+    case "severity":
+      return `the photos show ${r.text.replace(/ in photos$/, "").toLowerCase()} (${r.detail.toLowerCase()})`;
+    case "reports":
+      return `${r.text} came in`;
+    case "waiting":
+      return `its oldest report has been ${r.text.toLowerCase()}`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Single reports (map flags, priority-brief, the SQL view mirror)
+// ---------------------------------------------------------------------------
 
 export type PriorityInput = {
   id: string;
   category: Category;
   status: ReportStatus;
-  /** 1–5 from analyze-photo; null when no photo was read (voice reports score 0 danger). */
+  /** 1–5 from analyze-photo; null when no photo was read. */
   severity: number | null;
   hazardTo: HazardTo | null;
   /** 0–1 "Is this a safety risk to people?" from safety-score; null/undefined until scored. */
@@ -75,145 +279,41 @@ export type PriorityInput = {
   weatherAlertActive: boolean;
 };
 
-export type Reason = {
-  component: Component;
-  points: number;
-  text: string;
-  source: ReasonSource;
-  /** Where the fact came from, for the chip ("AI safety check", "AI read the photo", …). */
-  sourceLabel: string;
-  /** True when the value came from an AI call: only these reasons carry the AiChip. */
-  ai: boolean;
-};
-
-/** Words for a 0–1 safety score: High ≥ 0.75, Moderate ≥ 0.4, else Low. */
-export function safetyLevel(score: number): "High" | "Moderate" | "Low" {
-  return score >= 0.75 ? "High" : score >= 0.4 ? "Moderate" : "Low";
-}
-const hasSafety = (r: PriorityInput) => r.safetyScore != null && Number.isFinite(r.safetyScore);
-
-export type PriorityResult = {
-  id: string;
-  score: number;
-  /** Points per component (weight × normalized value), one decimal; they sum to ≈ score. */
-  points: Record<Component, number>;
-  components: Record<Component, number>;
-  urgent: boolean;
-  /** Plain-language hard rules that fired. */
+export type PriorityResult = UrgencyResult & {
+  /** Plain-language rule that made it urgent ("Score 70 or more"), empty when not urgent. */
   urgentRules: string[];
-  /** Reasons with points > 0, ordered by contribution. */
-  reasons: Reason[];
 };
 
-const isWinter = (c: Category) => c === "ice" || c === "snow";
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-const round1 = (x: number) => Math.round(x * 10) / 10;
-const n = (x: number) => x.toLocaleString("en-US");
-
-/** Scale weights so they sum to 100 (negative weights count as 0). */
-export function normalizeWeights(w: Weights): Weights {
-  const pos = Object.fromEntries(COMPONENTS.map((c) => [c, Math.max(0, w[c] ?? 0)])) as Weights;
-  const total = COMPONENTS.reduce((s, c) => s + pos[c], 0);
-  if (total === 0) return Object.fromEntries(COMPONENTS.map((c) => [c, 0])) as Weights;
-  return Object.fromEntries(COMPONENTS.map((c) => [c, (pos[c] * 100) / total])) as Weights;
-}
-
-export function componentsFor(r: PriorityInput): Record<Component, number> {
-  const sev = r.severity ?? 0;
-  const mult = r.hazardTo ? HAZARD_MULTIPLIER[r.hazardTo] : 1;
-  const risk = hasSafety(r) ? clamp01(r.safetyScore!) : sev / 5;
-  const nearest = r.nearPlaces[0];
-  const placeWeight = r.nearPlaces.reduce((m, p) => Math.max(m, PLACE_KIND_WEIGHT[p.kind]), 0);
+/** A report as urgency input: bike lane = risk to bikes; dark crosswalk = a light out where people walk. */
+export function urgencyInputForReport(r: PriorityInput): UrgencyInput {
   return {
-    danger: clamp01(risk * mult),
-    place: nearest ? placeWeight : 0,
-    trust: r.status === "disputed" ? 1 : 0,
-    overdue: r.typicalDays && r.typicalDays > 0 ? Math.min(r.daysOpen / r.typicalDays, OVERDUE_CAP) / OVERDUE_CAP : 0,
-    community: clamp01(Math.log(1 + Math.max(0, r.neighbors) + Math.max(0, r.signatures)) / Math.log(1 + COMMUNITY_CAP)),
-    hazard: isWinter(r.category) && r.weatherAlertActive ? 1 : 0,
+    id: r.id,
+    severity: r.severity,
+    reports: Math.max(1, r.neighbors),
+    daysWaiting: r.daysOpen,
+    places: r.nearPlaces,
+    bikeLane: r.hazardTo === "bikes",
+    darkCrosswalk: r.category === "streetlight" && r.hazardTo === "pedestrians",
+    safetyScore: r.safetyScore ?? null,
+    signatures: r.signatures,
+    disputed: r.status === "disputed" || (r.status === "city_complete" && r.stillBrokenVerifications > 0),
+    stillBroken: r.stillBrokenVerifications,
   };
 }
 
-function reasonText(c: Component, r: PriorityInput): string {
-  switch (c) {
-    case "danger": {
-      const who = r.hazardTo === "pedestrians" ? "people walking" : r.hazardTo === "bikes" ? "bikes" : r.hazardTo === "cars" ? "cars" : null;
-      if (hasSafety(r)) {
-        const level = safetyLevel(r.safetyScore!);
-        return who ? `${level} safety risk to ${who}` : `${level} safety risk`;
-      }
-      return who ? `Severity ${n(r.severity ?? 0)} of 5, risk to ${who}` : `Severity ${n(r.severity ?? 0)} of 5`;
-    }
-    case "trust":
-      return r.stillBrokenVerifications > 0
-        ? `City said fixed, ${n(r.stillBrokenVerifications)} ${r.stillBrokenVerifications === 1 ? "neighbor says" : "neighbors say"} no`
-        : "City said fixed, neighbors say no";
-    case "overdue": {
-      const usual = usuallyLabel(r.typicalDays ?? 0);
-      if (r.daysOpen < 1) {
-        const h = Math.max(1, Math.round(r.daysOpen * 24));
-        return `Open ${n(h)} ${h === 1 ? "hour" : "hours"} (${usual})`;
-      }
-      const d = Math.round(r.daysOpen);
-      return `Open ${n(d)} ${d === 1 ? "day" : "days"} (${usual})`;
-    }
-    case "place":
-      return `Near ${r.nearPlaces[0]?.label ?? "a school or park"}`;
-    case "community":
-      return r.signatures > 0
-        ? `${n(r.neighbors)} neighbors on this, ${n(r.signatures)} signed`
-        : `${n(r.neighbors)} ${r.neighbors === 1 ? "neighbor" : "neighbors"} on this`;
-    case "hazard":
-      return "Ice during a weather alert";
-  }
-}
-
-export function urgentRulesFor(r: PriorityInput): string[] {
-  const rules: string[] = [];
-  if ((r.severity ?? 0) >= 5 && r.hazardTo === "pedestrians") rules.push("Severity 5 with people walking at risk");
-  if ((r.status === "city_complete" || r.status === "disputed") && r.stillBrokenVerifications >= URGENT_STILL_BROKEN)
-    rules.push(`City said fixed, ${n(r.stillBrokenVerifications)} neighbors say no`);
-  if (isWinter(r.category) && r.onArterial && r.weatherAlertActive) rules.push("Ice on a main road during a weather alert");
-  if (r.typicalDays && r.typicalDays > 0 && r.daysOpen > URGENT_OVERDUE_RATIO * r.typicalDays)
-    rules.push(`Open more than twice as long as usual`);
-  return rules;
-}
-
 export function scoreReport(r: PriorityInput, weights: Weights = DEFAULT_WEIGHTS): PriorityResult {
-  const w = normalizeWeights(weights);
-  const components = componentsFor(r);
-  const points = Object.fromEntries(COMPONENTS.map((c) => [c, round1(w[c] * components[c])])) as Record<Component, number>;
-  const raw = COMPONENTS.reduce((s, c) => s + w[c] * components[c], 0);
-  const reasons: Reason[] = COMPONENTS.filter((c) => w[c] * components[c] > 0)
-    .map((c) => ({
-      component: c,
-      points: points[c],
-      text: reasonText(c, r),
-      source: COMPONENT_META[c].source,
-      sourceLabel: c === "danger" ? (hasSafety(r) ? "AI safety check" : "AI read the photo") : COMPONENT_META[c].sourceLabel,
-      ai: c === "danger",
-      raw: w[c] * components[c],
-    }))
-    .sort((a, b) => b.raw - a.raw || COMPONENTS.indexOf(a.component) - COMPONENTS.indexOf(b.component))
-    .map(({ raw: _raw, ...rest }) => rest);
-  const urgentRules = urgentRulesFor(r);
-  return { id: r.id, score: Math.round(raw), points, components, urgent: urgentRules.length > 0, urgentRules, reasons };
+  const res = scoreUrgency(urgencyInputForReport(r), weights);
+  return { ...res, urgentRules: res.urgent ? [`Score ${URGENT_SCORE} or more`] : [] };
 }
 
-/** Sorted: urgent first, then score, then days open, then id (stable for equal rows). */
+/** Sorted by score, then days open, then id (stable for equal rows). */
 export function rankReports(
   reports: PriorityInput[],
   weights: Weights = DEFAULT_WEIGHTS,
 ): (PriorityResult & { input: PriorityInput })[] {
   return reports
     .map((r) => ({ ...scoreReport(r, weights), input: r }))
-    .sort(
-      (a, b) =>
-        Number(b.urgent) - Number(a.urgent) ||
-        b.score - a.score ||
-        b.input.daysOpen - a.input.daysOpen ||
-        a.id.localeCompare(b.id, "en-US"),
-    );
+    .sort((a, b) => b.score - a.score || b.input.daysOpen - a.input.daysOpen || a.id.localeCompare(b.id, "en-US"));
 }
 
 /**
@@ -227,7 +327,7 @@ export function priorityHash(r: PriorityInput): string {
     r.status,
     r.severity,
     r.hazardTo,
-    hasSafety(r) ? Math.round(r.safetyScore! * 100) : null,
+    r.safetyScore != null && Number.isFinite(r.safetyScore) ? Math.round(r.safetyScore * 100) : null,
     r.srType,
     Math.floor(r.daysOpen),
     r.typicalDays,
