@@ -198,7 +198,7 @@ export function ResidentHome() {
       <MarkerSheet
         marker={active}
         roomy={boxH >= 900}
-        short={boxH > 0 && boxH < 700}
+        short={boxH > 0 && boxH < 760}
         onOpenChange={(open) => !open && select(null)}
         onJoin={() => {
           if (!active) return;

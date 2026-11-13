@@ -265,6 +265,7 @@ function Tracker() {
             <ActivityTimeline
               audience="resident"
               showTitle={false}
+              neighbors={m.neighbors}
               scheduled={
                 scheduled
                   ? {

@@ -371,7 +371,7 @@ html.theme-city {
 }
 .maplibregl-ctrl-attrib a {
   display: inline-block;
-  padding-block: 8px;
+  padding-block: 12px; /* 20 px line + 24 = 44 px tall */
 }
 
 /* Reduced motion: CSS-side kill switch. motion/react uses <MotionConfig reducedMotion="user">. */

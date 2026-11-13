@@ -57,15 +57,14 @@ function FieldRow({
           onClick={() => setEditing((e) => !e)}
           className="min-w-0 flex-1 rounded-input text-left"
           aria-expanded={editing}
-          aria-label={`${field.label}: ${field.value}. Change`}
-          // The visible reason ("Dark depression, broken edges") is read after the name.
-          aria-describedby={field.reason && !edited ? reasonId : undefined}
+          // Name = the visible text (label, value, reason) so it matches what sighted users see.
         >
           <span className="block text-caption text-steel">{field.label}</span>
           <span className="mt-0.5 block">
             {field.kind === "urgency" ? <UrgencyPill value={field.value} /> : <span className="text-body-strong text-ink">{field.value}</span>}
           </span>
           {field.reason && !edited ? <span id={reasonId} className="mt-0.5 block text-caption text-steel">{field.reason}</span> : null}
+          <span className="sr-only">, tap to change</span>
         </button>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <AiChip edited={edited} />

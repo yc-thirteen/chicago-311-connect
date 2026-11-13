@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
 import { ChevronUp, MapPinned, X } from "lucide-react";
-import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NEIGHBORS, YOU, type ReportStatus } from "@/lib/demo-content";
@@ -29,8 +29,10 @@ export function openInMapsUrl(m: { lat: number; lng: number; address: string }) 
 
 /**
  * Bottom sheet for a tapped marker on the resident map (SPEC §6.2). No dollar amounts.
- * Non-modal (no dimming overlay): the map stays visible and tappable above it, and tapping
- * another marker swaps the content. Capped at ~60% of the screen so ≥ 40% of the map shows;
+ * Truly non-modal: no overlay, no focus trap, nothing hidden from screen readers, and the map
+ * above it stays pannable and zoomable (vaul always runs its Radix dialog as modal, which set
+ * body pointer-events: none and aria-hidden on the map, so this sheet uses motion instead).
+ * Tapping another marker swaps the content. Capped at ~60% of the screen so ≥ 40% of the map shows;
  * anything taller scrolls inside the sheet.
  */
 export function MarkerSheet({
@@ -61,6 +63,21 @@ export function MarkerSheet({
     const t = requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(t);
   }, [m?.id]);
+  const reduce = useReducedMotion();
+  const drag = useDragControls();
+  const titleId = useId();
+  const descId = useId();
+  // Escape closes it from anywhere, unless a menu or another dialog is handling Escape.
+  useEffect(() => {
+    if (!m) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="menu"], [role="alertdialog"], [aria-modal="true"]')) return;
+      onOpenChange(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [m, onOpenChange]);
   const scheduled = useScheduledForMarker(m?.id);
   const count = m ? m.neighbors : 0;
   const withYou = !!m && (m.joined || m.mine);
@@ -73,16 +90,47 @@ export function MarkerSheet({
   const showVerify = verifyInCompact;
 
   return (
-    <Drawer open={!!m} onOpenChange={onOpenChange} modal={false}>
-      <DrawerContent className={cn("mx-auto mt-0 max-w-[480px]", expanded ? "max-h-[70%]" : "max-h-[40%]")}>
-        {m ? (
+    <AnimatePresence>
+      {m ? (
+        <motion.section
+          key="marker-sheet"
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={titleId}
+          aria-describedby={descId}
+          initial={reduce ? false : { y: "100%" }}
+          animate={{ y: 0 }}
+          exit={reduce ? { opacity: 0 } : { y: "100%" }}
+          transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 38 }}
+          drag="y"
+          dragListener={false}
+          dragControls={drag}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.08, bottom: 0.7 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 90 || info.velocity.y > 700) onOpenChange(false);
+            else if (info.offset.y < -32) setExpanded(true);
+          }}
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[480px] flex-col rounded-t-sheet bg-card shadow-float",
+            expanded ? "max-h-[70%]" : "max-h-[40%]",
+          )}
+        >
+          {/* Drag handle: down to close, up to expand. */}
           <div
-            className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            aria-hidden="true"
+            onPointerDown={(e) => drag.start(e)}
+            className="flex h-4 shrink-0 cursor-grab touch-none items-center justify-center"
+          >
+            <span className="h-1.5 w-10 rounded-full bg-hairline" />
+          </div>
+          <div
+            className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             onPointerDown={(e) => {
               dragFrom.current = e.clientY;
             }}
             onPointerUp={(e) => {
-              // A short upward swipe expands; vaul still handles dragging down to close.
+              // A short upward swipe on the content expands; the handle drags down to close.
               if (dragFrom.current !== null && dragFrom.current - e.clientY > 32) setExpanded(true);
               dragFrom.current = null;
             }}
@@ -91,15 +139,15 @@ export function MarkerSheet({
               <DemoPhoto
                 photo={m.photo ?? "tilePothole"}
                 showLabel={false}
-                className="size-14 shrink-0 rounded-tile"
+                className={cn("shrink-0 rounded-tile", short && !expanded ? "size-12" : "size-14")}
               />
               <div className="min-w-0 flex-1">
-                <DrawerTitle ref={titleRef} tabIndex={-1} className="truncate text-title-2 outline-none">
+                <h2 id={titleId} ref={titleRef} tabIndex={-1} className={cn("truncate text-ink outline-none", short && !expanded ? "text-body-strong" : "text-title-2")}>
                   {m.title}
-                </DrawerTitle>
-                <DrawerDescription className="mt-0.5 truncate text-caption text-steel">
+                </h2>
+                <p id={descId} className="mt-0.5 truncate text-caption text-steel">
                   {m.address}
-                </DrawerDescription>
+                </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <span className="inline-flex h-5 items-center rounded-chip bg-muted px-1.5 text-[11px] font-semibold text-ink">
                     {m.kind === "road_work"
@@ -124,15 +172,14 @@ export function MarkerSheet({
                   <ChevronUp className="size-5" aria-hidden="true" />
                 </button>
               ) : null}
-              <DrawerClose asChild>
-                <button
-                  type="button"
-                  aria-label="Close"
-                  className="-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-steel hover:bg-muted"
-                >
-                  <X className="size-5" aria-hidden="true" />
-                </button>
-              </DrawerClose>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => onOpenChange(false)}
+                className="-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-steel hover:bg-muted"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
             </div>
 
             {scheduled ? (
@@ -142,8 +189,13 @@ export function MarkerSheet({
             ) : null}
 
             {count > 0 ? (
-              <div className="mt-3 flex items-center gap-3 rounded-card bg-marigold-tint px-3.5 py-2">
-                <NeighborStack people={people} total={count} size={28} sentence={false} />
+              <div
+                className={cn(
+                  "flex items-center gap-3 rounded-card bg-marigold-tint px-3.5",
+                  short && !expanded ? "mt-2 py-1" : "mt-2.5 py-1.5",
+                )}
+              >
+                <NeighborStack people={people} total={count} size={short && !expanded ? 24 : 28} sentence={false} />
                 <p className="text-body-strong leading-tight text-balance text-ink">
                   {withYou
                     ? others
@@ -154,7 +206,7 @@ export function MarkerSheet({
               </div>
             ) : null}
 
-            <div className="mt-3 grid gap-2">
+            <div className="mt-2.5 grid gap-2">
               {canJoin ? (
                 <Button size="lg" onClick={onJoin}>
                   Add my +1
@@ -176,7 +228,7 @@ export function MarkerSheet({
               </>
             ) : null}
 
-            <div className={cn("mt-2 grid grid-cols-2 gap-2", short && !expanded && "hidden")}>
+            <div className={cn("mt-1.5 grid grid-cols-2 gap-2", short && !expanded && "hidden")}>
               {expanded ? (
                 <Button asChild variant="ghost" className="h-11">
                   <Link to="/resident/r/$id" params={{ id: m.id }}>
@@ -197,8 +249,8 @@ export function MarkerSheet({
               </Button>
             </div>
           </div>
-        ) : null}
-      </DrawerContent>
-    </Drawer>
+        </motion.section>
+      ) : null}
+    </AnimatePresence>
   );
 }

@@ -58,12 +58,15 @@ function useSafeBottom() {
 }
 
 const PEEK = 64;
-const ROW = 52;
+const ROW = 48; // ≥ 44 px tap target; 3 rows at "half" keep the map ≥ 60% visible
 const DOCK_GAP = 10; // between the Report button and the sheet's top edge
 const BUTTON = 56;
 const TOP_CLEAR = 68; // keeps the location chip and Filter button visible at "full"
-/** "half" may cover at most this share of the map (sheet + Report button), so ≥ 60% stays visible. */
-const HALF_MAX_SHARE = 0.4;
+/**
+ * "half" may cover at most this share of the map (sheet + Report button). 0.36, not 0.4, because
+ * the location chip and Filter button also sit over the map, and ≥ 60% must stay visible.
+ */
+const HALF_MAX_SHARE = 0.36;
 
 function IssueRow({ r, d, onPick }: { r: DemoMarker; d: number; onPick: (id: string) => void }) {
   return (
@@ -71,7 +74,7 @@ function IssueRow({ r, d, onPick }: { r: DemoMarker; d: number; onPick: (id: str
       <button
         type="button"
         onClick={() => onPick(r.id)}
-        className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1 text-left hover:bg-muted/60"
+        className="flex min-h-[48px] w-full items-center gap-3 px-4 py-0.5 text-left hover:bg-muted/60"
       >
         <DemoPhoto
           photo={r.photo ?? "tilePothole"}

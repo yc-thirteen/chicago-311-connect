@@ -173,8 +173,9 @@ const POP_GAP = 28; // clears the 44 px marker / block anchor
 const EDGE = 8;
 
 /**
- * Place the popover above or below its anchor using its MEASURED size: above if it fits, else
- * below if it fits, else whichever side has more room, then clamp inside the map on all edges.
+ * Place the popover by its MEASURED size: above the anchor if it fits, else below; if neither
+ * fits (tall popover, anchor mid-map after a fly), BESIDE the anchor on whichever side has room,
+ * so it never covers the anchor or the marker on it. Always clamped inside the map.
  */
 function placePopover(
   at: { x: number; y: number },
@@ -183,15 +184,26 @@ function placePopover(
 ): React.CSSProperties {
   const W = wrap?.clientWidth ?? 9999;
   const H = wrap?.clientHeight ?? 9999;
-  const half = size.w / 2;
-  const left = Math.min(Math.max(at.x, half + EDGE), W - half - EDGE);
+  const clampTop = (t: number) => Math.min(Math.max(t, EDGE), Math.max(EDGE, H - size.h - EDGE));
   const roomAbove = at.y - POP_GAP - EDGE;
   const roomBelow = H - at.y - POP_GAP - EDGE;
-  const above = size.h <= roomAbove || (size.h > roomBelow && roomAbove >= roomBelow);
-  let top = above ? at.y - POP_GAP - size.h : at.y + POP_GAP;
-  top = Math.min(Math.max(top, EDGE), Math.max(EDGE, H - size.h - EDGE));
-  return { left, top, transform: "translateX(-50%)" };
+  if (size.h <= roomAbove || size.h <= roomBelow) {
+    const half = size.w / 2;
+    const left = Math.min(Math.max(at.x, half + EDGE), W - half - EDGE);
+    const top = size.h <= roomAbove ? at.y - POP_GAP - size.h : at.y + POP_GAP;
+    return { left, top: clampTop(top), transform: "translateX(-50%)" };
+  }
+  const roomRight = W - at.x - POP_GAP - EDGE;
+  const roomLeft = at.x - POP_GAP - EDGE;
+  const top = clampTop(at.y - size.h / 2);
+  if (size.w <= roomRight || roomRight >= roomLeft) {
+    return { left: Math.min(at.x + POP_GAP, Math.max(EDGE, W - size.w - EDGE)), top };
+  }
+  return { left: Math.max(EDGE, at.x - POP_GAP - size.w), top };
 }
+
+/** Minimum screen distance between marker centers: 44 px disc + badge clearance. */
+const MARKER_MIN_GAP = 50;
 
 export default function ReportMapInner(props: ReportMapProps) {
   const {
@@ -360,9 +372,12 @@ export default function ReportMapInner(props: ReportMapProps) {
     if (!map || !loaded || !target) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const block = city ? BLOCKS.find((b) => b.id === target) : undefined;
+    // Resident: leave room for the marker sheet (≤ ~40% of the map) and the top controls, scaled to
+    // the map's height so short screens don't push neighbors under the chip row.
+    const mapH = map.getContainer().clientHeight || 700;
     const pad = city
       ? { top: 90, bottom: 90, left: 90, right: 90 }
-      : { top: 110, bottom: 380, left: 40, right: 40 };
+      : { top: 110, bottom: Math.min(380, Math.round(mapH * 0.42)), left: 40, right: 40 };
     if (block) {
       const [w, s, e, n] = block.bbox;
       map.fitBounds(
@@ -409,6 +424,29 @@ export default function ReportMapInner(props: ReportMapProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [popover, popPos !== null]);
+  // If the popover fits neither above nor beside its anchor (narrow / short map), pan the map
+  // down ONCE so it fits above, instead of dropping it onto the block and its marker.
+  const pannedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    const el = wrap.current;
+    if (!map || !popover || !popPos || !el || !popSize.h) return;
+    const key = `${popover.lng},${popover.lat}`;
+    if (pannedFor.current === key) return;
+    const W = el.clientWidth;
+    const fitsAbove = popSize.h <= popPos.y - POP_GAP - EDGE;
+    const fitsBeside =
+      popSize.w <= W - popPos.x - POP_GAP - EDGE || popSize.w <= popPos.x - POP_GAP - EDGE;
+    pannedFor.current = key;
+    if (fitsAbove || fitsBeside) return;
+    const need = popSize.h + POP_GAP + EDGE - popPos.y;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.panBy([0, -need], { duration: reduce ? 0 : 400 });
+  }, [popover, popPos, popSize]);
+  useEffect(() => {
+    if (!popover) pannedFor.current = null;
+  }, [popover]);
+
   useEffect(() => {
     const map = ref.current?.getMap();
     if (!map || !loaded || !popover) {
@@ -427,6 +465,57 @@ export default function ReportMapInner(props: ReportMapProps) {
       map.off("resize", place);
     };
   }, [popover, loaded]);
+
+  // Marker collisions: when markers overlap on screen (low zoom), nudge the lower-priority ones
+  // onto free spots around their true point so rings and badges never stack. The selected,
+  // urgent and hero (m1) markers stay exactly on their addresses. Recomputed when the camera
+  // stops; offsets apply instantly (no animation), so reduced motion needs nothing extra.
+  const [offsets, setOffsets] = useState<Record<string, [number, number]>>({});
+  useEffect(() => {
+    const map = ref.current?.getMap();
+    if (!map || !loaded) return;
+    const isUrgent = new Set(urgentIds ?? []);
+    const rank = (m: DemoMarker) =>
+      m.id === selected ? 0 : isUrgent.has(m.id) ? 1 : m.id === "m1" ? 2 : 3;
+    const layout = () => {
+      const placed: { x: number; y: number }[] = [];
+      const next: Record<string, [number, number]> = {};
+      const hits = (x: number, y: number) =>
+        placed.some((q) => Math.hypot(q.x - x, q.y - y) < MARKER_MIN_GAP);
+      for (const m of [...markers].sort((a, b) => rank(a) - rank(b))) {
+        const p = map.project([m.lng, m.lat]);
+        let x = p.x;
+        let y = p.y;
+        if (hits(x, y)) {
+          search: for (let ring = 1; ring <= 3; ring++) {
+            for (let k = 0; k < 8; k++) {
+              const a = (Math.PI / 4) * k - Math.PI / 2 + (ring % 2 === 0 ? Math.PI / 8 : 0);
+              const cx = p.x + Math.cos(a) * MARKER_MIN_GAP * ring;
+              const cy = p.y + Math.sin(a) * MARKER_MIN_GAP * ring;
+              if (!hits(cx, cy)) {
+                x = cx;
+                y = cy;
+                break search;
+              }
+            }
+          }
+        }
+        placed.push({ x, y });
+        const dx = Math.round(x - p.x);
+        const dy = Math.round(y - p.y);
+        if (dx || dy) next[m.id] = [dx, dy];
+      }
+      setOffsets((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    layout();
+    map.on("moveend", layout);
+    map.on("resize", layout);
+    return () => {
+      map.off("moveend", layout);
+      map.off("resize", layout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markers, loaded, selected, (urgentIds ?? []).join(",")]);
 
   const urgent = new Set(urgentIds ?? []);
   const flags = city ? BLOCKS.filter((b) => petitionBlockIds?.includes(b.id)) : [];
@@ -502,6 +591,7 @@ export default function ReportMapInner(props: ReportMapProps) {
             longitude={m.lng}
             latitude={m.lat}
             anchor="center"
+            offset={offsets[m.id] ?? [0, 0]}
             style={{
               pointerEvents: clickable ? "auto" : "none",
               zIndex: m.id === selected ? 10 : urgent.has(m.id) ? 5 : 3,
