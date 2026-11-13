@@ -391,6 +391,81 @@ export type Database = {
         }
         Relationships: []
       }
+      repair_history: {
+        Row: {
+          actual_cost: number
+          actual_days: number
+          area_id: string
+          completed_on: string
+          created_at: string
+          crew: string
+          id: string
+          is_demo: boolean
+          lat: number
+          lng: number
+          location: string
+          origin: string
+          predicted_cost: number
+          predicted_days: number
+          quantities: Json
+          reported_on: string
+          size: number
+          size_unit: string
+          started_on: string
+          type: string
+          verified_by_residents: boolean
+          verified_on: string | null
+        }
+        Insert: {
+          actual_cost: number
+          actual_days: number
+          area_id: string
+          completed_on: string
+          created_at?: string
+          crew: string
+          id: string
+          is_demo?: boolean
+          lat: number
+          lng: number
+          location: string
+          origin?: string
+          predicted_cost: number
+          predicted_days: number
+          quantities?: Json
+          reported_on: string
+          size: number
+          size_unit: string
+          started_on: string
+          type: string
+          verified_by_residents?: boolean
+          verified_on?: string | null
+        }
+        Update: {
+          actual_cost?: number
+          actual_days?: number
+          area_id?: string
+          completed_on?: string
+          created_at?: string
+          crew?: string
+          id?: string
+          is_demo?: boolean
+          lat?: number
+          lng?: number
+          location?: string
+          origin?: string
+          predicted_cost?: number
+          predicted_days?: number
+          quantities?: Json
+          reported_on?: string
+          size?: number
+          size_unit?: string
+          started_on?: string
+          type?: string
+          verified_by_residents?: boolean
+          verified_on?: string | null
+        }
+        Relationships: []
+      }
       report_events: {
         Row: {
           actor: string | null
