@@ -14,8 +14,10 @@ function Brand() {
   return (
     <span className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em] whitespace-nowrap">
       <ChicagoStar className="size-4.5 text-flag-red" />
-      Fix311 Government Console
-      <span className="hidden text-[14px] font-normal text-white/70 xl:inline">· for City departments and staff</span>
+      <span>
+        <span className="block">Fix311 Government Console</span>
+        <span className="block text-[11px] leading-4 font-normal tracking-normal text-primary-foreground/70">One photo. One shared report. Real accountability.</span>
+      </span>
     </span>
   );
 }

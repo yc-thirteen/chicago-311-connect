@@ -12,6 +12,7 @@ import { recordAiCall } from "@/lib/ai/client";
 import type { AiCallInfo } from "@/lib/ai/models";
 import { findDuplicate, intakeToCategory, readPhoto } from "@/components/fix311/live-intake";
 import { distanceM } from "@/lib/geo";
+import { checkDuplicate } from "@/server-fns/duplicate.functions";
 import { Viewfinder } from "@/components/fix311/Viewfinder";
 import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { AiFieldReveal } from "@/components/fix311/AiFieldReveal";
@@ -231,7 +232,17 @@ function ReportFlow() {
     }
     const c = intakeToCategory(live.result, pos.address);
     crewNote.current = live.result.crew_note || null;
-    const dup = findDuplicate(c.key, pos, reports);
+    let dup = findDuplicate(c.key, pos, reports);
+    if (dup) {
+      const decision = await checkDuplicate({ data: {
+        category: c.key, description: live.result.title + ". " + live.result.crew_note,
+        candidate: { id: dup.id, category: dup.category, description: dup.title },
+        distance_m: distanceM(pos, dup), radius_m: dup.id === "m1" && c.key === "pothole" ? 150 : 50,
+      } });
+      if (mine !== run.current) return;
+      recordAiCall(dup.id, decision.call);
+      if (decision.probability < 0.5) dup = null;
+    }
     setParent(
       dup
         ? {

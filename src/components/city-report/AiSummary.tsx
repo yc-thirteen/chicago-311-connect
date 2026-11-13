@@ -193,7 +193,7 @@ export function AiSummary({ year, input, hash, className }: { year: number; inpu
           </>
         ) : (
           <>
-            {!isAi || stale ? (
+            {!isAi ? (
               <button
                 type="button"
                 onClick={generate}
@@ -202,7 +202,7 @@ export function AiSummary({ year, input, hash, className }: { year: number; inpu
                 className={cn(BTN, "bg-lake text-white hover:bg-lake-deep")}
               >
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ChicagoStar className="size-4" />}
-                {busy ? "Writing, up to 30 seconds…" : stale ? "Rewrite with Claude" : "Write with Claude"}
+                {busy ? "Writing, up to 8 seconds…" : "Write with Claude"}
               </button>
             ) : null}
             <button type="button" onClick={copy} className={BTN_SECONDARY}>

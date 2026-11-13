@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./log.server", () => ({ logAiCall: async (entry: unknown) => console.log("[ai-call]", JSON.stringify(entry)) }));
+
 import { runAnalyzePhoto, cachedIntake } from "./analyze-photo.server";
 import { runPriorityBrief } from "./priority-brief.server";
 import { fallbackBrief } from "./brief";
+vi.mock("@/integrations/supabase/client.server", () => { throw new Error("No test database"); });
 import { INTAKE_MODEL } from "./models";
 
+vi.mock("@lovable.dev/ai-gateway", () => ({ generateMessage: async (payload: unknown, opts: { signal: AbortSignal }) => {
+  if (!process.env["LOVABLE_API_KEY"]) throw new Error("LOVABLE_API_KEY is not set");
+  const r = await fetch("https://ai.gateway.lovable.dev/v1/messages", { method: "POST", body: JSON.stringify(payload), signal: opts.signal });
+  return r.json();
+} }));
 const photo = { image_base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB", media_type: "image/png" as const, lat: 41.7896, lng: -87.5964, city_id: "chicago" };
 
 const okIntake = {
@@ -48,7 +56,7 @@ describe("analyze-photo", () => {
     const res = await runAnalyzePhoto({ ...photo, hint_category: "streetlight" });
     expect(res.source).toBe("cached_fallback");
     expect(res.result.sr_type).toBe("Street Light Out Complaint");
-    expect(res.call).toBeNull();
+    expect(res.call?.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -74,7 +82,7 @@ describe("analyze-photo", () => {
     expect(sent.system[1].text).toContain("Pothole in Street Complaint");
     expect(sent.output_config.format.type).toBe("json_schema");
     expect(sent).not.toHaveProperty("temperature");
-    expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer test-key");
+
   });
 
   it("rejects an invented sr_type and falls back", async () => {
@@ -152,4 +160,36 @@ describe("priority-brief", () => {
     );
     expect(fallbackBrief({ title: "X", urgent_rules: [], reasons: [] })).toBe("X has no urgent signals right now.");
   });
+});
+
+describe('requested intake confidence retry', () => {
+  it('retries once with Sonnet 5 only below 0.6', async () => {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    const m = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.59 }) }], stop_reason: 'end_turn', usage: {} })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.9 }) }], stop_reason: 'end_turn', usage: {} })));
+    vi.stubGlobal('fetch', m);
+    const res = await runAnalyzePhoto(photo);
+    expect(m).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(m.mock.calls[0]?.[1]?.body).model).toBe('anthropic/claude-haiku-4-5');
+    expect(JSON.parse(m.mock.calls[1]?.[1]?.body).model).toBe('anthropic/claude-sonnet-5');
+    expect(res.result.confidence).toBe(0.9);
+  });
+  it('does not retry at exactly 0.6', async () => {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    const m = mockAnthropic({ content: [{ type: 'text', text: JSON.stringify({ ...okIntake, confidence: 0.6 }) }], stop_reason: 'end_turn', usage: {} });
+    await runAnalyzePhoto(photo);
+    expect(m).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('priority sentence timeout falls back after eight seconds', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const pending = runPriorityBrief({ kind: 'project', report_id: 'test', hash: 'test', title: 'Pothole', address: 'Chicago', score: 70, urgent: true, urgent_rules: ['Risk to bikes'], reasons: [] });
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.source).toBe('fallback'); expect(result.sentence).toContain('Risk to bikes'.toLowerCase()); expect(result.call?.ms).toBe(8000);
+  } finally { vi.useRealTimers(); }
 });

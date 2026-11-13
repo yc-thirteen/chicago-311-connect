@@ -7,7 +7,7 @@ import { REPORT_CATEGORIES } from "@/lib/report-categories";
 import { DEFAULT_PRIORITY_BY_CATEGORY } from "@/lib/priority-seed";
 import type { Category } from "@/lib/demo-content";
 import { callClaude, parseJsonText } from "./anthropic.server";
-import { INTAKE_MODEL, type AiCallInfo } from "./models";
+import { INTAKE_MODEL, INTAKE_RETRY_MODEL, INTAKE_MIN_CONFIDENCE, AI_TIMEOUT_MS, type AiCallInfo } from "./models";
 import {
   INTAKE_JSON_SCHEMA,
   INTAKE_SYSTEM,
@@ -56,8 +56,8 @@ export async function runAnalyzePhoto(input: AnalyzePhotoInput): Promise<Analyze
     call,
   });
 
-  const res = await callClaude({
-    fn: "analyze-photo",
+  const request = {
+    fn: "analyze-photo" as const,
     reportId: input.report_id ?? null,
     model: INTAKE_MODEL,
     maxTokens: 2048,
@@ -72,10 +72,19 @@ export async function runAnalyzePhoto(input: AnalyzePhotoInput): Promise<Analyze
       { type: "image", source: { type: "base64", media_type: input.media_type, data: input.image_base64 } },
       { type: "text", text: `Photo taken at lat ${input.lat.toFixed(5)}, lng ${input.lng.toFixed(5)} in ${input.city_id ?? "chicago"}.` },
     ],
-  });
+  } satisfies Parameters<typeof callClaude>[0];
+  const started = Date.now();
+  let res = await callClaude(request);
   if (!res.ok) return fallback(res.error, res.call);
 
-  const parsed = IntakeResultSchema.safeParse(parseJsonText(res.text));
+  let parsed = IntakeResultSchema.safeParse(parseJsonText(res.text));
+  if (parsed.success && parsed.data.confidence < INTAKE_MIN_CONFIDENCE) {
+    const remaining = AI_TIMEOUT_MS - (Date.now() - started);
+    if (remaining <= 0) return fallback("timeout", res.call);
+    res = await callClaude({ ...request, model: INTAKE_RETRY_MODEL, timeoutMs: remaining });
+    if (!res.ok) return fallback(res.error, res.call);
+    parsed = IntakeResultSchema.safeParse(parseJsonText(res.text));
+  }
   if (!parsed.success) return fallback("invalid_json", res.call);
   if (!isKnownSrType(parsed.data.sr_type)) return fallback("unknown_sr_type", res.call);
   return { result: parsed.data, source: "ai", fallback_reason: null, call: res.call };
