@@ -309,7 +309,7 @@ function ReportFlow() {
           </Button>
         ) : (
           <Button asChild variant="ghost" size="icon">
-            <Link to="/" aria-label="Close">
+            <Link to="/resident" aria-label="Close">
               <X />
             </Link>
           </Button>
@@ -487,7 +487,7 @@ function ReportFlow() {
 
             <div className="mt-auto grid gap-2 pt-8">
               <Button asChild size="lg">
-                <Link to="/" search={{ r: result.id }}>
+                <Link to="/resident" search={{ r: result.id }}>
                   See it on the map
                 </Link>
               </Button>

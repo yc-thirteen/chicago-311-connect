@@ -1,36 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ResidentShell } from "@/components/fix311/ResidentShell";
-import { ResidentHome } from "@/components/fix311/ResidentHome";
+import { SiteNav } from "@/components/site/SiteNav";
+import { AboutPage } from "@/components/about/AboutPage";
 
-type Search = { r?: string };
+const TITLE = "Fix311 — Report a street problem in one photo";
+const DESCRIPTION =
+  "Report a street problem in one photo. Follow it with your neighbors until it's fixed. Ward offices get a priority list and a budget plan.";
 
-// "/" IS the resident home (SPEC §3): the map and the Report button. No landing split, no doors.
-// "/resident" renders the same home inside the same shell, so both URLs work.
+// "/" = About: the overview of the whole product. The resident app lives at /resident and the
+// ward console at /city (behind the simulated sign-in).
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): Search => (typeof s["r"] === "string" ? { r: s["r"] } : {}),
   head: () => ({
     meta: [
-      { title: "Fix311 — Snap a street problem. We'll file it with 311." },
-      {
-        name: "description",
-        content: "See a street problem? Snap a photo and we'll get it to 311. Then follow it with your neighbors until it's fixed.",
-      },
-      { property: "og:title", content: "Fix311 — Snap a street problem. We'll file it with 311." },
-      {
-        property: "og:description",
-        content: "See a street problem? Snap a photo and we'll get it to 311. Then follow it with your neighbors until it's fixed.",
-      },
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Home,
+  component: About,
 });
 
-function Home() {
+function About() {
   return (
-    <ResidentShell>
-      <ResidentHome />
-    </ResidentShell>
+    <div className="theme-resident min-h-dvh bg-background">
+      <SiteNav className="sticky top-0" />
+      <AboutPage />
+    </div>
   );
 }

@@ -74,6 +74,8 @@ export function ActivityTimeline({
   className,
 }: {
   audience: Audience;
+  /** The report this timeline belongs to; the conversation thread is loaded for it. */
+  reportId?: string | undefined;
   /** Hide the card title when the page already names the report. */
   showTitle?: boolean | undefined;
   /** Set when the ward has funded this block: adds the scheduled reply and repair step. */

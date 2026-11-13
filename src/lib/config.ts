@@ -18,7 +18,25 @@ export const BASEMAP_STYLE = "https://basemaps.cartocdn.com/gl/voyager-gl-style/
 export const BASEMAP_ATTRIBUTION = "© OpenStreetMap contributors © CARTO";
 
 /**
- * Published resident app URL, used for the "Open on your phone" QR (public/qr-resident.svg).
- * UNCONFIRMED: assumed Lovable domain. If it changes, regenerate the QR SVG too.
+ * Public (published) site URL. The "Open on your phone" QR encodes PUBLIC_APP_URL + "/resident".
+ * Never localhost or the Lovable editor preview URL (that one needs a Lovable login).
+ * UNCONFIRMED: assumed Lovable domain (returned "Project not found" on 2026-11-13, i.e. not
+ * published yet or a different slug). If it changes, update it here and regenerate the QR.
  */
-export const PUBLISHED_URL = "https://chicago-311-connect.lovable.app";
+export const PUBLIC_APP_URL = "https://chicago-311-connect.lovable.app";
+export const PUBLIC_APP_URL_CONFIRMED = false;
+/** @deprecated use PUBLIC_APP_URL */
+export const PUBLISHED_URL = PUBLIC_APP_URL;
+/** What the QR on the desktop resident page opens. */
+export const RESIDENT_APP_URL = `${PUBLIC_APP_URL}/resident`;
+
+/**
+ * Database features waiting on a SQL file in docs/sql/ that the user applies in Lovable.
+ * "auto": use the table when it exists, otherwise fall back to local mock data (tagged Simulated).
+ * "mock": always use mock data. "db": always use the database (errors surface).
+ */
+export type DbMode = "auto" | "mock" | "db";
+export const DB_FEATURES: { comments: DbMode; verifyWithoutPhoto: DbMode } = {
+  comments: "auto", // docs/sql/007_comments.sql
+  verifyWithoutPhoto: "auto", // docs/sql/008_verify_no_photo.sql
+};

@@ -82,7 +82,7 @@ function Tracker() {
           It may have been made on another phone. Reports live on the device for now.
         </p>
         <Button asChild>
-          <Link to="/">Back to the map</Link>
+          <Link to="/resident">Back to the map</Link>
         </Button>
       </main>
     );
@@ -115,7 +115,7 @@ function Tracker() {
           size="icon"
           className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-3 bg-white/95 shadow-float"
         >
-          <Link to="/" search={{ r: m.id }} aria-label="Back to the map">
+          <Link to="/resident" search={{ r: m.id }} aria-label="Back to the map">
             <ArrowLeft />
           </Link>
         </Button>

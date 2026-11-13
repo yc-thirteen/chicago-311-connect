@@ -194,7 +194,7 @@ function VoiceReport() {
     <main className="flex min-h-dvh flex-1 flex-col [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full">
       <div className="flex min-h-14 shrink-0 items-center gap-1 px-2 pt-[env(safe-area-inset-top)]">
         <Button asChild variant="ghost" size="icon">
-          <Link to="/" aria-label="Close">
+          <Link to="/resident" aria-label="Close">
             <X />
           </Link>
         </Button>

@@ -4,6 +4,7 @@ import { BatteryFull, Signal, Wifi } from "lucide-react";
 import { PhoneFrameContext } from "@/lib/phone-frame";
 import { ChicagoStar } from "./ChicagoStar";
 import { ImpactFlow } from "./ImpactFlow";
+import { SiteNav } from "@/components/site/SiteNav";
 
 /**
  * The phone frame is for wide, tall-enough screens with a mouse (desktop demo). iPads, phone
@@ -15,11 +16,13 @@ const FRAME_QUERY = "(min-width: 1024px) and (min-height: 600px) and (pointer: f
 /** Bezel outer size: 390×844 screen + 12 px bezel on each side. */
 const FRAME_W = 414;
 const FRAME_H = 868;
+/** Height of the site nav above the frame (desktop only). */
+const NAV_H = 56;
 const SEEN_KEY = "fix311.impactFlowSeen";
 
 /** Home routes get the one-line top bar; the report flow and tracker draw their own. */
 function isHome(pathname: string) {
-  return pathname === "/" || pathname === "/resident" || pathname === "/resident/";
+  return pathname === "/resident" || pathname === "/resident/";
 }
 
 /**
@@ -43,7 +46,7 @@ function useFirstVisit() {
 function useFrameScale() {
   const [scale, setScale] = useState(1);
   useEffect(() => {
-    const fit = () => setScale(Math.min(1, (window.innerHeight - 40) / FRAME_H));
+    const fit = () => setScale(Math.min(1, (window.innerHeight - 40 - NAV_H) / FRAME_H));
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -69,12 +72,8 @@ function StatusBar() {
 function HeroPanel({ play }: { play: boolean }) {
   return (
     <aside className="relative hidden w-[360px] shrink-0 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block lg:w-[440px] xl:w-[540px]" aria-labelledby="hero-h">
-      <p className="flex items-center gap-1.5 text-title-2 text-ink">
-        <ChicagoStar className="size-5 text-flag-red" />
-        Fix311
-      </p>
       {/* 2–3 lines: the panel widens with the window so the headline doesn't stack into 4 short lines. */}
-      <h1 id="hero-h" className="mt-6 max-w-[22ch] text-display text-balance text-ink">
+      <h1 id="hero-h" className="max-w-[22ch] text-display text-balance text-ink">
         See a street problem? Snap a photo. We'll get it to 311.
       </h1>
       <p className="mt-4 max-w-[30ch] text-title-2 font-normal text-steel">Then follow it with your neighbors until it's fixed.</p>
@@ -100,8 +99,8 @@ function HeroPanel({ play }: { play: boolean }) {
 }
 
 /**
- * The resident app's shell (SPEC §3). Phones (< 768 px): the app full-screen, no ward link.
- * Desktop (≥ 768 px): the app runs inside a 390×844 phone frame as the hero, with a side panel.
+ * The resident app's shell (SPEC §3). Phones: the app full-screen with its own header, no site nav.
+ * Desktop: the site nav on top, the app inside a 390×844 phone frame as the hero, a side panel.
  * The frame's screen has `transform`, so position:fixed children (the Report button, the report
  * flow's bottom bar) resolve to the screen; vaul drawers portal into it via PhoneFrameContext.
  */
@@ -131,7 +130,9 @@ export function ResidentShell({ children }: { children: ReactNode }) {
 
   return (
     <PhoneFrameContext.Provider value={frame}>
-      <div className="theme-resident relative min-h-dvh [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:items-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:justify-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:gap-20 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overflow-hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:px-10 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:py-5">
+      <div className="theme-resident relative min-h-dvh [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:flex [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:items-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:justify-center [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:gap-20 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:overflow-hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:px-10 [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:pt-[76px] [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:pb-5">
+        {/* Desktop: the site nav sits above the frame. Phones get the app full-screen with its own header. */}
+        <SiteNav className={`absolute inset-x-0 top-0 hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block`} />
         {/* Desktop backdrop: the two light-blue stripes of the Chicago flag, the phone sits across them like the stars. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:block">
           <span className="absolute inset-x-0 top-[22%] h-[13%] bg-sky" />
@@ -158,7 +159,7 @@ export function ResidentShell({ children }: { children: ReactNode }) {
                   <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-background [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:min-h-full">
                     {home ? (
                       <header className="flex min-h-12 shrink-0 items-center gap-1.5 px-4 pt-[env(safe-area-inset-top)]">
-                        <Link to="/" aria-label="Fix311 home" className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full">
+                        <Link to="/resident" aria-label="Fix311 home" className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full">
                           <ChicagoStar className="size-[18px] text-flag-red" />
                         </Link>
                         {/* One line at 375+ px wide (15 px ≈ 301 px of text); 14 px on narrower phones. */}
@@ -178,13 +179,6 @@ export function ResidentShell({ children }: { children: ReactNode }) {
 
         <HeroPanel play={play} />
 
-        {/* Ward staff use a PC: desktop-only text link, never shown on phones. */}
-        <Link
-          to="/city/sign-in"
-          className="absolute right-8 bottom-6 hidden min-h-11 items-center rounded-chip px-3 text-caption font-semibold text-steel underline-offset-4 hover:text-ink hover:underline [@media(min-width:1024px)_and_(min-height:600px)_and_(pointer:fine)]:inline-flex"
-        >
-          Ward office? Sign in
-        </Link>
       </div>
     </PhoneFrameContext.Provider>
   );

@@ -4,6 +4,7 @@ import { LogOut, Monitor } from "lucide-react";
 import { WARD } from "@/lib/config";
 import { signOut, useCitySession } from "@/lib/city-session";
 import { ChicagoStar } from "@/components/fix311/ChicagoStar";
+import { SiteNav } from "@/components/site/SiteNav";
 
 export const Route = createFileRoute("/city")({
   component: Layout,
@@ -35,6 +36,8 @@ function Layout() {
 
   return (
     <div className="theme-city min-h-dvh">
+      {/* Before sign-in the page is part of the website (site nav); after, the console's own ink header. */}
+      {onSignIn ? <SiteNav className="sticky top-0 border-b border-hairline" /> : (
       <header className="on-ink sticky top-0 z-40 bg-ink text-white">
         <div className="flex h-14 items-center gap-8 px-5">
           {onSignIn ? (
@@ -76,6 +79,7 @@ function Layout() {
           )}
         </div>
       </header>
+      )}
       {onSignIn ? null : (
         <p className="flex items-center gap-2 border-b border-hairline bg-sky px-5 py-2 text-caption font-semibold text-ink lg:hidden" role="note">
           <Monitor className="size-4 text-lake" aria-hidden="true" />
