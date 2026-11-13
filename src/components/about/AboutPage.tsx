@@ -55,9 +55,6 @@ export function AboutPage({ content = ABOUT }: { content?: typeof ABOUT }) {
           noFees={c.market.noFees}
           whyTiers={c.market.whyTiers}
           phases={c.market.phases}
-          targets={c.market.targets}
-          targetsSource={c.market.targetsSource}
-          softwareOnly={c.market.softwareOnly}
           censusSource={c.nextSteps.populationSource}
         />
         <Competitors

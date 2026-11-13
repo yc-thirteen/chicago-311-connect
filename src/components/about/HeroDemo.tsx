@@ -300,16 +300,10 @@ export function HeroDemo({
                   decoding="async"
                   style={{ zIndex: l.z }}
                   initial={false}
-                  animate={
-                    l.shown
-                      ? { opacity: 1, x: 0 }
-                      : { opacity: 0, x: frames[l.idx]!.enter === "push" && !reduced ? "7%" : 0 }
-                  }
-                  transition={
-                    l.shown && !reduced
-                      ? { duration: frames[l.idx]!.enter === "push" ? 0.3 : 0.25, ease: EASE }
-                      : { duration: 0 }
-                  }
+                  // Crossfade only: a horizontal slide could be left part-way in some browsers,
+                  // showing the screen shifted right with a gray strip on the left.
+                  animate={{ opacity: l.shown ? 1 : 0, x: 0 }}
+                  transition={l.shown && !reduced ? { duration: 0.28, ease: EASE } : { duration: 0 }}
                   onLoad={(e) => reveal(which as 0 | 1, e.currentTarget)}
                   onError={() => {
                     if (l.idx !== null) mark(l.idx, "failed");

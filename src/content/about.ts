@@ -394,7 +394,6 @@ export const PHASES: Phase[] = [
     color: "#0E6E9E",
     cities: "24 → 60",
     title: "Illinois and other states",
-    examples: `Starting with ${phaseCityNames("y23")}`,
     body: "Mid-size cities and small towns decide faster, and a $10,000 entry price makes a first contract easy.",
   },
   {
@@ -404,7 +403,6 @@ export const PHASES: Phase[] = [
     color: "#2B8FC6",
     cities: "115 → 204",
     title: "More states, first large cities",
-    examples: `Such as ${phaseCityNames("y45")}`,
     body: "Earlier customers become references. We add cities of 200,000 to 500,000 people.",
   },
   {

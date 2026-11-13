@@ -1,19 +1,17 @@
 import { useRef, useState } from "react";
 import { Check, Info } from "lucide-react";
-import type { Figure, MarketLine, MaybeSource, Phase, PriceTier, Source } from "@/content/about";
+import type { Figure, MarketLine, Phase, PriceTier, Source } from "@/content/about";
 import { fmtUsd } from "@/content/about";
-import { cn } from "@/lib/utils";
 import { HonestyTag } from "@/components/fix311/HonestyTag";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PhaseDot } from "./ExpansionMapParts";
 import { FigureTile, Section, SourceLink } from "./primitives";
 
-type Target = { year: number; cities: number; revenue: number; grossProfit: number | null };
 
 /**
  * Market: the problem in two lines, the opportunity as three figures (the third computed from
  * Census counts × the price list, with the math one tap away), the price list, the expansion
- * timeline in the same phase colors as the Next steps map, and the 7-year planning targets.
+ * timeline in the same phase colors as the Next steps map.
  */
 export function Market({
   headline,
@@ -27,9 +25,6 @@ export function Market({
   noFees,
   whyTiers,
   phases,
-  targets,
-  targetsSource,
-  softwareOnly,
   censusSource,
 }: {
   headline: string;
@@ -43,9 +38,6 @@ export function Market({
   noFees: string;
   whyTiers: string;
   phases: Phase[];
-  targets: Target[];
-  targetsSource: MaybeSource;
-  softwareOnly: string;
   censusSource: Source;
 }) {
   return (
@@ -135,7 +127,6 @@ export function Market({
                 <p className="mt-0.5 text-[30px] leading-9 font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink">{p.cities}</p>
                 <p className="text-caption text-steel">{p.cities === "1" ? "city" : "cities"}</p>
                 <p className="mt-2 text-body-strong text-ink">{p.title}</p>
-                {p.examples ? <p className="mt-0.5 text-caption font-semibold text-ink text-pretty">{p.examples}</p> : null}
                 <p className="mt-0.5 text-caption text-steel text-pretty">{p.body}</p>
                 {p.sources?.length ? (
                   <p className="mt-1.5">
@@ -150,7 +141,6 @@ export function Market({
         })}
       </ol>
 
-      <Targets targets={targets} source={targetsSource} softwareOnly={softwareOnly} />
     </Section>
   );
 }
@@ -245,60 +235,5 @@ function MarketMath({ market, source }: { market: { lines: MarketLine[]; cities:
         </p>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** Planning targets: a table, with revenue drawn as a thin bar so the curve reads at a glance. */
-function Targets({ targets, source, softwareOnly }: { targets: Target[]; source: MaybeSource; softwareOnly: string }) {
-  const max = Math.max(...targets.map((t) => t.revenue));
-  const m = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
-  return (
-    <div className="mt-16">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-title-2 text-ink">Planning targets</h3>
-        <HonestyTag kind="assumption" />
-      </div>
-      <table className="mt-4 w-full max-w-[760px] border-collapse text-left">
-        <caption className="sr-only">Seven-year planning targets: cities, revenue and gross profit</caption>
-        <thead>
-          <tr className="border-b border-ink/80 text-caption text-steel">
-            <th scope="col" className="py-2 pr-3 font-semibold">Year</th>
-            <th scope="col" className="py-2 pr-3 text-right font-semibold">Cities</th>
-            <th scope="col" className="py-2 pr-3 font-semibold">
-              <span className="sr-only sm:not-sr-only">Revenue</span>
-              <span className="sm:hidden" aria-hidden="true">Rev.</span>
-            </th>
-            <th scope="col" className="py-2 text-right font-semibold">Gross profit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {targets.map((t) => (
-            <tr key={t.year} className="border-b border-hairline">
-              <th scope="row" className="py-2.5 pr-3 text-body-strong text-ink">{t.year}</th>
-              <td className="py-2.5 pr-3 text-right text-data text-ink">{t.cities.toLocaleString("en-US")}</td>
-              <td className="w-[45%] py-2.5 pr-3">
-                <span className="flex items-center gap-2.5">
-                  <span className="w-16 shrink-0 text-data text-ink">{m(t.revenue)}</span>
-                  <span aria-hidden="true" className="hidden h-2 flex-1 sm:block">
-                    <span
-                      className="block h-full rounded-r-[4px] bg-flag-blue"
-                      style={{ width: `${Math.max(2, (t.revenue / max) * 100)}%` }}
-                    />
-                  </span>
-                </span>
-              </td>
-              <td className={cn("py-2.5 text-right text-data", t.grossProfit == null ? "text-steel" : "text-ink")}>
-                {t.grossProfit == null ? "Break-even" : m(t.grossProfit)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-caption text-steel">
-        <span className="font-semibold text-ink">Targets, not forecasts.</span>
-        <span>{softwareOnly}</span>
-        <SourceLink source={source} />
-      </p>
-    </div>
   );
 }
