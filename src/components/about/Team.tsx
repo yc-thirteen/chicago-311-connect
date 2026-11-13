@@ -9,7 +9,7 @@ const PLACEHOLDERS: TeamMember[] = Array.from({ length: 4 }, () => ({
   line: "[one line]",
 }));
 
-/** Same soft initials tints as the app's neighbor avatars. No stock or AI faces. */
+/** Initials fallback (same tints as the app's neighbor avatars) when a member has no photo. */
 const TINTS = [
   "bg-marigold-tint text-marigold-ink",
   "bg-sky text-lake",
@@ -20,7 +20,7 @@ export function Team({ members }: { members: TeamMember[] }) {
   const people = members.length ? members : PLACEHOLDERS;
   return (
     <Section id="team" title="Team" dek="Built at Booth Hacks 2026 in Hyde Park.">
-      <ul className="grid grid-cols-1 gap-x-8 gap-y-8 min-[480px]:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-x-8 gap-y-8 min-[480px]:grid-cols-2 lg:grid-cols-5">
         {people.map((p, i) => {
           const initials = initialsOf(p.name);
           return (
@@ -28,8 +28,10 @@ export function Team({ members }: { members: TeamMember[] }) {
               {p.photo ? (
                 <img
                   src={p.photo}
-                  alt=""
-                  className="size-16 shrink-0 rounded-full object-cover"
+                  alt={`${p.name}, ${p.role}`}
+                  width={320}
+                  height={320}
+                  className="size-20 shrink-0 rounded-full object-cover ring-1 ring-hairline lg:size-28"
                   loading="lazy"
                 />
               ) : (

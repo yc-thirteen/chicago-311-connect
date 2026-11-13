@@ -844,18 +844,15 @@ export const ABOUT = {
   },
 
   team: {
+    // Provided by the team (Nov 13). Photos: public/about/team/*.webp (320 px, from the team's headshots).
     members: [
-      { name: "[Name]", role: "[Role]", line: "[One line]" },
-      { name: "[Name]", role: "[Role]", line: "[One line]" },
-      { name: "[Name]", role: "[Role]", line: "[One line]" },
-      { name: "[Name]", role: "[Role]", line: "[One line]" },
+      { name: "Nancy", role: "CEO", line: "Vision and pitch.", photo: "/about/team/nancy.webp" },
+      { name: "Julia", role: "CFO", line: "Business model and fundraising.", photo: "/about/team/julia.webp" },
+      { name: "Quentin", role: "CPO", line: "Product and design.", photo: "/about/team/quentin.webp" },
+      { name: "Yishan", role: "CTO", line: "Engineering and AI reporting.", photo: "/about/team/yishan.webp" },
+      { name: "William", role: "CSO", line: "Cost, time and urgency models.", photo: "/about/team/william.webp" },
     ] as TeamMember[],
-    needFromUser: [
-      "Each team member's full name as it should appear",
-      "Each member's role on the team (e.g. product, engineering, design, research)",
-      "One line per member (≤ 12 words): background or what they built",
-      "Optional: a square headshot per member (WebP, ≤ 300 KB, for public/about/team/)",
-    ] as string[],
+    needFromUser: [] as string[],
   },
 
   nextSteps: {
