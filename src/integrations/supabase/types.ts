@@ -610,10 +610,12 @@ export type Database = {
           ai_still_visible: boolean | null
           created_at: string | null
           device_id: string | null
+          has_photo: boolean | null
           id: string
+          is_demo: boolean
           lat: number | null
           lng: number | null
-          photo_url: string
+          photo_url: string | null
           report_id: string | null
           verdict: string | null
         }
@@ -625,10 +627,12 @@ export type Database = {
           ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
+          has_photo?: boolean | null
           id?: string
+          is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          photo_url: string
+          photo_url?: string | null
           report_id?: string | null
           verdict?: string | null
         }
@@ -640,10 +644,12 @@ export type Database = {
           ai_still_visible?: boolean | null
           created_at?: string | null
           device_id?: string | null
+          has_photo?: boolean | null
           id?: string
+          is_demo?: boolean
           lat?: number | null
           lng?: number | null
-          photo_url?: string
+          photo_url?: string | null
           report_id?: string | null
           verdict?: string | null
         }
@@ -945,6 +951,7 @@ export type Database = {
       verification_counts: {
         Row: {
           devices: number | null
+          photo_devices: number | null
           report_id: string | null
           verdict: string | null
         }

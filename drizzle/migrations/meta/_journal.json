@@ -57,6 +57,13 @@
       "when": 1794597960445,
       "tag": "0007_007_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794598000470,
+      "tag": "0008_008_verify_no_photo",
+      "breakpoints": true
     }
   ]
 }
