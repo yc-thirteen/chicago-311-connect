@@ -72,6 +72,7 @@ export async function runAiCapabilityTest(jobId: AiJobId, origin: string) {
       request.content = [{ type: 'text', text: JSON.stringify({ title: 'Deep pothole in bike lane', urgent_because: ['City said fixed, 3 neighbors say no', 'Open 23 days'], reasons_in_order: ['Risk to bikes near school'] }) }];
       validator = BriefOutputSchema;
     }
+    const started = Date.now();
     res = await callClaude(request);
     if (res.ok) {
       raw = res.text;
@@ -79,7 +80,7 @@ export async function runAiCapabilityTest(jobId: AiJobId, origin: string) {
       if (jobId === 'analyze-photo') {
         const intake = IntakeResultSchema.safeParse(parseJsonText(res.text));
         if (intake.success && intake.data.confidence < 0.6) {
-          const retry = await callClaude({ ...request, model: 'anthropic/claude-sonnet-5' });
+          const retry = await callClaude({ ...request, model: 'anthropic/claude-sonnet-5', timeoutMs: Math.max(1, 8000 - (Date.now() - started)) });
           raw = { haiku: res.text, sonnet: retry.ok ? retry.text : retry.error };
           res = retry;
           output = validator.safeParse(retry.ok ? parseJsonText(retry.text) : null);

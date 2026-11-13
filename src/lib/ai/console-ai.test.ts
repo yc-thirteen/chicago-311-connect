@@ -365,7 +365,7 @@ describe('demo verification photos', () => {
   it('uses the saved result without an AI call', async () => {
     db['reports'] = [{ id: 'c8a1a1d2-3b4c-4d5e-8f60-718293a4b5c6', demo_key: 'm1', lat: 41.78962, lng: -87.59642, photo_url: null, category: 'pothole' }];
     const network = mockModel({});
-    const result = await runVerifyPhoto({ report_id: 'm1', verdict: 'still_broken', device_id: 'demo-test', photo: 'demo', demo_photo: 'tilePothole' }, { origins: [] });
+    const result = await runVerifyPhoto({ report_id: 'm1', verdict: 'still_broken', device_id: 'demo-test', photo: 'demo', demo_photo: 'neighbor2', lat: null, lng: null }, { origins: [] });
     expect(result.call).toBeNull();
     expect(modelCalls(network)).toHaveLength(0);
     expect(result.ai?.source).toBe('cached');
