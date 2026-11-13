@@ -29,8 +29,8 @@ export type ClaudeResult =
   | { ok: false; error: string; call: AiCallInfo | null };
 
 export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
-  const apiKey = process.env["ANTHROPIC_API_KEY"];
-  if (!apiKey) return { ok: false, error: "ANTHROPIC_API_KEY is not set", call: null };
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  if (!apiKey) return { ok: false, error: "LOVABLE_API_KEY is not set", call: null };
 
   const started = Date.now();
   const controller = new AbortController();
@@ -52,15 +52,14 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
       signal: controller.signal,
       headers: {
         "content-type": "application/json",
-        "x-api-key": apiKey,
+        authorization: `Bearer ${apiKey}`,
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
         model: req.model,
         max_tokens: req.maxTokens,
-        // Short structured answers: low effort keeps latency inside the 8 s budget.
+        // claude-haiku-4-5 has no effort parameter; JSON schema keeps answers structured.
         output_config: {
-          effort: "low",
           ...(req.schema ? { format: { type: "json_schema", schema: req.schema } } : {}),
         },
         system: req.system,
