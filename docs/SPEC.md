@@ -11,7 +11,7 @@ Built from the Claude prototype plus team feedback. Place this file at `docs/SPE
 | 1 | Cartoon images look odd, use realistic ones | Replace all illustrations with real or photoreal Chicago images (§11) |
 | 2 | Can't see where AI helps on the Report page | "Watch AI fill your request" field-by-field reveal with reasons + a "311 form vs. Fix311" comparison (§4.3) |
 | 3 | Separate government and resident interfaces | Landing page with two doors, two route trees, two visual themes (§3) |
-| 4 | Map like Citizen | Real dark street map with glossy circular icon markers, status rings, time badges (§6) |
+| 4 | Map like Citizen | Real street map (CARTO Voyager, light) with glossy circular icon markers, status rings, time badges (§6) |
 | 5 | Financial model in the government console | Budget model, cost + time estimates with ranges, AI calibration chart (§7.3–7.5) |
 | 6 | Report without a photo, for drivers via Siri | In-app voice report + iOS Shortcut that posts to an edge function (§5) |
 | 7 | Chicago as pilot, expand to other cities | City config table + adapter interface, city switcher (§10) |
@@ -47,23 +47,26 @@ Workflow: Lovable project ⇄ GitHub (`main`) ⇄ local clone with Claude Code. 
 
 ## 2. Design system
 
-The two experiences should look like two different products.
+Full rules: `docs/DESIGN.md`. The two experiences should look like two different products from the same city. No dark themes.
 
 **Resident app — light, friendly, photo-led.** Feels like a delivery app's help flow.
-**City console — dark, dense, map-led.** Feels like a command center.
+**City console — light, dense, map-led.** Calm light canvas with an ink navy header only. Feels like a command center.
 
 Palette (drawn from the Chicago flag):
 
 | Token | Hex | Use |
 |---|---|---|
-| `flag-blue` | `#41B6E6` | Resident primary, links, "verified" states |
-| `flag-red` | `#E4002B` | Alerts, "still broken", the star mark |
-| `ink` | `#14213D` | Resident text; console background base |
+| `flag-blue` | `#41B6E6` | Fills, badges, map rings, "City says done". Too light for white text |
+| `lake` | `#0E6E9E` | Buttons (white text), links, focus rings |
+| `sky` | `#E6F5FC` | Light tint for AI-filled surfaces and resident accents |
+| `flag-red` | `#E4002B` | Problems only: "still broken", reported, alerts, the star mark |
+| `marigold` | `#F2A541` | Community: neighbors, +1s, avatars; also "crew assigned" |
+| `ink` | `#14213D` | Text; city console header |
 | `paper` | `#F7F9FB` | Resident background |
 | `steel` | `#5B6B82` | Secondary text, borders |
 | `fixed-green` | `#2FA36B` | Verified fixed |
 
-Status colors (used everywhere, map rings included): reported = `flag-red`, crew assigned = `#F2A541`, City says done = `flag-blue`, verified fixed = `fixed-green`, disputed ("complete but still broken") = `flag-red` with pulse.
+No warm cream backgrounds and no terracotta. Warmth comes from photos, neighbor avatars, and marigold.
 
 Type: **Public Sans** (the U.S. Web Design System typeface; civic without looking bureaucratic) for everything. Use `font-variant-numeric: tabular-nums` for all money and counts. Sentence case everywhere. No all-caps eyebrow labels, no monospace data labels.
 
@@ -92,8 +95,8 @@ Visual rules:
 
 Landing `/`: full-bleed split screen.
 - Left door (light): real photo of a resident photographing a pothole. Button: "I live in Chicago" → `/resident`.
-- Right door (dark): screenshot-style preview of the ward heat map. Button: "I work for a ward office" → `/city`.
-- Top: city switcher chip "Chicago · Pilot" (§10).
+- Right door (light, ink navy header strip): screenshot-style preview of the ward heat map. Button: "I work for a ward office" → `/city`.
+- Top: city switcher chip "Chicago" with a "Pilot" badge (§10).
 
 No auth for the demo. The door you pick sets `role` in local state. A small toggle in each header switches sides so you can move between them during the demo.
 
@@ -178,9 +181,9 @@ Highway dedupe radius is 150 m (drivers report from a moving point); street radi
 
 ## 6. Map (Citizen-style, feedback #4)
 
-- `react-leaflet` with CARTO Dark Matter tiles for the console and CARTO Positron for resident (both free, require attribution).
+- `react-map-gl/maplibre` + `maplibre-gl` with the CARTO Voyager GL style (`https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json`) for both apps; free, requires "© OpenStreetMap contributors © CARTO" attribution. Fallback if it fails in the Lovable preview: `react-leaflet` + CARTO Voyager raster tiles.
 - Markers are 44 px circles: glossy category icon in the center (generated set, §11), 3 px ring in status color, small time badge bottom-right ("23d", "2h"). Disputed markers pulse.
-- Hazards (ice, snow, flooding) use a blue ring and show remaining lifetime ("2h left").
+- Hazards (ice, snow, flooding) use a dashed `flag-blue` ring and show remaining lifetime ("2h left").
 - Cluster at zoom < 15 with a count bubble.
 - Tap marker → bottom sheet (resident) or right panel (console) with photo, tracker, actions.
 - Do not copy Citizen's actual icons or artwork. Generate your own set in a similar glossy 3D style.
@@ -189,7 +192,7 @@ Highway dedupe radius is 150 m (drivers report from a moving point); street radi
 
 ## 7. City console (`/city`)
 
-Dark theme, desktop-first (1440 wide), still usable at 1024.
+Light theme with an ink navy header, desktop-first (1440 wide), still usable at 1024.
 
 ### 7.1 Top budget bar
 One horizontal bar, not six cards: `$1.50M menu budget` → filled segments for funded work orders → remaining in green. Hover a segment to see its project. Right side: open reports, petitions, plan status (Draft / Published).
