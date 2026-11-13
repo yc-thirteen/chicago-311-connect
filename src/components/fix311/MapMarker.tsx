@@ -11,10 +11,11 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Category, ReportStatus } from "@/lib/demo-content";
 
-// Placeholder icons until the generated glossy set (SPEC §11) lands in public/icons/.
+// Glossy icon set (SPEC §11) lives in public/icons/<category>.png; lucide is the fallback.
 export const CATEGORY_ICON: Record<Category, LucideIcon> = {
   pothole: Construction,
   streetlight: Lightbulb,
@@ -66,6 +67,7 @@ export function MapMarker({
   onClick?: (() => void) | undefined;
 }) {
   const Icon = CATEGORY_ICON[category];
+  const [iconFailed, setIconFailed] = useState(false);
   const disputed = status === "disputed";
   return (
     <button
@@ -88,7 +90,17 @@ export function MapMarker({
         aria-hidden="true"
         className="marker-gloss absolute inset-0 flex items-center justify-center rounded-full shadow-float"
       >
-        <Icon className={cn("text-ink", selected ? "size-6" : "size-5")} strokeWidth={2} />
+        {iconFailed ? (
+          <Icon className={cn("text-ink", selected ? "size-6" : "size-5")} strokeWidth={2} />
+        ) : (
+          <img
+            src={`/icons/${category}.png`}
+            alt=""
+            draggable={false}
+            onError={() => setIconFailed(true)}
+            className={cn("object-contain transition-[width,height] duration-[180ms]", selected ? "size-9" : "size-7")}
+          />
+        )}
       </span>
       <span
         aria-hidden="true"

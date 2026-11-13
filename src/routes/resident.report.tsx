@@ -163,7 +163,10 @@ function ReportFlow() {
               preview={photoUrl}
               onPhoto={(f) => setPhotoUrl(URL.createObjectURL(f))}
             />
-            <p className="mt-5 text-caption font-semibold text-steel">{photoUrl ? "Pick what you see" : "Or tap one"}</p>
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <p className="text-caption font-semibold text-steel">{photoUrl ? "Pick what you see" : "Or tap one"}</p>
+              <HonestyTag kind="simulated" />
+            </div>
             <ul className="mt-2 grid grid-cols-3 gap-2.5">
               {REPORT_CATEGORIES.map((c) => (
                 <li key={c.key}>

@@ -8,6 +8,7 @@ import { DemoPhoto } from "@/components/fix311/DemoPhoto";
 import { ImpactFlow } from "@/components/fix311/ImpactFlow";
 import { ReportMap } from "@/components/fix311/ReportMap";
 import { BudgetBar } from "@/components/fix311/BudgetBar";
+import { HonestyTag } from "@/components/fix311/HonestyTag";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -61,8 +62,9 @@ function Landing() {
           <CityChip />
         </div>
 
-        <div className="px-4 lg:min-h-0 lg:flex-1 lg:px-10">
-          <DemoPhoto photo="landingResident" className="h-[27dvh] min-h-[180px] w-full rounded-card lg:h-full" />
+        <div className="relative px-4 lg:min-h-0 lg:flex-1 lg:px-10">
+          <DemoPhoto photo="landingResident" className="h-[27dvh] min-h-[180px] w-full rounded-card object-[50%_62%] lg:h-full" />
+          <HonestyTag kind="simulated" className="absolute top-3 right-7 lg:right-13" />
         </div>
 
         <div className="px-4 pt-5 pb-5 lg:px-10 lg:pt-8 lg:pb-10">
