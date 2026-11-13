@@ -380,6 +380,7 @@ function Console() {
                       key={openBlock.id}
                       block={openBlock}
                       project={openProjectRow}
+                      totalProjects={queue.length}
                       item={openItem}
                       onAdd={(amount, quantities) => select(openBlock.id, true, amount, quantities)}
                       onRemove={() => select(openBlock.id, false)}

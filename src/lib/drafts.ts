@@ -15,7 +15,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AREA_ID } from "./config";
 import type { Category, DemoMarker } from "./demo-content";
-import { BLOCKS, TREATMENTS, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./blocks";
+import { AI_DRAFT_TREATMENTS, BLOCKS, TREATMENT_LABEL, estimate, totalReports, type Block, type Estimate, type Treatment, type UnitKey } from "./blocks";
 
 export type Draft = {
   blockId: string;
@@ -60,7 +60,8 @@ export let draftsComputed = 0;
 function compute(b: Block): Draft {
   draftsComputed++;
   const alt = b.draft.alternative;
-  const ai = aiDrafts.get(b.id);
+  // Streetlight, tree and sidewalk projects are never AI-drafted: always the code estimate.
+  const ai = AI_DRAFT_TREATMENTS.includes(b.draft.treatment) ? aiDrafts.get(b.id) : undefined;
   if (ai) return fromAi(b, ai);
   return {
     blockId: b.id,
@@ -106,7 +107,7 @@ function aiChanged() {
 }
 
 const asTreatment = (t: string | null | undefined, fallback: Treatment): Treatment =>
-  (TREATMENTS as string[]).includes(t ?? "") ? (t as Treatment) : fallback;
+  (AI_DRAFT_TREATMENTS as string[]).includes(t ?? "") ? (t as Treatment) : fallback;
 
 function fromAi(b: Block, r: AiDraftRow): Draft {
   const treatment = asTreatment(r.ai_treatment, b.draft.treatment);
@@ -121,7 +122,7 @@ function fromAi(b: Block, r: AiDraftRow): Draft {
     daysOnSite: r.days_on_site ?? b.draft.daysOnSite,
     window: r.work_window ?? b.draft.window,
     month: r.scheduled_label ?? b.draft.month,
-    treatmentLabel: treatment === "resurface" ? "Resurface the block" : treatment === "patch" ? "Patch only" : "Replace corner ramps",
+    treatmentLabel: TREATMENT_LABEL[treatment],
     treatment,
     residentPhotos: b.residentPhotos,
     cityReports: b.cityReports,

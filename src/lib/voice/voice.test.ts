@@ -12,7 +12,11 @@ import {
 import { handleVoiceReport, startOfChicagoDay, type VoiceDeps } from "./handler.server";
 import { VoiceInputSchema } from "./input";
 import { reverseGeocode } from "./geocode.server";
-import { classifyVoice } from "./classify.server";
+import { classifyVoice, URGENCY_CRITERIA } from "./classify.server";
+
+// Jev goes through the gateway SDK: mock it so no test can reach the network.
+const jev = vi.hoisted(() => ({ querySystemOne: vi.fn() }));
+vi.mock("@lovable.dev/ai-gateway", () => jev);
 
 // Never make real network calls: blank the gateway key and block fetch unless a test mocks it.
 beforeEach(() => {
@@ -20,6 +24,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => {
     throw new Error("Unmocked fetch in test");
   }));
+  jev.querySystemOne.mockReset();
+  jev.querySystemOne.mockRejectedValue(new Error("Unmocked Jev call in test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -217,17 +223,74 @@ describe("network pieces (mocked)", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("classifier uses the AI answer when the gateway replies", async () => {
+  it("classifier makes no Jev call without an AI key", async () => {
+    await classifyVoice("the light on my corner is out");
+    expect(jev.querySystemOne).not.toHaveBeenCalled();
+  });
+
+  /** Jev answers: a choice, a 0-indexed urgency score (probabilities per level), and a noul. */
+  const jevAnswer = (category: string, urgencyProbs: number[], street = 0.97) => ({
+    answers: {
+      category: { type: "choice", choice: category, confidence: 0.9, probabilities: { [category]: 0.9 } },
+      urgency: {
+        type: "score",
+        score: urgencyProbs.reduce((s, p, i) => s + p * i, 0),
+        confidence: 0.7,
+        probabilities: Object.fromEntries(urgencyProbs.map((p, i) => [String(i), p])),
+        legend: Object.fromEntries(URGENCY_CRITERIA.map((c, i) => [String(i), c])),
+      },
+      street_problem: { type: "noul", noul: street },
+    },
+    model: "typesafe/jev-1.13",
+    usage: { input_tokens: 80, output_tokens: 9 },
+  });
+
+  it("classifier uses Jev's answer (model typesafe/jev-1.13), title in code", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
-    const f = vi.fn(async () =>
-      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ category: "streetlight", urgency: 0.6, title: "Light out at corner", crew_note: "Pole dark" }) }], usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 }),
-    );
-    vi.stubGlobal("fetch", f);
-    const res = await classifyVoice("the light on my corner is out");
-    expect(res).toMatchObject({ category: "streetlight", urgency: 0.6, source: "ai" });
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://ai.gateway.lovable.dev/v1/messages");
-    expect(JSON.parse(String(init.body)).model).toBe("anthropic/claude-haiku-4-5");
+    // urgency = 0.5·0.5 + 0.5·0.8 = 0.65
+    jev.querySystemOne.mockResolvedValue(jevAnswer("streetlight", [0, 0.5, 0.5, 0]));
+    const res = await classifyVoice("the light on my corner is out, call 312-555-0199");
+    expect(res).toMatchObject({ category: "streetlight", urgency: 0.65, title: "Streetlight out", source: "ai" });
+    expect(res.call).toMatchObject({ fn: "voice-report", model: "typesafe/jev-1.13", ok: true, input_tokens: 80, output_tokens: 9 });
+    expect(fetch).not.toHaveBeenCalled();
+    const [payload, opts] = jev.querySystemOne.mock.calls[0]!;
+    expect(payload.model).toBe("typesafe/jev-1.13");
+    expect(payload.questions.category.type).toBe("choice");
+    expect(Object.keys(payload.questions.category.criteria)).toContain("pothole");
+    expect(payload.questions.urgency).toMatchObject({ type: "score", criteria: URGENCY_CRITERIA });
+    expect(payload.questions.street_problem.type).toBe("noul");
+    expect(payload.state).toEqual({ spoken_report: "the light on my corner is out, call [phone]" });
+    expect(res.crew_note).not.toContain("555");
+    expect(opts.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("caps urgency when Jev says it is not a street problem", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    jev.querySystemOne.mockResolvedValue(jevAnswer("pothole", [0, 0, 0, 1], 0.1));
+    expect((await classifyVoice("what's the weather")).urgency).toBe(0.2);
+  });
+
+  it("classifier falls back to keywords on an invalid Jev answer", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    jev.querySystemOne.mockResolvedValue(jevAnswer("volcano", [0, 1, 0, 0]));
+    const res = await classifyVoice("black ice on the bridge");
+    expect(res).toMatchObject({ category: "ice", urgency: 0.7, source: "fallback" });
+    expect(res.call).toMatchObject({ ok: false, model: "typesafe/jev-1.13" });
+  });
+
+  it("classifier falls back to keywords after the 8 s timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv("LOVABLE_API_KEY", "test-key");
+      jev.querySystemOne.mockImplementation(() => new Promise(() => {}));
+      const pending = classifyVoice("huge pothole in the right lane");
+      await vi.advanceTimersByTimeAsync(8_000);
+      const res = await pending;
+      expect(res).toMatchObject({ category: "pothole", urgency: 0.8, source: "fallback" });
+      expect(res.call).toMatchObject({ ok: false, fn: "voice-report" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reverse geocode reads the road and detects an expressway ref", async () => {

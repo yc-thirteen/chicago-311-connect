@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DemoPhotoKey } from "@/lib/demo-content";
-import { CALIBRATION, CONTINGENCY, CREW, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
+import { AI_DRAFT_TREATMENTS, CALIBRATION, CONTINGENCY, CREW, UNIT_COST_SOURCE, estimate, totalReports, type Block, type UnitKey } from "@/lib/blocks";
 import { useBlockDraft } from "@/lib/drafts";
 import type { PlanItem } from "@/lib/plan-store";
 import { chipReason } from "@/lib/priority";
@@ -17,6 +17,7 @@ import { DemoPhoto } from "./DemoPhoto";
 import { ReasonChip } from "./ReasonChip";
 import { UrgentFlag } from "./UrgentFlag";
 import { TypeLabel } from "@/components/console/TypeLabel";
+import { WhyUrgent } from "@/components/console/WhyUrgent";
 
 const PHOTO_STRIP: Record<string, DemoPhotoKey[]> = {
   "b-woodlawn-5800": ["potholeBefore", "neighbor1", "neighbor2", "neighbor3"],
@@ -25,6 +26,8 @@ const PHOTO_STRIP: Record<string, DemoPhotoKey[]> = {
   "b-53rd-1500": ["tileTrash", "tileGraffiti"],
   "b-university-5900": ["tileRats"],
   "b-lakepark-5500": ["tileIce", "tilePothole"],
+  "b-60th-ellis-woodlawn": ["tileStreetlight"],
+  "b-harper-5600": ["tileStreetlight"],
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -53,12 +56,15 @@ const monthYear = (iso: string) =>
 export function WorkOrderPanel({
   block,
   project,
+  totalProjects,
   item,
   onAdd,
   onRemove,
 }: {
   block: Block;
   project?: Project | undefined;
+  /** Projects in the queue (for "ranked #N of M" in the urgency brief). */
+  totalProjects?: number | undefined;
   item: PlanItem | undefined;
   onAdd: (amount: number, quantities: Record<string, number>) => void;
   onRemove: () => void;
@@ -79,7 +85,9 @@ export function WorkOrderPanel({
   const photos = PHOTO_STRIP[block.id] ?? [];
   const prediction = usePrediction(predictionInputFor(block, edited ? qty : undefined));
   const daysOnSite = draft?.daysOnSite ?? block.draft.daysOnSite;
-  const isRoad = project?.type === "road" || treatment !== "ramps";
+  // Street work can go to CDOT's pothole crews; streetlights, trees and sidewalks can't.
+  const isRoad = treatment === "resurface" || treatment === "patch";
+  const aiDraftable = AI_DRAFT_TREATMENTS.includes(block.draft.treatment);
   const reason = project ? chipReason(project.urgency) : undefined;
 
   return (
@@ -114,6 +122,7 @@ export function WorkOrderPanel({
       </div>
 
       <div className="space-y-5 px-5 py-4">
+        {project ? <WhyUrgent project={project} total={totalProjects ?? project.rank} /> : null}
         <div>
           <ul className="flex flex-wrap gap-1.5">
             {Object.entries(block.reports).map(([cat, n]) => (
@@ -211,7 +220,9 @@ export function WorkOrderPanel({
           <p className="text-[11px] text-steel">
             {ai
               ? `AI picked the treatment and quantities from ${block.residentPhotos.toLocaleString("en-US")} resident photos + ${block.cityReports.toLocaleString("en-US")} City reports`
-              : "Treatment and quantities from the formula draft"}
+              : aiDraftable
+                ? "Treatment and quantities from the formula draft"
+                : "Treatment and quantities from the engineering formula (no AI draft for this repair type)"}
           </p>
           <ul className="mt-1.5 space-y-0.5">
             {rationale.map((r) => (

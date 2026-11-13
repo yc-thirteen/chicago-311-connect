@@ -36,10 +36,16 @@ vi.mock("./db.server", () => ({
   }),
 }));
 
+// Jev (safety score) goes through the gateway SDK; never a real network call.
+const jev = vi.hoisted(() => ({ querySystemOne: vi.fn() }));
+vi.mock("@lovable.dev/ai-gateway", () => jev);
+
 const { runDraftWorkOrder } = await import("./draft-work-order.server");
 const { runSafetyScore } = await import("./safety-score.server");
 const { runVerifyPhoto } = await import("./verify-photo.server");
-const { DRAFT_MODEL, SAFETY_MODEL, VERIFY_MODEL } = await import("./models");
+const { DRAFT_MODEL, SAFETY_MODEL, VERIFY_MODEL, JEV_MODEL } = await import("./models");
+const { readScore, scrubPersonal } = await import("./jev.server");
+const { SAFETY_CRITERIA } = await import("./safety");
 const { estimate } = await import("@/lib/blocks");
 
 function mockModel(json: unknown, usage: Row = { input_tokens: 900, output_tokens: 120, cache_read_input_tokens: 600 }) {
@@ -63,6 +69,8 @@ beforeEach(() => {
   writes.length = 0;
   vi.stubEnv("LOVABLE_API_KEY", "");
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Unmocked fetch in test"); }));
+  jev.querySystemOne.mockReset();
+  jev.querySystemOne.mockRejectedValue(new Error("Unmocked Jev call in test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -143,35 +151,139 @@ describe("draft-work-order", () => {
   });
 });
 
-describe("safety-score", () => {
-  const report = { id: "5f0c3f5e-8a3b-4d4c-9b1e-2a6f7c8d9e01", demo_key: null, title: "Pothole in curb lane", crew_note: "2 ft wide, 4 in deep, bike lane", category: "pothole", address: "S Woodlawn Ave", parent_id: null, safety_score: null, safety_reason: null };
+/** A Jev score answer: probabilities per level "0".."4" (legend echoes the criteria). */
+function jevScore(probs: number[], extra: Row = {}) {
+  const score = probs.reduce((sum, p, i) => sum + p * i, 0);
+  return {
+    answers: {
+      safety_risk: {
+        type: "score",
+        score,
+        confidence: 0.8,
+        probabilities: Object.fromEntries(probs.map((p, i) => [String(i), p])),
+        legend: Object.fromEntries(SAFETY_CRITERIA.map((c, i) => [String(i), c])),
+        ...extra,
+      },
+    },
+    model: "typesafe/jev-1.13",
+    usage: { input_tokens: 420, output_tokens: 12 },
+  };
+}
 
-  it("scores a new report once from the row's own text and saves it", async () => {
+describe("safety-score (Jev)", () => {
+  const created = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const report = {
+    id: "5f0c3f5e-8a3b-4d4c-9b1e-2a6f7c8d9e01", demo_key: null, title: "Pothole in curb lane", crew_note: "2 ft wide, 4 in deep, bike lane. Call me at 773-555-0142",
+    category: "pothole", address: "S Woodlawn Ave", severity: 4, hazard_to: "bikes", lat: 41.79227, lng: -87.59434, created_at: created, neighbors: 3, on_arterial: false,
+    parent_id: null, safety_score: null, safety_reason: null, device_id: "device-123",
+  };
+
+  it("scores a new report once with Jev from the row's facts, saves it, and logs one call", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
     db["reports"] = [{ ...report }];
-    const m = mockModel({ score: 0.72, reason: "Deep hole in a bike lane" });
+    // Expected level = 0.1·2 + 0.4·3 + 0.5·4 = 3.4 → 3.4 / 4 = 0.85
+    jev.querySystemOne.mockResolvedValue(jevScore([0, 0, 0.1, 0.4, 0.5]));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const res = await runSafetyScore({ report_id: report.id });
-    expect(res).toMatchObject({ source: "ai", score: 0.72, reason: "Deep hole in a bike lane" });
-    const [sent] = modelCalls(m);
-    expect(sent.model).toBe(SAFETY_MODEL);
-    expect(sent.messages[0].content[0].text).toContain("Crew note: 2 ft wide");
-    expect(db["reports"]![0]).toMatchObject({ safety_score: 0.72, safety_model: SAFETY_MODEL });
+    expect(res).toMatchObject({ source: "ai", score: 0.85, level: "High", reason: "Bike lane, near a school, severity 4 of 5" });
+    expect(res.call).toMatchObject({ fn: "safety-score", model: JEV_MODEL, ok: true, input_tokens: 420, output_tokens: 12 });
+
+    expect(jev.querySystemOne).toHaveBeenCalledTimes(1);
+    const [payload, opts] = jev.querySystemOne.mock.calls[0]!;
+    expect(payload.model).toBe("typesafe/jev-1.13");
+    expect(payload.questions.safety_risk).toMatchObject({ type: "score", criteria: SAFETY_CRITERIA });
+    expect(payload.state).toMatchObject({ problem: "pothole", photo_severity_1_to_5: 4, most_at_risk: "people on bikes", in_bike_lane: true, days_open: 3, neighbors_reporting: 3 });
+    expect(payload.state.nearby_within_150_m[0]).toMatch(/^school \(\d+ m\)$/);
+    // No personal data: no ids, coordinates, address, phone number.
+    const sent = JSON.stringify(payload.state);
+    for (const banned of ["device-123", report.id, "41.79", "Woodlawn", "773-555-0142"]) expect(sent).not.toContain(banned);
+    expect(sent).toContain("[phone]");
+    expect(opts.signal).toBeInstanceOf(AbortSignal);
+    expect(opts.maxRetries).toBe(0);
+
+    expect(db["reports"]![0]).toMatchObject({ safety_score: 0.85, safety_model: JEV_MODEL, safety_reason: "Bike lane, near a school, severity 4 of 5" });
+    expect(SAFETY_MODEL).toBe(JEV_MODEL);
+    const rows = log.mock.calls.filter(([tag]) => tag === "[ai-call]").map(([, j]) => JSON.parse(String(j)));
+    expect(rows).toEqual([expect.objectContaining({ fn: "safety-score", model: "typesafe/jev-1.13", ok: true, input_tokens: 420, output_tokens: 12, report_id: report.id })]);
+
     const again = await runSafetyScore({ report_id: report.id });
-    expect(again.source).toBe("saved");
-    expect(modelCalls(m)).toHaveLength(1);
+    expect(again).toMatchObject({ source: "saved", score: 0.85, level: "High" });
+    expect(jev.querySystemOne).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 
-  it("never calls AI for a +1, an unknown id, or an out-of-range answer", async () => {
+  it("never calls Jev for a +1, an unknown id, or without a key", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
     db["reports"] = [{ ...report, parent_id: "x" }];
-    const m = mockModel({ score: 3, reason: "x" });
     expect((await runSafetyScore({ report_id: report.id })).fallback_reason).toBe("plus_one");
     expect((await runSafetyScore({ report_id: "m404" })).fallback_reason).toBe("not_found");
+    vi.stubEnv("LOVABLE_API_KEY", "");
     db["reports"] = [{ ...report }];
+    const none = await runSafetyScore({ report_id: report.id });
+    expect(none).toMatchObject({ source: "fallback", score: null, level: null, call: null });
+    expect(jev.querySystemOne).not.toHaveBeenCalled();
+  });
+
+  it("falls back (no write) on an invalid answer, logging the call as not ok", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    db["reports"] = [{ ...report }];
+    jev.querySystemOne.mockResolvedValue({ answers: { safety_risk: { type: "choice", choice: "high", confidence: 1, probabilities: {} } }, model: "typesafe/jev-1.13", usage: { input_tokens: 5, output_tokens: 1 } });
     const bad = await runSafetyScore({ report_id: report.id });
-    expect(bad.fallback_reason).toBe("invalid_json");
+    expect(bad).toMatchObject({ source: "fallback", score: null, fallback_reason: "invalid_answer" });
+    expect(bad.call).toMatchObject({ ok: false, model: JEV_MODEL });
+    // Out of range score with no usable probabilities is invalid too.
+    jev.querySystemOne.mockResolvedValue(jevScore([], { score: 7, probabilities: {} }));
+    expect((await runSafetyScore({ report_id: report.id })).fallback_reason).toBe("invalid_answer");
     expect(db["reports"]![0]!["safety_score"]).toBeNull();
-    expect(modelCalls(m)).toHaveLength(1);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("falls back after the 8 s timeout, aborting the request", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv("LOVABLE_API_KEY", "test-key");
+      db["reports"] = [{ ...report }];
+      let signal: AbortSignal | undefined;
+      jev.querySystemOne.mockImplementation((_p: unknown, o: { signal: AbortSignal }) => {
+        signal = o.signal;
+        return new Promise(() => {}); // never resolves
+      });
+      const pending = runSafetyScore({ report_id: report.id });
+      await vi.advanceTimersByTimeAsync(8_000);
+      const res = await pending;
+      expect(res).toMatchObject({ source: "fallback", score: null, fallback_reason: "timeout" });
+      expect(res.call).toMatchObject({ ok: false, fn: "safety-score", model: JEV_MODEL });
+      expect(signal?.aborted).toBe(true);
+      expect(writes).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("maps gateway errors to a short code", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    db["reports"] = [{ ...report }];
+    jev.querySystemOne.mockRejectedValue(Object.assign(new Error("slow down"), { code: "rate_limited" }));
+    expect((await runSafetyScore({ report_id: report.id })).fallback_reason).toBe("gateway_rate_limited");
+  });
+});
+
+describe("Jev answer reading", () => {
+  const c = ["a", "b", "c"];
+  it("uses probabilities first, else the 0-indexed score, and rejects out-of-range values", () => {
+    expect(readScore({ q: { type: "score", score: 2, probabilities: { "0": 0.5, "2": 0.5 } } }, "q", c)!.value).toBe(0.5);
+    expect(readScore({ q: { type: "score", score: 1.5 } }, "q", c)!.value).toBe(0.75);
+    expect(readScore({ q: { type: "score", score: 0.5 } }, "q", c)!.value).toBe(0.25);
+    expect(readScore({ q: { type: "score", score: 3 } }, "q", c)).toBeNull();
+    expect(readScore({ q: { type: "score", score: -1 } }, "q", c)).toBeNull();
+    expect(readScore({ q: { type: "noul", noul: 0.4 } }, "q", c)).toBeNull();
+    expect(readScore({}, "q", c)).toBeNull();
+    // Legend text wins over the key when they disagree.
+    expect(readScore({ q: { type: "score", score: 0, probabilities: { "0": 1 }, legend: { "0": "c" } } }, "q", c)!.value).toBe(1);
+  });
+  it("scrubs contact details from free text", () => {
+    expect(scrubPersonal("email jo@x.com or call (773) 555-0142, 1234567 x")).toBe("email [email] or call [phone], [number] x");
+    expect(scrubPersonal("5800 S Woodlawn Ave")).toBe("5800 S Woodlawn Ave");
   });
 });
 

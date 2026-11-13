@@ -3,13 +3,15 @@
  * one block from up to 6 resident photos and the block's report notes. Prices are NEVER set by the
  * model: priceDraft() multiplies quantities by the unit_costs table, adds 10% contingency and the
  * calibration factor (src/lib/blocks.ts estimate()). Shared by server and tests; no secrets.
+ * Street work only (AI_DRAFT_TREATMENTS, AI_UNIT_KEYS): streetlight, tree and sidewalk projects
+ * are never sent to the model; their work order shows the code estimate.
  */
 import { z } from "zod";
 import {
-  TREATMENTS,
+  AI_DRAFT_TREATMENTS,
+  AI_UNIT_KEYS,
   TREATMENT_LABEL,
   UNIT_COSTS,
-  UNIT_KEYS,
   estimate,
   type Block,
   type Estimate,
@@ -41,15 +43,15 @@ Rules:
 Return only JSON matching the schema.`;
 
 /** Cached block: the unit list is identical on every call, so it sits behind the cache breakpoint. */
-export const UNIT_LIST_BLOCK = `Unit list (item key: description, unit):\n${UNIT_KEYS.map(
+export const UNIT_LIST_BLOCK = `Unit list (item key: description, unit):\n${AI_UNIT_KEYS.map(
   (k) => `${k}: ${UNIT_COSTS[k].label}, per ${UNIT_COSTS[k].unit}`,
 ).join("\n")}`;
 
 const quantitySchema = {
   type: "object",
   additionalProperties: false,
-  required: [...UNIT_KEYS],
-  properties: Object.fromEntries(UNIT_KEYS.map((k) => [k, { type: "integer" }])),
+  required: [...AI_UNIT_KEYS],
+  properties: Object.fromEntries(AI_UNIT_KEYS.map((k) => [k, { type: "integer" }])),
 };
 
 export const DRAFT_JSON_SCHEMA: Record<string, unknown> = {
@@ -57,7 +59,7 @@ export const DRAFT_JSON_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
   required: ["treatment", "quantities", "rationale", "alternative", "days_on_site"],
   properties: {
-    treatment: { type: "string", enum: [...TREATMENTS] },
+    treatment: { type: "string", enum: [...AI_DRAFT_TREATMENTS] },
     quantities: quantitySchema,
     rationale: { type: "array", items: { type: "string" } },
     alternative: {
@@ -65,7 +67,7 @@ export const DRAFT_JSON_SCHEMA: Record<string, unknown> = {
       additionalProperties: false,
       required: ["treatment", "quantities", "note"],
       properties: {
-        treatment: { type: "string", enum: [...TREATMENTS] },
+        treatment: { type: "string", enum: [...AI_DRAFT_TREATMENTS] },
         quantities: quantitySchema,
         note: { type: "string" },
       },
@@ -96,8 +98,8 @@ export const DraftAiSchema = z.object({
 export type DraftAi = z.infer<typeof DraftAiSchema>;
 
 /** Keep only the items the treatment uses (quantity > 0), so line items read cleanly. */
-export function usedQuantities(q: Record<UnitKey, number>): Partial<Record<UnitKey, number>> {
-  return Object.fromEntries(UNIT_KEYS.filter((k) => (q[k] ?? 0) > 0).map((k) => [k, q[k]])) as Partial<Record<UnitKey, number>>;
+export function usedQuantities(q: Partial<Record<UnitKey, number>>): Partial<Record<UnitKey, number>> {
+  return Object.fromEntries(AI_UNIT_KEYS.filter((k) => (q[k] ?? 0) > 0).map((k) => [k, q[k]])) as Partial<Record<UnitKey, number>>;
 }
 
 export type PricedDraft = {

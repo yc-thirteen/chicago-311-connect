@@ -11,9 +11,15 @@ export const BRIEF_MODEL = "anthropic/claude-haiku-4-5";
  * has not been called live from this repo yet.
  */
 export const DRAFT_MODEL = "anthropic/claude-sonnet-5";
-// User asked for "Jev" — confirm the model slug. No model by that name is listed on the Lovable
-// gateway; Haiku 4.5 (cheap, fast, structured output) stands in until it's confirmed.
-export const SAFETY_MODEL = "anthropic/claude-haiku-4-5";
+/**
+ * Jev 1.13 (TypeSafe "System One" model) on the Lovable AI gateway's `systemone` surface, called
+ * through @lovable.dev/ai-gateway's querySystemOne (src/lib/ai/jev.server.ts). It answers typed
+ * questions (score / choice / noul) about structured facts and returns probabilities, not prose.
+ * Slug from the generated catalog in src/generated/ai-gateway/models.d.ts.
+ */
+export const JEV_MODEL = "typesafe/jev-1.13" as const;
+/** The safety score ("Jev"): one Jev score question per new report. */
+export const SAFETY_MODEL = JEV_MODEL;
 /** "Still broken" photo check: compares the neighbor's photo with the original (vision). */
 export const VERIFY_MODEL = "anthropic/claude-haiku-4-5";
 
@@ -31,7 +37,14 @@ export const DRAFT_TIMEOUT_MS = 30_000;
  */
 export const CITY_REPORT_MODEL = DRAFT_MODEL;
 
-export type AiFunctionName = "analyze-photo" | "priority-brief" | "draft-work-order" | "safety-score" | "verify-photo" | "city-report";
+export type AiFunctionName =
+  | "analyze-photo"
+  | "priority-brief"
+  | "draft-work-order"
+  | "safety-score"
+  | "verify-photo"
+  | "city-report"
+  | "voice-report";
 
 /** What a server function reports back about the AI call it made (null = no AI call). */
 export type AiCallInfo = {

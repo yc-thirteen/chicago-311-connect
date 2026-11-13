@@ -15,7 +15,8 @@ import { distanceM, PLACES, PLACE_RADIUS_M, type NearPlace, type Place } from ".
 import { inputForBlock, predictRepair, type Prediction, type PredictionInput } from "./prediction";
 import type { CompletedRepair, RepairType } from "./repair-history";
 import { SQFT_PER_RAMP, SQYD_PER_PATCH } from "./repair-history-seed";
-import { becauseClause, chipReason, isSafetyRisk, scoreUrgency, URGENT_SCORE, type PriorityInput, type UrgencyInput, type UrgencyResult, type Weights } from "./priority";
+import { becauseClause, chipReason, COMPONENTS, COMPONENT_META, isSafetyRisk, scoreUrgency, URGENT_SCORE, type PriorityInput, type UrgencyInput, type UrgencyResult, type Weights } from "./priority";
+import type { PriorityBriefInput } from "./ai/brief";
 
 export const PROJECT_TYPES: RepairType[] = ["road", "streetlights", "trees", "sidewalks"];
 
@@ -100,6 +101,11 @@ export function predictionInputFor(b: Block, quantities?: Partial<Record<UnitKey
       return q.patch != null ? { ...base, size: Math.max(1, q.patch) * SQYD_PER_PATCH } : base;
     case "ramps":
       return q.ada != null ? { ...base, size: Math.max(1, q.ada) * SQFT_PER_RAMP } : base;
+    // The other types: the same mapping as inputForBlock, on the edited quantities.
+    case "lights":
+    case "trees":
+    case "sidewalk":
+      return { ...base, size: inputForBlock({ ...b, draft: { ...b.draft, quantities: { ...b.draft.quantities, ...q } } }).size };
   }
 }
 
@@ -198,4 +204,67 @@ export function whySentences(projects: Project[], selected: Set<string>): [strin
   const risky = top10.filter((p) => isSafetyRisk(p.input)).length;
   const third = `${num(risky)} of the top ${num(top10.length)} are safety-risk locations (school zone, bike lane, dark crosswalk or a high AI safety score).`;
   return [first, second, third];
+}
+
+function fnv(s: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * "Why is this urgent?" for a repair project: the priority-brief input built from the 6 urgency
+ * components and their points (plus the rank). `hash` changes when any fact, point or the rank
+ * changes, so the saved sentence is reused until then. Pure, no AI call.
+ */
+export function projectBriefInput(p: Project, total: number): PriorityBriefInput {
+  const u = p.urgency;
+  const chip = chipReason(u);
+  const reasons = [...(chip ? [chip] : []), ...u.reasons.filter((r) => r !== chip)];
+  const components = COMPONENTS.map((c) => {
+    const reason = u.reasons.find((r) => r.component === c);
+    return {
+      component: c,
+      label: COMPONENT_META[c].label,
+      points: u.points[c],
+      max: Math.round(u.max[c] * 10) / 10,
+      detail: reason ? (reason.detail || reason.text) : "None",
+    };
+  });
+  const i = p.input;
+  const hash = fnv(
+    JSON.stringify([
+      p.id,
+      i.severity,
+      i.reports,
+      Math.floor(i.daysWaiting),
+      i.places.map((x) => x.id),
+      i.bikeLane,
+      i.darkCrosswalk,
+      i.safetyScore != null ? Math.round(i.safetyScore * 100) : null,
+      i.signatures,
+      i.disputed,
+      i.stillBroken,
+      components.map((c) => c.points),
+      p.rank,
+      total,
+    ]),
+  );
+  return {
+    report_id: p.id,
+    kind: "project",
+    hash,
+    title: p.block.label ?? p.block.name,
+    address: p.block.name,
+    score: u.score,
+    urgent: u.urgent,
+    urgent_rules: u.urgent ? [`Score ${URGENT_SCORE} or more`] : [],
+    reasons: reasons.map((r) => ({ component: r.component, points: r.points, text: r.text, source: r.sourceLabel })),
+    components,
+    rank: p.rank,
+    total,
+  };
 }

@@ -134,11 +134,31 @@ const CROSS: { n: number; name: string }[] = [51, 53, 55, 57, 59, 61, 63].map((n
   name: `E ${ord(n)} St`,
 }));
 
+/**
+ * The console blocks the history was generated with. Frozen so that adding console projects later
+ * (src/lib/blocks.ts) never reshuffles the seeded history or docs/sql/009_repair_history.sql.
+ */
+export const SEED_BLOCK_IDS: readonly string[] = [
+  "b-woodlawn-5800",
+  "b-ellis-5500",
+  "b-dorchester-5600",
+  "b-53rd-1500",
+  "b-university-5900",
+  "b-lakepark-5500",
+  "b-55th-ellis-woodlawn",
+  "b-kimbark-5400",
+  "b-53rd-kimbark-dorchester",
+  "b-blackstone-5600",
+  "b-59th-ellis-university",
+  "b-stony-5600",
+];
+
 function buildAreas(r: Rng): Area[] {
   const areas: Area[] = [];
-  const blockIds = new Set(BLOCKS.map((b) => b.id));
+  const seedBlocks = SEED_BLOCK_IDS.map((id) => BLOCKS.find((b) => b.id === id)).filter((b) => b !== undefined);
+  const blockIds = new Set(SEED_BLOCK_IDS);
   // The console's demo blocks first, with heavier weights (they are the "worst" streets).
-  for (const b of BLOCKS) {
+  for (const b of seedBlocks) {
     const [w, s, e, n] = b.bbox;
     areas.push({
       id: b.id,

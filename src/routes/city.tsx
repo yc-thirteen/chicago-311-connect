@@ -15,7 +15,7 @@ function Brand() {
     <span className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em] whitespace-nowrap">
       <ChicagoStar className="size-4.5 text-flag-red" />
       Fix311 Government Console
-      <span className="font-normal text-[14px] text-white/70">· for City departments and staff</span>
+      <span className="hidden text-[14px] font-normal text-white/70 xl:inline">· for City departments and staff</span>
     </span>
   );
 }
@@ -66,9 +66,9 @@ function Layout() {
               {session === "signed-in" ? <CitySwitcher /> : null}
               {session === "signed-in" ? (
                 <div className="ml-auto flex items-center gap-2">
-                  <span className="inline-flex h-8 items-center gap-2 rounded-button bg-ink-2 px-3 text-body-strong">
+                  <span className="inline-flex h-8 items-center gap-2 rounded-button bg-ink-2 px-3 text-body-strong whitespace-nowrap">
                     <span aria-hidden="true" className="size-2 rounded-full bg-flag-blue" />
-                    City of Chicago · Department staff
+                    City of Chicago<span className="hidden xl:inline"> · Department staff</span>
                   </span>
                   <button
                     type="button"

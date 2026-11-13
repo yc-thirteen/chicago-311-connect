@@ -1,11 +1,13 @@
 /**
- * Voice report model choice (SPEC §5). Short text classification, so it runs on the Haiku tier
- * through the Lovable AI gateway (same transport as src/lib/ai).
+ * Voice report model choice (SPEC §5). Category + urgency come from Jev (the same TypeSafe System
+ * One model as the safety score), called through the Lovable AI gateway SDK in
+ * src/lib/ai/jev.server.ts. The title and the spoken confirmation stay code-generated.
  */
-// User asked for "Jev" — confirm the model slug. Until then: the gateway's Haiku-tier model.
-export const VOICE_MODEL = "anthropic/claude-haiku-4-5";
+import { JEV_MODEL } from "@/lib/ai/models";
+
+export const VOICE_MODEL = JEV_MODEL;
 /** Function name written to ai_calls for every voice classification attempt. */
-export const VOICE_FN = "voice-report";
+export const VOICE_FN = "voice-report" as const;
 /** Same 8 s budget as every AI call (CLAUDE.md); after that the keyword classifier answers. */
 export const VOICE_AI_TIMEOUT_MS = 8_000;
 /** SPEC §5.3: drivers report from a moving point, so dedupe uses a wider radius. */

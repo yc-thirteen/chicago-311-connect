@@ -257,6 +257,8 @@ export function monthFromLabel(label: string | undefined): number | undefined {
  * resurface → road, sq yd of overlay; patch → road, 50 sq yd per patch; ramps → sidewalks,
  * 350 sq ft per ADA ramp. `variant: "patch"` (the plan's patch-only option) → one patch.
  * Markings and ramps on a resurfacing job are folded into the all-in road rate.
+ * lights → streetlights, lights; trees → trees, removals + plantings (each a tree job, as in the
+ * history); sidewalk → sidewalks, sq ft of squares + 350 sq ft per ADA ramp.
  */
 export function inputForBlock(block: Block, variant: "full" | "patch" = "full"): PredictionInput {
   const q = block.draft.quantities;
@@ -269,6 +271,12 @@ export function inputForBlock(block: Block, variant: "full" | "patch" = "full"):
       return { type: "road", size: (q.patch ?? 1) * SQYD_PER_PATCH, ...base };
     case "ramps":
       return { type: "sidewalks", size: (q.ada ?? 1) * SQFT_PER_RAMP, ...base };
+    case "lights":
+      return { type: "streetlights", size: Math.max(1, q.light ?? 1), ...base };
+    case "trees":
+      return { type: "trees", size: Math.max(1, (q.removal ?? 0) + (q.planting ?? 0)), ...base };
+    case "sidewalk":
+      return { type: "sidewalks", size: Math.max(1, (q.sidewalk ?? 0) + (q.ada ?? 0) * SQFT_PER_RAMP), ...base };
   }
 }
 

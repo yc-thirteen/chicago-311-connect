@@ -8,13 +8,14 @@
 import { useSyncExternalStore } from "react";
 import { priorityBrief } from "@/server-fns/priority-brief.functions";
 import { priorityHash, type PriorityInput, type PriorityResult } from "@/lib/priority";
+import { fallbackBrief, type PriorityBriefInput } from "./brief";
 import type { AiCallInfo, AiFunctionName } from "./models";
 import type { VerifyDemoPhoto } from "./verify";
 
 const BRIEFS_KEY = "fix311.briefs.v1";
 const CALLS_KEY = "fix311.aiCalls.v1";
 
-type SavedBrief = { hash: string; sentence: string; source: "ai" | "fallback" | "saved" };
+type SavedBrief = { hash: string; sentence: string; source: "ai" | "fallback" | "saved"; edited?: boolean };
 export type LocalAiCall = { report_id: string; fn: AiFunctionName; ok: boolean; ms: number; at: number };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -124,6 +125,50 @@ export async function getPriorityBrief(
     window.localStorage.setItem(BRIEFS_KEY, JSON.stringify(all));
   }
   return { sentence: res.sentence, source: res.source };
+}
+
+/* ---------- "Why is this urgent?" for a repair project (Government Console work order) ---------- */
+
+export type ProjectBriefResult = BriefResult & { edited: boolean };
+
+/** The saved sentence for this project's exact priority state (projectBriefInput hash), or null. */
+export function savedProjectBrief(input: Pick<PriorityBriefInput, "report_id" | "hash">): ProjectBriefResult | null {
+  const hit = readJson<Record<string, SavedBrief>>(BRIEFS_KEY, {})[input.report_id];
+  return hit && hit.hash === input.hash ? { sentence: hit.sentence, source: "saved", edited: !!hit.edited } : null;
+}
+
+/**
+ * Button handler for "Why is this urgent?" on a work order. Reuses the saved sentence until the
+ * project's urgency facts change; otherwise exactly one priority-brief call (8 s timeout and
+ * ai_calls logging on the server). If the AI is unavailable, the formula sentence (not saved, so
+ * the next click tries the AI again).
+ */
+export async function getProjectBrief(input: PriorityBriefInput): Promise<ProjectBriefResult> {
+  const saved = savedProjectBrief(input);
+  if (saved) return saved;
+  try {
+    // The server answers within its 8 s AI timeout; this guard keeps the button from ever hanging.
+    const res = await Promise.race([
+      priorityBrief({ data: input }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 10_000)),
+    ]);
+    recordAiCall(input.report_id, res.call);
+    if (res.source !== "fallback") {
+      const all = readJson<Record<string, SavedBrief>>(BRIEFS_KEY, {});
+      all[input.report_id] = { hash: input.hash, sentence: res.sentence, source: res.source };
+      window.localStorage.setItem(BRIEFS_KEY, JSON.stringify(all));
+    }
+    return { sentence: res.sentence, source: res.source, edited: false };
+  } catch {
+    return { sentence: fallbackBrief(input), source: "fallback", edited: false };
+  }
+}
+
+/** Staff edited the AI sentence: keep their wording for this priority state. */
+export function saveEditedProjectBrief(input: Pick<PriorityBriefInput, "report_id" | "hash">, sentence: string, source: BriefResult["source"]) {
+  const all = readJson<Record<string, SavedBrief>>(BRIEFS_KEY, {});
+  all[input.report_id] = { hash: input.hash, sentence, source: source === "fallback" ? "fallback" : "ai", edited: true };
+  window.localStorage.setItem(BRIEFS_KEY, JSON.stringify(all));
 }
 
 /* ---------- Safety signal (called by reports-store after a NEW report is saved) ---------- */

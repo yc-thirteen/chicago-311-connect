@@ -1,65 +1,114 @@
 /**
- * Voice text → category + urgency (server only). One AI call through the Lovable AI gateway,
- * logged to ai_calls as "voice-report". Any failure falls back to the keyword classifier.
+ * Voice text → category + urgency (server only). One Jev call (src/lib/ai/jev.server.ts) with
+ * three questions over the spoken text, logged to ai_calls as "voice-report":
+ *   category        choice over VOICE_CATEGORIES
+ *   urgency         score over 4 ordered levels → 0.2 / 0.5 / 0.8 / 1 (probability-weighted)
+ *   street_problem  noul: is this about a street problem at all? (if not, urgency is capped at 0.2)
+ * The title is the category's spoken label and the crew note is the (scrubbed) transcript, both in
+ * code, as is the spoken confirmation (rules.ts). Any failure (no key, 8 s timeout, gateway error,
+ * invalid answer) falls back to the keyword classifier in rules.ts.
  */
-import { z } from "zod";
-import { callClaude, parseJsonText } from "@/lib/ai/anthropic.server";
-import type { AiCallInfo, AiFunctionName } from "@/lib/ai/models";
-import { VOICE_CATEGORIES, fallbackClassify, type VoiceClassification } from "./rules";
-import { VOICE_FN, VOICE_MODEL } from "./models";
+import type { AiCallInfo } from "@/lib/ai/models";
+import {
+  callJev,
+  readChoice,
+  readNoul,
+  readScoreAs,
+  scrubPersonal,
+  type JevQuestion,
+} from "@/lib/ai/jev.server";
+import type { Category } from "@/lib/demo-content";
+import {
+  SPOKEN_LABEL,
+  VOICE_CATEGORIES,
+  fallbackClassify,
+  type VoiceClassification,
+} from "./rules";
+import { VOICE_AI_TIMEOUT_MS, VOICE_FN } from "./models";
 
-const SYSTEM = `You turn a short spoken report from a Chicago resident or driver into a 311 report.
-Pick the single best category from the allowed list. Rate urgency from 0 to 1: how likely it is to hurt
-someone or damage a vehicle soon (0.2 cosmetic, 0.5 normal, 0.8 dangerous, 1 emergency).
-Write a title of at most 6 words and a crew note of at most 25 words, plain language, no names.
-If the text is not about a street problem, still pick the closest category and set urgency to 0.2.
-Return only JSON matching the schema.`;
+/** What each category means, for the choice question (keys = VOICE_CATEGORIES). */
+const CATEGORY_CRITERIA: Record<Category, string> = {
+  pothole: "A hole, crack, or broken pavement in the road (also a generic road hazard)",
+  streetlight: "A street light or alley light that is out, flickering, or damaged",
+  trash: "Dumped trash, furniture, tires, or debris left on the street or alley",
+  rodents: "Rats, mice, or other rodents",
+  graffiti: "Graffiti or spray paint on a wall, sign, or other surface",
+  sidewalk: "A broken, uneven, or raised sidewalk or curb",
+  tree: "A fallen tree, branch, or limb",
+  ice: "Ice or black ice on a road, bridge, or sidewalk",
+  snow: "Snow that was not plowed or cleared",
+  flooding: "Flooding or standing water on the street",
+};
 
-const SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["category", "urgency", "title", "crew_note"],
-  properties: {
-    category: { type: "string", enum: VOICE_CATEGORIES },
-    urgency: { type: "number" },
-    title: { type: "string" },
-    crew_note: { type: "string" },
+export const URGENCY_CRITERIA = [
+  "Cosmetic: no one is at risk",
+  "Normal repair: could get worse, no one is at risk yet",
+  "Dangerous: could hurt someone or damage a vehicle soon",
+  "Emergency: immediate danger to people",
+];
+/** The value each urgency level maps to (same scale the old classifier and fallback use). */
+export const URGENCY_VALUES = [0.2, 0.5, 0.8, 1];
+
+export const VOICE_QUESTIONS = {
+  category: {
+    type: "choice",
+    instructions:
+      "Which kind of City of Chicago 311 street problem is the resident or driver reporting? Pick the closest one.",
+    criteria: Object.fromEntries(VOICE_CATEGORIES.map((c) => [c, CATEGORY_CRITERIA[c]])),
   },
-} as const;
+  urgency: {
+    type: "score",
+    instructions: "How likely is this problem to hurt someone or damage a vehicle soon?",
+    criteria: URGENCY_CRITERIA,
+  },
+  street_problem: {
+    type: "noul",
+    instructions: "This is a report about a problem on a street, alley, or sidewalk.",
+    criteria: {
+      true: "It describes a street, alley, or sidewalk problem",
+      false: "It is about something else or is not a report",
+    },
+  },
+} satisfies Record<string, JevQuestion>;
 
-const Result = z.object({
-  category: z.enum(VOICE_CATEGORIES as [string, ...string[]]),
-  urgency: z.number().min(0).max(1),
-  title: z.string().min(1).max(80),
-  crew_note: z.string().max(400),
-});
+export type ClassifyOutcome = VoiceClassification & {
+  source: "ai" | "fallback";
+  call: AiCallInfo | null;
+};
 
-export type ClassifyOutcome = VoiceClassification & { source: "ai" | "fallback"; call: AiCallInfo | null };
-
-export async function classifyVoice(text: string, reportId: string | null = null): Promise<ClassifyOutcome> {
-  const res = await callClaude({
-    // "voice-report" isn't in AiFunctionName yet (src/lib/ai/models.ts is another agent's file).
-    fn: VOICE_FN as AiFunctionName,
+export async function classifyVoice(
+  text: string,
+  reportId: string | null = null,
+): Promise<ClassifyOutcome> {
+  const spoken = scrubPersonal(text, 500);
+  const res = await callJev({
+    fn: VOICE_FN,
     reportId,
-    model: VOICE_MODEL,
-    maxTokens: 300,
-    schema: SCHEMA,
-    system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-    content: [{ type: "text", text: `Spoken report: "${text.replace(/"/g, "'")}"` }],
+    questions: VOICE_QUESTIONS,
+    state: { spoken_report: spoken },
+    timeoutMs: VOICE_AI_TIMEOUT_MS,
+    parse: (answers) => {
+      const category = readChoice(answers, "category", VOICE_CATEGORIES);
+      const urgency = readScoreAs(answers, "urgency", URGENCY_CRITERIA, URGENCY_VALUES);
+      if (!category || urgency == null) return null;
+      // Optional: a missing/invalid noul doesn't discard a good category + urgency.
+      const street = readNoul(answers, "street_problem");
+      return {
+        category: category.choice,
+        urgency: street != null && street < 0.5 ? Math.min(urgency, 0.2) : urgency,
+      };
+    },
   });
   if (res.ok) {
-    const parsed = Result.safeParse(parseJsonText(res.text));
-    if (parsed.success) {
-      const d = parsed.data;
-      return {
-        category: d.category as VoiceClassification["category"],
-        urgency: Math.round(d.urgency * 100) / 100,
-        title: d.title.split(/\s+/).slice(0, 6).join(" "),
-        crew_note: d.crew_note.split(/\s+/).slice(0, 25).join(" "),
-        source: "ai",
-        call: res.call,
-      };
-    }
+    const { category, urgency } = res.value;
+    return {
+      category,
+      urgency: Math.round(urgency * 100) / 100,
+      title: SPOKEN_LABEL[category],
+      crew_note: spoken.slice(0, 160),
+      source: "ai",
+      call: res.call,
+    };
   }
   return { ...fallbackClassify(text), source: "fallback", call: res.call };
 }

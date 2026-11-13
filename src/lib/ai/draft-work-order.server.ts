@@ -5,10 +5,12 @@
  * block's open reports change. Clicking a block reads the saved work_orders row, so planning makes
  * 0 AI calls. The model returns treatment + quantities; prices are computed here from unit_costs
  * (+10% contingency, × calibration). Blocks already in the plan or published are never redrafted.
+ * Only street work is drafted (AI_DRAFT_TREATMENTS): streetlight, tree and sidewalk projects keep
+ * the code estimate and make no AI call.
  */
 import { HYDE_PARK_MARKERS, PHOTOS, type DemoPhotoKey } from "@/lib/demo-content";
 import { AREA_ID } from "@/lib/config";
-import { BLOCKS, TREATMENT_LABEL, UNIT_KEYS, estimate, totalReports, type Block, type UnitCostTable, type UnitKey } from "@/lib/blocks";
+import { AI_DRAFT_TREATMENTS, BLOCKS, TREATMENT_LABEL, UNIT_KEYS, estimate, totalReports, type Block, type UnitCostTable, type UnitKey } from "@/lib/blocks";
 import { callClaude, parseJsonText } from "./anthropic.server";
 import { adminTable } from "./db.server";
 import { imageBlocks } from "./images.server";
@@ -24,6 +26,9 @@ import {
   type PricedDraft,
 } from "./draft";
 import { runSafetyScore } from "./safety-score.server";
+
+/** Can draft-work-order draft this block? (street resurfacing, patching, curb ramps) */
+export const isAiDraftable = (b: Block) => AI_DRAFT_TREATMENTS.includes(b.draft.treatment);
 
 export type DraftResponse = {
   block_id: string;
@@ -148,6 +153,7 @@ export async function runDraftWorkOrder(
     photos_sent: photos,
   });
   if (!block) return none("unknown_block");
+  if (!isAiDraftable(block)) return none("formula_only");
 
   const rows = ctx.rows !== undefined ? ctx.rows : await loadReports();
   const open = openReportsIn(block, rows ?? []);
@@ -246,7 +252,7 @@ export type PrecomputeSummary = {
 export async function runPrecomputeDrafts(ctx: { origins: string[] }): Promise<PrecomputeSummary> {
   const [rows, unitCosts, workOrders] = await Promise.all([loadReports(), loadUnitCosts(), loadWorkOrders()]);
   const summary: PrecomputeSummary = { blocks: 0, drafted: [], saved: [], failed: [], safety_scored: [], calls: [] };
-  const targets = BLOCKS.filter((b) => totalReports(b) > 0 || openReportsIn(b, rows ?? []).length > 0);
+  const targets = BLOCKS.filter((b) => isAiDraftable(b) && (totalReports(b) > 0 || openReportsIn(b, rows ?? []).length > 0));
   summary.blocks = targets.length;
 
   for (let i = 0; i < targets.length; i += 2) {
