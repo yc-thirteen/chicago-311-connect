@@ -181,3 +181,15 @@ describe('requested intake confidence retry', () => {
     expect(m).toHaveBeenCalledTimes(1);
   });
 });
+
+it('priority sentence timeout falls back after eight seconds', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubEnv('LOVABLE_API_KEY', 'test-key');
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const pending = runPriorityBrief({ kind: 'project', report_id: 'test', hash: 'test', title: 'Pothole', address: 'Chicago', score: 70, urgent: true, urgent_rules: ['Risk to bikes'], reasons: [] });
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.source).toBe('fallback'); expect(result.sentence).toContain('Risk to bikes'.toLowerCase()); expect(result.call?.ms).toBe(8000);
+  } finally { vi.useRealTimers(); }
+});

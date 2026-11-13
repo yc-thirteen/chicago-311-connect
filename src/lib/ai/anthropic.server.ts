@@ -34,7 +34,10 @@ export type ClaudeResult =
 export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
   const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), req.timeoutMs ?? AI_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error("timeout")); }, req.timeoutMs ?? AI_TIMEOUT_MS);
+  });
   const call: AiCallInfo = {
     fn: req.fn,
     model: req.model,
@@ -62,7 +65,7 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
     };
     const options = { signal: controller.signal, maxRetries: 0 };
     // Prompt caching is supported by both selected Claude models.
-    const body = req.model === "anthropic/claude-sonnet-5"
+    const body = await Promise.race([req.model === "anthropic/claude-sonnet-5"
       ? await generateMessage({ ...common, model: "anthropic/claude-sonnet-5",
           output_config: { ...(req.schema ? { format: { type: "json_schema" as const, schema: req.schema } } : {}), ...(req.effort ? { effort: req.effort } : {}) },
         }, options)
@@ -70,7 +73,7 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
         ? await generateMessage({ ...common, model: "anthropic/claude-haiku-4-5",
             ...(req.schema ? { output_config: { format: { type: "json_schema" as const, schema: req.schema } } } : {}),
           }, options)
-        : (() => { throw new Error("Unsupported Claude model"); })();
+        : (() => { throw new Error("Unsupported Claude model"); })(), timeout]);
     call.ms = Date.now() - started;
     call.input_tokens = body.usage?.input_tokens ?? 0;
     call.output_tokens = body.usage?.output_tokens ?? 0;

@@ -23,3 +23,9 @@ describe('requested model rules', () => {
     expect(result.probability).toBe(0.9); expect(mock.callJev).toHaveBeenCalledTimes(1);
   });
 });
+
+it('duplicate timeout returns the existing nearby-match fallback', async () => {
+  mock.callJev.mockResolvedValue({ ok: false, error: 'timeout', call: null });
+  const result = await runDuplicateCheck({ category: 'pothole', description: 'hole', candidate: { id: 'm1', category: 'pothole', description: 'hole' }, distance_m: 12, radius_m: 50 });
+  expect(result.source).toBe('fallback'); expect(result.probability).toBe(1);
+});
