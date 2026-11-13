@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiTestRouteImport } from './routes/ai-test'
 import { Route as CityRouteImport } from './routes/city'
 import { Route as ResidentRouteImport } from './routes/resident'
 import { Route as StyleguideRouteImport } from './routes/styleguide'
@@ -25,6 +26,11 @@ import { Route as ResidentRIdRouteImport } from './routes/resident.r.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiTestRoute = AiTestRouteImport.update({
+  id: '/ai-test',
+  path: '/ai-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CityRoute = CityRouteImport.update({
@@ -85,6 +91,7 @@ const ResidentRIdRoute = ResidentRIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-test': typeof AiTestRoute
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
   '/styleguide': typeof StyleguideRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-test': typeof AiTestRoute
   '/styleguide': typeof StyleguideRoute
   '/api/voice-report': typeof ApiVoiceReportRoute
   '/city/report': typeof CityReportRoute
@@ -112,6 +120,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-test': typeof AiTestRoute
   '/city': typeof CityRouteWithChildren
   '/resident': typeof ResidentRouteWithChildren
   '/styleguide': typeof StyleguideRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ai-test'
     | '/city'
     | '/resident'
     | '/styleguide'
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ai-test'
     | '/styleguide'
     | '/api/voice-report'
     | '/city/report'
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ai-test'
     | '/city'
     | '/resident'
     | '/styleguide'
@@ -169,6 +181,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiTestRoute: typeof AiTestRoute
   CityRoute: typeof CityRouteWithChildren
   ResidentRoute: typeof ResidentRouteWithChildren
   StyleguideRoute: typeof StyleguideRoute
@@ -182,6 +195,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-test': {
+      id: '/ai-test'
+      path: '/ai-test'
+      fullPath: '/ai-test'
+      preLoaderRoute: typeof AiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/city': {
@@ -298,6 +318,7 @@ const ResidentRouteWithChildren = ResidentRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiTestRoute: AiTestRoute,
   CityRoute: CityRouteWithChildren,
   ResidentRoute: ResidentRouteWithChildren,
   StyleguideRoute: StyleguideRoute,
