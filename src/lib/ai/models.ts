@@ -1,9 +1,9 @@
 /**
  * AI model choices (SPEC §7.8, §12). Intake and briefs are short, structured, high-volume calls,
- * so they run on the Haiku tier at low effort. Model id per the Claude API docs (2026-11).
+ * so they run on the Haiku tier. Model ids are Lovable AI gateway slugs (2026-11).
  */
-export const INTAKE_MODEL = "claude-haiku-5-5";
-export const BRIEF_MODEL = "claude-haiku-5-5";
+export const INTAKE_MODEL = "anthropic/claude-haiku-4-5";
+export const BRIEF_MODEL = "anthropic/claude-haiku-4-5";
 /** Every AI call has an 8-second budget, then a cached fallback (CLAUDE.md). */
 export const AI_TIMEOUT_MS = 8_000;
 

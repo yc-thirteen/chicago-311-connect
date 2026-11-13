@@ -1,12 +1,14 @@
 /**
- * Server-only Claude Messages API call with an 8 s timeout and per-call logging.
- * Uses fetch (no SDK dependency, works in the Cloudflare Worker runtime). ANTHROPIC_API_KEY is
- * read from the server environment (Lovable Cloud secret); it never reaches browser code.
+ * Server-only Claude Messages API call via the Lovable AI gateway, with an 8 s timeout and
+ * per-call logging. Uses fetch (no SDK dependency, works in the Cloudflare Worker runtime).
+ * LOVABLE_API_KEY is read from the server environment (managed Lovable secret); it never
+ * reaches browser code. The gateway speaks the Anthropic Messages format, so request and
+ * response shapes are unchanged — only the URL and auth header differ.
  */
 import { AI_TIMEOUT_MS, type AiCallInfo, type AiFunctionName } from "./models";
 import { logAiCall } from "./log.server";
 
-const API_URL = "https://api.anthropic.com/v1/messages";
+const API_URL = "https://ai.gateway.lovable.dev/v1/messages";
 
 type TextBlock = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
 type ImageBlock = { type: "image"; source: { type: "base64"; media_type: string; data: string } };
@@ -27,8 +29,8 @@ export type ClaudeResult =
   | { ok: false; error: string; call: AiCallInfo | null };
 
 export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
-  const apiKey = process.env["ANTHROPIC_API_KEY"];
-  if (!apiKey) return { ok: false, error: "ANTHROPIC_API_KEY is not set", call: null };
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  if (!apiKey) return { ok: false, error: "LOVABLE_API_KEY is not set", call: null };
 
   const started = Date.now();
   const controller = new AbortController();
@@ -50,15 +52,14 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
       signal: controller.signal,
       headers: {
         "content-type": "application/json",
-        "x-api-key": apiKey,
+        authorization: `Bearer ${apiKey}`,
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
         model: req.model,
         max_tokens: req.maxTokens,
-        // Short structured answers: low effort keeps latency inside the 8 s budget.
+        // claude-haiku-4-5 has no effort parameter; JSON schema keeps answers structured.
         output_config: {
-          effort: "low",
           ...(req.schema ? { format: { type: "json_schema", schema: req.schema } } : {}),
         },
         system: req.system,
