@@ -48,7 +48,7 @@ export async function callClaude(req: ClaudeRequest): Promise<ClaudeResult> {
 
   try {
     const { generateMessage } = await import("@lovable.dev/ai-gateway");
-    const content = req.content.map((block) => {
+    const content = req.content.map((block): TextBlock | { type: "image"; source: { type: "base64"; data: string; media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif" } } => {
       if (block.type === "text") return block;
       const media_type = block.source.media_type;
       if (media_type !== "image/jpeg" && media_type !== "image/png" && media_type !== "image/webp" && media_type !== "image/gif")

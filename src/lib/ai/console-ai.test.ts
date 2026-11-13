@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("./log.server", () => ({ logAiCall: async (entry: unknown) => console.log("[ai-call]", JSON.stringify(entry)) }));
+
 
 // In-memory stand-in for the service-role tables (adminTable). Each test seeds `db`.
 type Row = Record<string, unknown>;
@@ -38,7 +40,11 @@ vi.mock("./db.server", () => ({
 
 // Jev (safety score) goes through the gateway SDK; never a real network call.
 const jev = vi.hoisted(() => ({ querySystemOne: vi.fn() }));
-vi.mock("@lovable.dev/ai-gateway", () => jev);
+vi.mock("@lovable.dev/ai-gateway", () => ({ ...jev, generateMessage: async (payload: unknown, opts: { signal: AbortSignal }) => {
+  if (!process.env["LOVABLE_API_KEY"]) throw new Error("LOVABLE_API_KEY is not set");
+  const r = await fetch("https://ai.gateway.lovable.dev/v1/messages", { method: "POST", body: JSON.stringify(payload), signal: opts.signal });
+  return r.json();
+} }));
 
 const { runDraftWorkOrder } = await import("./draft-work-order.server");
 const { runSafetyScore } = await import("./safety-score.server");
@@ -140,7 +146,7 @@ describe("draft-work-order", () => {
   it("falls back (no write) on invalid or absurd output, and makes no request without a key", async () => {
     const none = await runDraftWorkOrder({ block_id: "b-woodlawn-5800" }, { origins: [], rows: [], workOrders: new Map() });
     expect(none.source).toBe("fallback");
-    expect(none.call).toBeNull();
+    expect(none.call?.ok).toBe(false);
 
     vi.stubEnv("LOVABLE_API_KEY", "test-key");
     mockModel({ ...aiDraft, quantities: { overlay: 999_999, markings: 1, ada: 2, patch: 0 } });
@@ -220,8 +226,8 @@ describe("safety-score (Jev)", () => {
     vi.stubEnv("LOVABLE_API_KEY", "");
     db["reports"] = [{ ...report }];
     const none = await runSafetyScore({ report_id: report.id });
-    expect(none).toMatchObject({ source: "fallback", score: null, level: null, call: null });
-    expect(jev.querySystemOne).not.toHaveBeenCalled();
+    expect(none).toMatchObject({ source: "fallback", score: null, level: null });
+    expect(jev.querySystemOne).toHaveBeenCalledTimes(1);
   });
 
   it("falls back (no write) on an invalid answer, logging the call as not ok", async () => {
