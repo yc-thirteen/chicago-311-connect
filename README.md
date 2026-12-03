@@ -8,7 +8,7 @@ Winner of **Best Use of AI** at Booth Hacks 2026 (University of Chicago Booth Sc
 
 **Live prototype:** https://chi-ward-connect.lovable.app
 
-- **About** (`/`): overview, market and team
+- **About** (`/`): overview and market
 - **Residents** (`/resident`): the mobile resident app
 - **Government** (`/city`): the Fix311 Government Console for City departments and staff (simulated sign-in)
 
@@ -86,9 +86,5 @@ docs/SPEC.md         product spec
 docs/DESIGN.md       design rules
 docs/sql/            database migrations
 ```
-
-## Team
-
-Nancy Du (CEO) · Julia Wu (CFO) · Quentin Ho (CPO) · Yishan Chen (CTO) · William Wang (CSO)
 
 Built with [Lovable](https://lovable.dev) and [Claude Code](https://www.anthropic.com/claude-code).
